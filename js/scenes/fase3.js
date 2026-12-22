@@ -84,7 +84,7 @@
     grampeador: { w: 17, h0: 0, h1: 34, p: 14, q: 1, sai: 'pl', pts: 200, inim: 1, som: 'metal', cor: ['#dc3034', '#ff6e50', '#eef4fc'], upd: updGrampo, bmp: o => get('grampeador')[o.h > 14 ? 2 : o.h > 3 ? 1 : 0] },
     aviao: { w: 17, h0: -10, h1: 14, p: 12, q: 1, sai: 'dl', pts: 150, inim: 1, som: 'paper', cor: ['#ffffff', '#d8ccf0'], upd: updAviao, bmp: o => get('aviao')[S0(o.t * 0.08 + o.id) < -0.4 ? 0 : S0(o.t * 0.08 + o.id) > 0.4 ? 2 : 1], esc: 1.25 },
     pombo: { w: 20, h0: -10, h1: 14, p: 10, q: 1, sai: 'dl', pts: 150, inim: 1, som: 'pigeon', cor: ['#c0cce0', '#8896b0', '#ffffff'], upd: updPombo, bmp: o => get('pombo')[quad(o, 4, 14)], esc: 1.1 },
-    junior: { w: 20, h0: 0, h1: 80, p: 12, q: 1, sai: 'l', pts: 100, som: 'box', cor: ['#805634', '#b08450', '#ffffff'], vales: 2, upd: updJunior, bmp: o => F3.junior().at('leva', o.t, o.lado > 0 ? 90 : 270), falou: 0 },
+    junior: { w: 20, h0: 0, h1: 80, p: 12, q: 1, sai: 'l', pts: 100, som: 'box', cor: ['#805634', '#b08450', '#ffffff'], vales: 2, upd: updJunior, bmp: o => F3.junior().at('leva', o.t, 90), vira: 1 },
     poca: { w: 30, h0: -4, h1: 5, p: 16, q: 0, sai: 'pl', chao: 1, toca: o => escorrega(o, '#a0dcff'), des: (g, o) => F3.decal(S.P, F3.TX('poca2', { vidro: true }), o.z - 42, o.z + 42, o.x - 36, o.x + 36) },
     borrao: { w: 26, h0: -4, h1: 5, p: 14, q: 0, sai: 'pl', chao: 1, toca: o => { escorrega(o, '#34284a'); suja(); }, des: (g, o) => { if (o.h > 1) { const q = tela(o.z, o.x, o.h); if (q) F3.spr(g, get('tiroT'), q.x, q.y, q.s * 1.6, { rot: o.t * 0.2 }); sombra(g, o.z, o.x, 20, 0.3); } else { const k = Math.min(1, o.tc / 8) || 0.2; F3.decal(S.P, F3.TX('borrao', { vidro: true }), o.z - 40 * k, o.z + 40 * k, o.x - 34 * k, o.x + 34 * k); } }, upd: updBorrao },
     turbo: { w: 34, h0: -4, h1: 8, p: 30, q: 0, bom: 1, toca: pegaTurbo, des: (g, o) => F3.decal(S.P, F3.TX('turbo'), o.z - 84, o.z + 84, o.x - 32, o.x + 32, { rep: 3, desl: S.t * 3 }) },
@@ -257,7 +257,7 @@
   /* =======================================================
      6. CHEFE: IMPRESSORA MULTIFUNCIONAL 9000
      ======================================================= */
-  function novoChefe() { const m = G.by(9, 13, 16); return { hp: m, max: m, x: 0, h: 210, d: 420, ax: 0, ah: 36, ad: 400, kd: 0.06, kx: 0.07, boca: 0, tampa: 0, dor: 0, t: 0, msg: '...', luta: false, giro: 0, esc: 1.3, marcas: [], abre: 0 }; }
+  function novoChefe() { const m = G.by(10, 14, 17); return { hp: m, max: m, x: 0, h: 210, d: 420, ax: 0, ah: 36, ad: 400, kd: 0.06, kx: 0.07, boca: 0, tampa: 0, dor: 0, t: 0, msg: '...', luta: false, giro: 0, esc: 1.3, marcas: [], abre: 0 }; }
   function chefe() {
     const B = S.B; if (!B) return; const dt = S.dt; B.t += dt; B.x += (B.ax - B.x) * B.kx * dt; B.h += (B.ah - B.h) * 0.08 * dt; if (!B.livre) B.d += (B.ad - B.d) * B.kd * dt; if (B.dor > 0) B.dor -= dt; if (B.rot && B.rot.update()) B.rot = null;
     for (const m of B.marcas) m.t += dt; B.marcas = B.marcas.filter(m => m.t < m.dur); if (B.fumo && S.t % 5 === 0) fx.add({ x: B.x + fx.rnd() * 90 - 45, y: -B.h - 120, z: S.z + B.d, vx: 0, vy: -1.4, vz: S.v, kind: 'smoke', size: 16, life: 30, c: '#8a86a8' });
@@ -300,8 +300,8 @@
     B.abre = 0; B.quente = 0; B.fumo = 0; yield 8; sfx('switch'); yield* KA.tween(8, t => { B.tampa = 1 - t; }); B.tampa = 0;
   }
   function* luta(B) {
-    B.luta = true; const L = [[aFolhas, aLencol], [aInvestida, aToner, aFolhas], [aLencol, aInvestida, aFolhas, aToner]]; let n = 0, fa = 0;
-    while (B.hp > 0) { const f = B.hp > (B.max * 2) / 3 ? 0 : B.hp > B.max / 3 ? 1 : 2; if (f !== fa) { fa = f; n = 0; B.raiva = f; sfx('roar'); fx.shake(4, 20); } if (B.gritou) { B.gritou = 0; } yield* L[f][n++ % L[f].length](B, f); if (B.hp > 0) yield* aberta(B, f); }
+    B.luta = true; const L = [aFolhas, aLencol, aInvestida, aToner]; let n = 0, fa = 0;
+    while (B.hp > 0) { const f = B.hp > (B.max * 2) / 3 ? 0 : B.hp > B.max / 3 ? 1 : 2; if (f !== fa) { fa = f; B.raiva = f; sfx('roar'); fx.shake(4, 20); } if (B.gritou) { B.gritou = 0; } yield* L[n++ % 4](B, f); if (B.hp > 0) yield* aberta(B, f); }
     yield* atolou(B);
   }
   function* atolou(B) {
@@ -328,7 +328,7 @@
       mapa: ['...', '...', '...', '...', '...', '...', '...', '...', '...', '...', '.o.', '.P.', 'o..', 'P.P', '.o.', '...', 'X X^ X', '...', 'FFF', '..o', 'PP.', '..o', '.XX', 'o..', '...', 'E E^ E', '...', 'Q..', 'x.P', '.o.', 'FFF', '...', 'E E^ E', 'o.o', '.x.', 'o..', 'P.P', '.o.', 'FFF', '..o', 'xx.', '..o', '...', 'X X^ X', '...', 'FFF', '.o.', 'P.x', '.o.', '...', 'E E^ E', '...', '.o.', '...', '...', '...'],
       monta(q) { cria('ponto', q.z0 + 90, 104); S.fimBola = q.z1 - 1240; cria('porta', S.fimBola, 0, { final: 1 }); }, entra: chegaArquivo },
     { nome: 'PASSARELA DE VIDRO', tema: 'ponte', v: [8.2, 9.2], h: [592, 595], passo: 300, pista: [[20], [18, 46], [12], [18, -52], [10], [16, 0, 100], [12], [16, 0, -100], [18, 40]],
-      mapa: ['...', '.o.', '.o.', ['#..', radio('bia', 'Passarela de vidro, *27 andares* de altura. Não olha pra baixo!', 'fala')], '..o', '#.#', '.o.', '...', ['# #^ #', () => radio('kinhu', 'Por que você *FALOU* isso?!', 'grito')()], '...', 'o..', '##.', '..o', 'B..', '.B.', '..B', '.o.', '...', ['...', vem(1)], '...', '..#', 'o.#', '.o.', '# #^ #', '...', '.#.', 'o.o', ['X#X', tvFala('A manutenção da passarela foi *cortada*. Literalmente.')], '...', 'BBB', '..o', '#o#', '...', ['...', vem(-1)], '...', '#..', '#.o', '..o', '# #^ #', '...', 'Q..', '.##', 'o..', '...', '.B#', '#o.', '...', '..o', '..3#', '...', '# #^ #', '..o', '##.', '..o', 'B.B', '.#.', '...', '# #^ #', '.o.', '...', '...'],
+      mapa: ['...', '.o.', '.o.', ['#..', radio('bia', 'Passarela de vidro, *27 andares* de altura. Não olha pra baixo!', 'fala')], '..o', '#.#', '.o.', '...', ['# #^ #', () => radio('kinhu', 'Por que você *FALOU* isso?!', 'grito')()], '...', 'o..', '##.', '..o', 'B..', '.B.', '..B', '.o.', '...', ['...', vem(1)], '...', '..#', 'o.#', '.o.', '# #^ #', '...', '.#.', 'o.o', ['X#X', tvFala('A manutenção da passarela foi *cortada*. Literalmente.')], '...', 'BBB', '..o', '#o#', '...', ['...', vem(-1)], '...', '#..', '#.o', '..o', '# #^ #', '...', 'Q..', '.##', 'o..', '...', '.B#', '#o.', '...', '..o', '. . 3#', '...', '# #^ #', '..o', '##.', '..o', 'B.B', '.#.', '...', '# #^ #', '.o.', '...', '...'],
       monta(q) { cria('ponto', q.z0 + 90, 88); cria('fachada', q.z1 - 1, 0); } },
     { nome: 'CENTRAL DE IMPRESSÃO', tema: 'graf', v: [8.6, 8.8], h: [595, 598], passo: 300, pista: [[24], [12, 30], [10]], mapa: ['...', '.o.', '...', 'Q..', '...', '...', '...', '...'], sobra: 3400, monta(q) { cria('ponto', q.z0 + 90, 124); }, entra: chegaChefe },
     { nome: 'HALL DO PONTO', tema: 'fim', v: [9.8, 11.2], h: [599, 599], passo: 340, pista: [[20], [14, 34], [10], [14, -34], [10]], sobra: 2300,
@@ -361,10 +361,10 @@
   function chegaArquivo(q) {
     const falou = ui.seen.has('f3-arquivo'); S.trava = true; S.auto = {}; S.K.f = 0; S.vMax = 7;
     S.rot = KA.co(function* () {
-      yield falou ? 10 : 34; KA.audio.play('tensao'); S.vMax = 3; yield 26;
-      ui.say([['bia', 'susto', 'Kinhu... essa é a sala do *ARQUIVO MORTO*. Pisa leve.'], ['kinhu', 'pensa', 'Por que o chão tá tremendo?', { shake: 3, sfx: 'hole' }], ['bia', 'triste', 'Lembra dos relatórios que você *não entregou* em três anos?'], ['kinhu', 'susto', 'Eles... *GUARDARAM*?'], ['bia', 'grito', 'Eles *EMPILHARAM!* CORRE!', { shake: 6, sfx: 'roar' }]].map(l => Object.assign({ who: l[0], emo: l[1], text: l[2] }, l[3])), { id: 'f3-arquivo' }); yield 1;
+      yield falou ? 10 : 48; KA.audio.play('tensao'); S.vMax = 3; yield falou ? 10 : 30;
+      ui.say([['bia', 'susto', 'Kinhu... essa é a sala do *ARQUIVO MORTO*. Pisa leve.'], ['kinhu', 'pensa', 'Por que o chão tá tremendo?', { shake: 3, sfx: 'hole' }], ['bia', 'triste', 'Lembra dos relatórios que você *não entregou* em três anos?'], ['kinhu', 'susto', 'Eles... *GUARDARAM*?'], ['bia', 'grito', 'Eles *EMPILHARAM!* CORRE!', { shake: 6, sfx: 'roar' }]].map(l => Object.assign({ who: l[0], emo: l[1], text: l[2] }, l[3])), { id: 'f3-arquivo', top: true }); yield 1;
       S.vMax = null; KA.audio.play('fase3'); F3.montaBola(); S.bola = { t: 0, d: 620, alvo: 214, r: 112, giro: 0, x: 0, y: 0, susto: 0, grito: 0, nf: 0 }; S.som = KA.audio.loop('flood', { vol: 0.5, rate: 0.7 }); fx.shake(5, 40); S.cam.solta = true; S.K.grito = 30; const D0 = S.cam.D;
-      yield* KA.tween(64, t => { S.cam.ang = Math.PI * t; S.cam.D = S.cam.f = U.lerp(D0, 320, t); }, 'inOut'); S.cam.ang = Math.PI; S.trava = false; S.auto = null; ui.banner('CORRE!', { kind: 'zoom', h: 34, t: 60, y: 70 }); dica('bola', ['◄', '►'], 'FUJA! OLHE OS AVISOS NO CHÃO', () => false, 230);
+      yield* KA.tween(64, t => { S.cam.ang = Math.PI * t; S.cam.D = S.cam.f = U.lerp(D0, 320, t); }, 'inOut'); S.cam.ang = Math.PI; S.trava = false; S.auto = null; ui.banner('CORRE!', { kind: 'zoom', h: 34, t: 60, y: 70 }); yield 62; dica('bola', ['◄', '►'], 'FUJA! OLHE OS AVISOS NO CHÃO', () => false, 230);
       yield () => S.fimBola - S.z < 900; S.trava = true; S.auto = {}; S.K.f = 0; radio('bia', 'A porta! *ESCORREGA POR BAIXO!*', 'grito', 'porta')(); yield* KA.tween(52, t => { S.cam.ang = Math.PI * (1 - t); S.cam.D = S.cam.f = U.lerp(320, 220, t); }, 'inOut'); S.cam.ang = 0; S.cam.solta = false; S.trava = false; S.auto = null; dica('porta', ['▼'], 'ESCORREGUE!', () => S.K.desl > 0, 90);
       yield () => S.z > S.fimBola + 60; const b = S.bola; b.alvo = 900; yield 16; S.bola = null; if (S.som) S.som.stop(); sfx('bigexplode'); fx.shake(9, 40); fx.flash('#fff8e8', 14, 0.6); papelada(S.z + 40, 0, 40, 26, S.v + 5); G.score(2000); G.addStress(30); yield 40; radio('kinhu', 'Pronto. Relatório *entregue*.', 'malandro')();
     });
@@ -373,7 +373,7 @@
   function chegaChefe(q) {
     S.rot = KA.co(function* () {
       yield () => S.z > q.z0 + 1500; S.trava = true; S.auto = {}; S.K.f = 0; KA.audio.play('tensao'); S.B = novoChefe(); const B = S.B; B.np = 0; B.d = 1100; B.ad = 330; B.kd = 0.035; yield 70; sfx('printer');
-      ui.say([['sistema', 'normal', 'IMPRESSORA MULTIFUNCIONAL 9000. STATUS: *PRONTA*.'], ['kinhu', 'susto', 'Uma impressora que *FUNCIONA*?! Agora sim eu tô com medo.'], ['sistema', 'normal', 'FUNCIONÁRIO DETECTADO. TAREFA: *IMPRIMIR*. FRENTE E VERSO.']].map(l => ({ who: l[0], emo: l[1], text: l[2] })), { id: 'f3-chefe' }); yield 1; KA.audio.play('chefe'); ui.banner('IMPRESSORA 9000', { kind: 'slam', sub: 'multifuncional: imprime, copia, escaneia e atropela', t: 90 }); sfx('roar'); yield 40; S.trava = false; S.auto = null; B.rot = KA.co(luta(B));
+      ui.say([['sistema', 'normal', 'IMPRESSORA MULTIFUNCIONAL 9000. STATUS: *PRONTA*.'], ['kinhu', 'susto', 'Uma impressora que *FUNCIONA*?! Agora sim eu tô com medo.'], ['sistema', 'normal', 'FUNCIONÁRIO DETECTADO. TAREFA: *IMPRIMIR*. FRENTE E VERSO.']].map(l => ({ who: l[0], emo: l[1], text: l[2] })), { id: 'f3-chefe', top: true }); yield 1; KA.audio.play('chefe'); ui.banner('IMPRESSORA 9000', { kind: 'slam', sub: 'multifuncional: imprime, copia, escaneia e atropela', t: 90 }); sfx('roar'); yield 40; S.trava = false; S.auto = null; B.rot = KA.co(luta(B));
       yield () => !S.B; S.trava = false; S.auto = null; S.v = 9; G.score(5000); G.stats.kills++; radio('kinhu', 'Já tentou *desligar e ligar* de novo?', 'malandro')(); S.zLivre = S.P.n * SEG; const n0 = S.at.length; for (let k = 0; k < 8; k++) solta('vale', S.z + 700 + k * 90, S0(k * 0.8) * LX, { h: 16 }); KA.audio.play('fase3'); const f = monta(6); S.proximo = f; });
   }
 
@@ -397,7 +397,7 @@
      ======================================================= */
   function sombra(g, z, x, w, a = 0.4) { const q = tela(z, x, 0.5); if (q && q.s < 4) g.oval(q.x, q.y, w * q.s, Math.max(1, w * q.s * 0.3), '#140a20', { alpha: a * (1 - nevoa(z, q.d)[1]) }); }
   // opções de desenho de um sprite: neblina, piscada de golpe e sumiço perto da câmera
-  function opcoes(o, z, d) { const n = nevoa(z, d), p = {}; if (o && o.pisca > 0 && (o.pisca >> 1) & 1) p.tint = ['#ffffff', 0.75]; else if (n[1] > 0.02) p.tint = n; const inv = Math.cos(S.cam.ang) < 0, k = U.clamp01((d - (inv ? 14 : 44)) / (inv ? 40 : 90)); if (k < 1) p.alpha = k; return p; }
+  function opcoes(o, z, d) { const n = nevoa(z, d), p = {}; if (o && o.pisca > 0 && (o.pisca >> 1) & 1) p.tint = ['#ffffff', 0.75]; else if (n[1] > 0.02) p.tint = n; const inv = Math.cos(S.cam.ang) < 0, k = U.clamp01((d - (inv ? 14 : 44)) / (inv ? 40 : 90)); if (k < 1) p.alpha = k; if (o && o.lado < 0 && (o.T.vira || o.T.atras)) p.flip = true; return p; }
   function desObj(g, o) {
     const T = o.T; if (T.des) { T.des(g, o); return; }
     const alto = (o.h || T.h || 0) + (T.item ? S0(S.t * 0.1 + o.id) * 3 : 0), q = tela(o.z, o.x, alto); if (!q || q.s > 6) return;
@@ -426,7 +426,7 @@
   function desMesa(g, o) { if (o.z - S.z > 2300) return; const q = tela(o.z, o.x, 0); if (!q || q.s > 4) return; F3.spr(g, get('mesas')[o.q === 4 ? 2 : o.lado > 0 ? 1 : 0], q.x, q.y, q.s, opcoes(null, o.z, q.d)); }
   function desPortaLat(g, o) { const T = F3.TX('fecha3'); F3.paredao(S.P, T, o.z, 128, 250, 0, 176, { u0: 0, u1: 122, v0: 0, v1: 176 }); F3.lateral(S.P, F3.TX('vao', { parede: true }), o.z, o.z + 128, o.x, 0, 160); F3.lateral(S.P, T, o.z, o.z + 128, o.x, 160, 176, { u1: 128 });
     { const q = tela(o.z - 3, 189, 84); if (q && q.d > 40) F3.spr(g, get('jogos'), q.x, q.y, q.s, opcoes(null, o.z, q.d)); } for (const d of [-700, -360]) { const q = tela(o.z + d, 152, 62); if (q && q.d > 50) F3.spr(g, get('seta'), q.x, q.y, q.s * (1 + 0.06 * S0(S.t * 0.2)), opcoes(null, o.z + d, q.d)); } }
-  function desGente(g, o) { const d = o.z - S.z; if (d > 2100) return; const q = tela(o.z, o.x, 0); if (!q || q.s > 4) return; const susto = d < 520, b = F3.gente('col' + o.n, KA.look.colega(o.n), { anims: F3.anims2 }).at(susto ? 'susto' : 'trampo', S.t + o.id * 9, susto ? 0 : o.lado > 0 ? 300 : 60); F3.spr(g, b, q.x, q.y - (susto ? Math.abs(S0(S.t * 0.25 + o.id)) * 5 * q.s : 0), q.s, opcoes(null, o.z, q.d)); }
+  function desGente(g, o) { const d = o.z - S.z; if (d > 2100) return; const q = tela(o.z, o.x, 0); if (!q || q.s > 4) return; const susto = d < 520, b = F3.gente('col' + o.n, KA.look.colega(o.n), { anims: F3.anims2 }).at(susto ? 'susto' : 'trampo', S.t + o.id * 9, susto ? 0 : 300); F3.spr(g, b, q.x, q.y - (susto ? Math.abs(S0(S.t * 0.25 + o.id)) * 5 * q.s : 0), q.s, opcoes(o, o.z, q.d)); }
   function desPortao(g, o) { const ab = S.fechou ? Math.max(0, S.quedaP = (S.quedaP === undefined ? S.abPortao : S.quedaP) - 5) : S.abPortao === undefined ? 180 : S.abPortao; folhaPorta('portao', o.z, 144, ab, 192); postes(o.z, 140, 192, 'pil6'); }
   function desRelogio(g, o) {
     const T = F3.TX('m6b', { parede: true }); for (const a of [-1, 0]) F3.paredao(S.P, T, o.z + 40, a * 144, a * 144 + 144, 0, 192, { u0: 0, u1: 128 }); const q = tela(o.z, 0, 0); if (!q || q.s > 6) return; sombra(g, o.z, 0, 62, 0.5); if (S.bateu) g.disc(q.x, q.y - 90 * q.s, 120 * q.s, '#fff0a0', { alpha: 0.18 + 0.06 * S0(S.t * 0.2) });
@@ -436,16 +436,16 @@
     const K = S.K; if (K.some) return; const q = tela(S.z, K.x, K.h); if (!q) return; const A = F3.ator(), y = U.clamp(Math.round((180 - S.cam.ang / U.DEG) / 30) * 30, 0, 180), frente = y === 0, lado = y !== 0 && y !== 180; let nome = 'corre', t = U.mod(K.passo / 168, 1), yy = y;
     if (lado) t = Math.floor(t * 4) / 4; else if (K.fim) { nome = 'tropeca'; t = 0.25; } else if (K.feliz) { nome = 'comemora'; t = (S.t % 32) / 32; } else if (K.soca) { nome = 'joga'; t = Math.min(0.99, K.h / 40); } else if (K.cai) { nome = 'cai'; t = ((S.t >> 3) & 1) / 2; }
     else if (K.trop > 0) { nome = 'tropeca'; t = (S.t % 20) / 20; } else if (K.desl > 0) { nome = 'desliza'; t = ((S.t >> 2) & 1) / 2; } else if (K.ar) { nome = frente ? 'pulaF' : 'pula'; t = 0; } else if (K.grito > 0) { nome = 'grita'; t = ((S.t >> 2) & 1) / 2; } else if (K.joga > 0) { nome = 'joga'; t = (13 - K.joga) / 13.01; } else if (S.v < 0.6) { nome = 'parado'; t = (S.t % 40) / 40; }
-    else if (frente) nome = (S.t >> 5) % 6 === 2 ? 'espia' : 'foge'; else if (Math.abs(K.vira) > 2) { yy = 180 - 25 * Math.sign(K.vira); t = Math.floor(t * 4) / 4; }
+    else if (frente) { if ((S.t >> 5) % 6 === 2) { nome = 'espia'; t = Math.floor(t * 4) / 4; } else nome = 'foge'; } else if (Math.abs(K.vira) > 2) { yy = 180 - 25 * Math.sign(K.vira); t = Math.floor(t * 4) / 4; }
     if (!furado(S.z, K.x)) sombra(g, S.z, K.x, 25 * (1 - U.clamp01(K.h / 260)), 0.5); const o = {}, pis = K.inv > 0 && !K.fim && !K.cai && (S.t >> 2) & 1; if (pis) o.alpha = 0.45; if (K.h < -8 && K.cai === 1) o.alpha = U.clamp01(1 + K.h / 190);
-    const b = A.get(nome, t, yy); if (S.turbo > 0 && !lado) for (let k = 3; k > 0; k--) g.sprEx(b, q.x - K.vira * k, q.y + k * 7, { s: q.s * (1 + k * 0.06), mono: k & 1 ? '#ffb030' : '#ff6a20', alpha: 0.24 });
+    const b = (lado ? F3.atorGiro() : A).get(nome, t, yy); if (S.turbo > 0 && !lado) for (let k = 3; k > 0; k--) g.sprEx(b, q.x - K.vira * k, q.y + k * 7, { s: q.s * (1 + k * 0.06), mono: k & 1 ? '#ffb030' : '#ff6a20', alpha: 0.24 });
     F3.spr(g, b, q.x, q.y, q.s, pis || o.alpha !== undefined ? o : null); if (K.cai === 2) for (const s of [-1, 1]) { const p = tela(S.z, K.x + s * 19, K.h + 66); if (p) F3.spr(g, get('pombo')[(S.t >> 2) & 3], p.x, p.y, p.s * 0.9, { flip: s < 0 }); }
   }
   function desTiro(g, t) { const q = tela(t.z, t.x, t.h); if (!q || q.s > 6) return; sombra(g, t.z, t.x, 9, 0.3); F3.spr(g, KA.item.get('chinelo', 0), q.x, q.y, q.s * 1.5, { rot: t.t * 0.5 }); }
   function desChefe(g) {
     const B = S.B; if (!B || B.some) return; const z = S.z + B.d, tr = B.dor > 0 ? S0(S.t * 2.2) * 3 : 0, q = tela(z, B.x + tr, B.h + S0(B.t * 0.07) * 4); if (!q || q.s > 7) return; const L = get('imp'), v = B.ax - B.x, k = q.s * 1.7, b = B.dor > 0 ? L.dor : B.tampa > 0.5 ? L.tampa : B.boca > 0.5 ? L.boca : Math.abs(v) > 26 ? get('impV')[v > 0 ? 1 : 0] : L.normal, o = opcoes(null, z, q.d);
     if (B.dor > 10 && B.dor < 900 && (S.t >> 1) & 1) o.tint = ['#ffffff', 0.6]; if (B.giro) o.rot = B.giro; sombra(g, z, B.x, 96, 0.5); for (const s of [-1, 1]) F3.spr(g, get('fogo')[(S.t >> 2) % 3], q.x + s * 44 * k, q.y - 4 * k, k * 1.1, { alpha: 0.9 }); F3.spr(g, b, q.x, q.y, k, o);
-    if (B.tampa > 0.5 && B.dor <= 0 && (S.t >> 3) & 1) g.oval(q.x, q.y - 92 * k, 58 * k, 12 * k, '#b0ffc8', { alpha: 0.5 }); const s = B.msg, w = KA.font.width(s) + 10, x = U.clamp(q.x, w / 2 + 4, W - w / 2 - 4), y = U.clamp(q.y - 12 * k - 5, 44, 150); if (q.d < 1400 && q.d > 170) { g.rect(x - w / 2, y - 3, w, 14, '#0a0a18'); g.rect(x - w / 2 + 1, y - 2, w - 2, 12, '#063a2a'); g.text(s, x, y, '#50ff9a', { align: 'center', shadow: null }); } if (B.alerta && q.d > 170) F3.spr(g, get('avisos')[B.alerta], U.clamp(q.x, 30, W - 30), Math.max(46, q.y - 132 * k), 1 + 0.14 * S0(S.t * 0.4));
+    if (B.tampa > 0.5 && B.abre && B.dor <= 0) { g.oval(q.x, q.y - 92 * k, 58 * k, 12 * k, '#b0ffc8', { alpha: (S.t >> 3) & 1 ? 0.5 : 0.2 }); const r = 26 + 5 * S0(S.t * 0.25); g.ring(q.x, q.y - 90 * k, r, 3, '#fff6a0', 0.9); for (let i = 0; i < 4; i++) { const a = i * 1.571 + S.t * 0.05; g.line(q.x + Math.cos(a) * (r - 7), q.y - 90 * k + S0(a) * (r - 7), q.x + Math.cos(a) * (r + 6), q.y - 90 * k + S0(a) * (r + 6), '#fff6a0'); } } const s = B.msg, w = KA.font.width(s) + 10, x = U.clamp(q.x, w / 2 + 4, W - w / 2 - 4), y = U.clamp(q.y - 12 * k - 5, 44, 150); if (q.d < 1400 && q.d > 170) { g.rect(x - w / 2, y - 3, w, 14, '#0a0a18'); g.rect(x - w / 2 + 1, y - 2, w - 2, 12, '#063a2a'); g.text(s, x, y, '#50ff9a', { align: 'center', shadow: null }); } if (B.alerta && q.d > 170) F3.spr(g, get('avisos')[B.alerta], U.clamp(q.x, 30, W - 30), Math.max(46, q.y - 132 * k), 1 + 0.14 * S0(S.t * 0.4));
   }
   // céu, cidade lá embaixo e nuvens
   function ceu(g, ic) {
@@ -461,11 +461,14 @@
     const poe = o => { let i = Math.floor(o.z / SEG); i = i > ic ? Math.max(ic, Math.floor((o.z - 16) / SEG)) : i < ic ? Math.min(ic, Math.floor((o.z + 16) / SEG)) : ic; const k = i - base; if (k >= 0 && k < 96) BK[k].push(o); };
     for (const o of S.at) if (!o.fim) poe(o); for (const t of S.tiros) { t.esp = null; poe(t); } KIN.z = S.z; poe(KIN); if (S.bola) { BOL.z = S.z - S.bola.d; poe(BOL); } if (S.B) { CHE.z = S.z + S.B.d; poe(CHE); }
     const vai = (i, meio) => { const L = BK[i - base]; if (!L || !L.length) return; if (!meio && L.length > 1) L.sort(i < ic ? (a, b) => (a.T && a.T.chao ? -1 : 0) - (b.T && b.T.chao ? -1 : 0) || a.z - b.z : (a, b) => (a.T && a.T.chao ? -1 : 0) - (b.T && b.T.chao ? -1 : 0) || b.z - a.z); for (const o of L) { if (!!(o.T && o.T.atras) !== meio) continue; if (o.esp) o.esp(g); else if (o.T) desObj(g, o); else desTiro(g, o); } };
-    marcas(g, 0); F3.corredor(g, S.P, { ic, frente: co > -0.2 ? 42 : 3, atras: co < 0.2 ? 42 : 0, meio: i => vai(i, true), sprites: i => { if (S.B && i === Math.floor(S.z / SEG) - 1) marcas(g, 1); vai(i, false); } });
+    F3.corredor(g, S.P, { ic, frente: co > -0.2 ? 42 : 3, atras: co < 0.2 ? 42 : 0, meio: i => vai(i, true), sprites: i => { if (S.B && S.B.marcas.length) marcas(g, i); vai(i, false); } });
     desOnda(g); fx.draw3(g, p => tela(p.z, p.x, -p.y));
   }
   // faixas vermelhas: onde o ataque vai cair
-  function marcas(g, k) { const B = S.B; if (!k || !B) return; for (const m of B.marcas) if (m.t < 10 || (S.t >> 2) & 1 || m.t > m.dur * 0.6) F3.decal(S.P, F3.TX('mira', { vidro: true }), S.z - 70, S.z + 380, m.x - m.w, m.x + m.w, { rep: 6, desl: -S.t * 4, h: 1 }); }
+  function marcas(g, i) {
+    const B = S.B, a = i * SEG, z0 = Math.max(a, S.z - 90), z1 = Math.min(a + SEG, S.z + Math.min(B.d, 640)); if (z1 - z0 < 2) return;
+    for (const m of B.marcas) if (m.t < 10 || (S.t >> 2) & 1 || m.t > m.dur * 0.6) F3.decal(S.P, F3.TX('mira', { vidro: true }), z0, z1, m.x - m.w, m.x + m.w, { rep: (z1 - z0) / 64, desl: a + SEG - z1 - S.t * 4, h: 1 });
+  }
 
   // câmera virada: o que vem por trás dela aparece antes como aviso na borda de baixo
   function avisos(g) {
@@ -528,9 +531,9 @@
       const A = F3.ator(), q = (n, ts, y) => ts.map(t => () => A.get(n, t, y)), oit = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i / 8), qua = [0, 0.25, 0.5, 0.75], doi = [0, 0.5];
       const L = ['p1', 't1', 'm1a', 'm1b', 'm1c', 'm1d', 'm1e', 'm1f', 'p2', 'p2b', 't2', 'm2a', 'm2c', 'm2d', 'p7', 't7', 'p3', 't3', 'm3a', 'm3b', 'm3c', 'm3d', 'm3e', 'p4', 'v4', 'm4a', 'cidade', 'horiz', 'nuvens', 'p5', 't5', 'm5a', 'm5b', 'p6', 't6', 'placa', 'catraca', 'carrinho', 'cadeira', 'galao', 'caixa', 'estante', 'grampeador', 'aviao', 'vaso', 'fita', 'poca2', 'pombo', 'folha', 'tv', 'pontas', 'bolaT', 'corta', 'portao', 'imp', 'impV', 'relogio', 'avisos', 'mancha', 'lencol', 'predio', 'mesas', 'jogos', 'racha', 'faixa7', 'fecha', 'fecha2', 'fecha3', 'vao', 'seta'].map(n => () => get(n));
       for (const n of ['recep', 'esc', 'jogos', 'arq', 'ponte', 'graf', 'fim']) L.push(() => F3.tema(n));
-      L.push(...q('corre', oit, 180), ...q('corre', qua, 155), ...q('corre', qua, 205), ...q('pula', [0], 180), ...q('cai', doi, 180), ...q('desliza', doi, 180), ...q('tropeca', qua, 180), ...q('joga', qua, 180), ...q('grita', doi, 180), ...q('parado', qua, 180), ...q('comemora', qua, 180)); for (const y of [150, 120, 90, 60, 30]) L.push(...q('corre', qua, y));
-      L.push(...q('foge', oit, 0), ...q('espia', oit, 0), ...q('pulaF', [0], 0), ...q('desliza', doi, 0), ...q('tropeca', qua, 0), ...q('joga', qua, 0), ...q('grita', doi, 0)); const J = F3.junior(); L.push(...J.tasks(['leva'], [90, 270]), ...J.tasks(['grudado'], [0]));
-      for (let n = 0; n < 6; n++) { const c = F3.gente('col' + n, KA.look.colega(n), { anims: F3.anims2 }); L.push(...c.tasks(['trampo'], [60]), ...c.tasks(['trampo'], [300]), ...c.tasks(['susto'], [0])); }
+      L.push(...q('corre', oit, 180), ...q('corre', qua, 155), ...q('corre', qua, 205), ...q('pula', [0], 180), ...q('cai', doi, 180), ...q('desliza', doi, 180), ...q('tropeca', qua, 180), ...q('joga', qua, 180), ...q('grita', doi, 180), ...q('parado', qua, 180), ...q('comemora', qua, 180)); for (const y of [150, 120, 90, 60, 30]) L.push(...qua.map(t => () => F3.atorGiro().get('corre', t, y)));
+      L.push(...q('foge', oit, 0), ...q('espia', qua, 0), ...q('pulaF', [0], 0), ...q('desliza', doi, 0), ...q('tropeca', qua, 0), ...q('joga', qua, 0), ...q('grita', doi, 0)); const J = F3.junior(); L.push(...J.tasks(['leva'], [90]), ...J.tasks(['grudado'], [0]));
+      for (let n = 0; n < 6; n++) { const c = F3.gente('col' + n, KA.look.colega(n), { anims: F3.anims2 }); L.push(...c.tasks(['trampo'], [300]), ...c.tasks(['susto'], [0])); }
       return L;
     },
     init(o) {

@@ -217,6 +217,12 @@
       if (morreu) { sfx('die'); yield 16; G.die({ how: 'panelada' }); yield 9999; } yield* fecha(); entra(S.n, { volta: true });
     });
   }
+  // desenha a arte da próxima sala em fatias, com a tela preta (nada de travar no meio do jogo)
+  function* prepara(n) {
+    const s = SALAS[n], L = s ? [...F.gente(s.gente).map(f => [f, 1]), ...[...(s.pre || []), ...new Set(s.planta.movs.filter(m => m[0] !== 'micro').map(m => 'm:' + m[0])), 'piso:' + s.planta.tema, 'parede:' + s.planta.tema, 'sala:' + s.id].map(q => [() => A(q), 3])] : [...fugaArte().map(q => [() => A(q), 4]), ...F.gente(['neide', 'juca', 'nivaldo', 'osmar', 'arlindo', 'dita']).map(f => [f, 1])];
+    let c = 0; for (const [f, w] of L) { f(); c += w; if (c >= 6) { c = 0; yield 1; } }
+  }
+  const fugaArte = () => ['roloG', 'torreI', 'portao', 'chapaP', 'termicaG', ...ROTEIRO.map(n => 'fuga:' + n)];
   function* fecha(n = 20) { sfx('whoosh', { vol: 0.5 }); yield* KA.tween(n, q => { S.iris = 1 - q; }, 'inQuad'); }
 
   /* ---------------------------------------------------------
@@ -249,14 +255,14 @@
   const porta = (x, y, arte, o) => { const p = Object.assign({ x, y, arte, q: 0 }, o); R.portas.push(p); return p; };
   function tickPortas() { for (const p of R.portas) { if (p.para === undefined || S.rot || k.esc) continue; if (Math.abs(k.x - p.x) < 13 && k.y < p.y + 12 && I.down('up')) { const m = p.pode && p.pode(); if (m) { if (!(p.aviso > T)) { p.aviso = T + 110; balao(k, m, 100); sfx('locked'); } } else passa(p); } } }
   function passa(p) {
-    if (k.caixa) tiraCaixa(); k.disf = 0; k.lock = false; S.dica = null; if (!R.visto && !S.pego) { G.score(500, k.x, k.y - 50); ui.toast('NINGUÉM TE VIU! +500', { t: 100 }); sfx('rank'); } S.pego = false; S.rot = KA.co(function* () { sfx('door'); k.ang = -PI / 2; k.an = 'sneak'; k.anT = 999; const x0 = k.x, y0 = k.y; yield* KA.tween(14, q => { p.q = q * 3; k.x = U.lerp(x0, p.x, q); }); yield* KA.tween(20, q => { k.y = U.lerp(y0, p.y - 4, q); k.alfa = 1 - U.clamp01(q * 1.8 - 0.8); }); yield* fecha(18); if (typeof p.para === 'function') p.para(); else entra(p.para); });
+    if (k.caixa) tiraCaixa(); k.disf = 0; k.lock = false; S.dica = null; if (!R.visto && !S.pego) { G.score(500, k.x, k.y - 50); ui.toast('NINGUÉM TE VIU! +500', { t: 100 }); sfx('rank'); } S.pego = false; S.rot = KA.co(function* () { sfx('door'); k.ang = -PI / 2; k.an = 'sneak'; k.anT = 999; const x0 = k.x, y0 = k.y; yield* KA.tween(14, q => { p.q = q * 3; k.x = U.lerp(x0, p.x, q); }); yield* KA.tween(20, q => { k.y = U.lerp(y0, p.y - 4, q); k.alfa = 1 - U.clamp01(q * 1.8 - 0.8); }); yield* fecha(18); yield* prepara(p.para); entra(p.para); });
   }
 
   /* ---------------------------------------------------------
      6. ENTRAR NUMA SALA
      --------------------------------------------------------- */
   function montaSala(n) {
-    for (const l in loops) desliga(l); if (SALAS[n].som) liga(SALAS[n].som[0], { vol: SALAS[n].som[1] }); const s = SALAS[n], p = s.planta; R = { n, s, w: p.w * 16, h: p.h * 16, gw: p.w, gh: p.h, gr: F.grade(p), bg: A('sala:' + s.id), movs: [], sol: [], vis: [], guardas: [], usos: [], vales: [], itens: [], portas: [], peg: [], pocas: [], vapor: [], t: 0, gelo: !!s.gelo, luz: 1, nav: null, x: {} };
+    for (const l in loops) desliga(l); if (SALAS[n].som) liga(SALAS[n].som[0], { vol: SALAS[n].som[1] }); for (const f of F.gente(SALAS[n].gente)) f(); for (const q of SALAS[n].pre || []) A(q); const s = SALAS[n], p = s.planta; R = { n, s, w: p.w * 16, h: p.h * 16, gw: p.w, gh: p.h, gr: F.grade(p), bg: A('sala:' + s.id), movs: [], sol: [], vis: [], guardas: [], usos: [], vales: [], itens: [], portas: [], peg: [], pocas: [], vapor: [], t: 0, gelo: !!s.gelo, luz: 1, nav: null, x: {} };
     for (const m of p.movs || []) poe(m[0], m[1], m[2], m[3]); s.monta(); if (R.s.id === 'cozinha') R.vapor = [{ x: 400, y: 146, w: 66, h: 52, k: 0, of: 0 }, { x: 476, y: 146, w: 66, h: 52, k: 0, of: 250 }, { x: 552, y: 146, w: 66, h: 52, k: 0, of: 180 }]; for (const v of s.vales || []) vale(v[0], v[1]); malha();
   }
   function entra(n, o = {}) {
@@ -344,12 +350,12 @@
   const VB = 7.1; // ticks por bloco de 8 px (um pouco mais lento que o Kinhu, para sobrar folga)
   function planeja(gx, gy, o = {}) {
     const dg = campo(gx, gy), nw = R.nw, nv = malha(), N = nv.length, HZ = 150, c0 = celLivre(k.x, k.y); if (c0 < 0 || dg[c0] > 1e8) return null; const vb = (o.vb || (k.caixa || k.mao ? 10.4 : R.gelo ? 8.4 : VB)) / 8;
-    const memo = new Uint8Array(N * HZ), ps = R.guardas.map(() => []), gs = R.guardas.filter(e => !e.cego && !e.sumido && e.est !== 'tonto' && !(k.disf > 200 && !e.neide && !e.camera)), mA = o.folga === undefined ? 0.16 : o.folga, mD = o.folga === 0 ? 2 : 10;
+    const lag = S.bh ? S.bh.lag : 0, memo = new Uint8Array(N * HZ), ps = R.guardas.map(() => []), gs = R.guardas.filter(e => !e.cego && !e.sumido && e.est !== 'tonto' && !(k.disf > 200 && !e.neide && !e.camera)), mA = o.folga === undefined ? 0.16 : o.folga, mD = o.folga === 0 ? 2 : 10;
     const VF = R.vis.filter(r => !r.solto), cx = k.caixa;
-    const perigo = (c, b) => { if (b >= HZ) b = HZ - 1; const i = b * N + c; if (memo[i]) return memo[i] === 2; const x = cX(c), y = cY(c); let r = 1; for (let q = 0; q < gs.length && r === 1; q++) { const e = gs[q], ron = e.est === 'ronda'; let p = ps[q][b]; if (!p) p = ps[q][b] = ron ? pose(e, e.pt + b * 8, {}) : e.est === 'volta' && b > 25 ? pose(e, e.pt + b * 8 - 200 > e.pt ? e.pt + b * 8 - 200 : e.pt, {}) : { x: e.x, y: e.y, a: e.ang, solto: b < 40 }; const dx = x - p.x, dy = y - p.y, d = hyp(dx, dy); if (p.solto ? d < 90 : d < 17) { if (d < 17 || linhaLivre(p.x, p.y, x, y)) r = 2; continue; } if (d > alcance(e) + mD || Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))) > e.ab + mA) continue; if (raio(p.x, p.y, Math.atan2(dy, dx), d, VF) >= d - 3) r = 2; } if (r === 1 && R.s.perigo && R.s.perigo(x, y, b * 8)) r = 2; memo[i] = r; return r === 2; };
+    const perigo = (c, b) => { if (b >= HZ) b = HZ - 1; const i = b * N + c; if (memo[i]) return memo[i] === 2; const x = cX(c), y = cY(c); let r = 1; for (let q = 0; q < gs.length && r === 1; q++) { const e = gs[q], ron = e.est === 'ronda'; let p = ps[q][b]; if (!p) p = ps[q][b] = ron ? pose(e, e.pt + b * 8 + lag, {}) : e.est === 'volta' && b > 25 ? pose(e, e.pt + b * 8 - 200 > e.pt ? e.pt + b * 8 - 200 : e.pt, {}) : { x: e.x, y: e.y, a: e.ang, solto: b < 40 }; const dx = x - p.x, dy = y - p.y, d = hyp(dx, dy); if (p.solto ? d < 90 : d < 17) { if (d < 17 || linhaLivre(p.x, p.y, x, y)) r = 2; continue; } if (d > alcance(e) + mD || Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))) > e.ab + mA) continue; if (raio(p.x, p.y, Math.atan2(dy, dx), d, VF) >= d - 3) r = 2; } if (r === 1 && R.s.perigo && R.s.perigo(x, y, b * 8 + lag)) r = 2; memo[i] = r; return r === 2; };
     const ok = new Uint8Array(N * HZ), h = new Fila(), nos = [[c0, 0, -1]]; h.poe(dg[c0] * vb, 0); let lim = o.lim || 90000, fim = -1;
     while (h.n && lim-- > 0) { const q = h.tira(), [c, t] = nos[q], b = t >> 3; if (b >= HZ) continue; if (ok[b * N + c]) continue; ok[b * N + c] = 1; if (dg[c] < (o.r || 7)) { fim = q; break; } const add = (c2, dt) => { const t2 = t + dt, b2 = t2 >> 3; if (b2 >= HZ || ok[b2 * N + c2]) return; const pr = !(cx && c2 === c) && (perigo(c2, b2) || perigo(c2, Math.min(HZ - 1, b2 + 1))); if (pr && !o.risco && !(b < 2 && perigo(c, b))) return; nos.push([c2, t2, q]); h.poe(t2 + dg[c2] * vb + (pr ? 70 : 0), nos.length - 1); }; add(c, 8); for (const [i, j, w] of VZ) { const c2 = c + j * nw + i; if (!nv[c2] || (i && j && (!nv[c + i] || !nv[c + j * nw]))) continue; add(c2, w * vb); } }
-    if (fim < 0) return null; const L = []; for (let q = fim; q >= 0; q = nos[q][2]) L.push([cX(nos[q][0]), cY(nos[q][0]), nos[q][1]]); L.reverse(); L[0][0] = k.x; L[0][1] = k.y; return { L, t0: T, gx, gy, i: 0 };
+    if (fim < 0) return null; const L = []; for (let q = fim; q >= 0; q = nos[q][2]) L.push([cX(nos[q][0]), cY(nos[q][0]), nos[q][1]]); L.reverse(); L[0][0] = k.x; L[0][1] = k.y; return { L, t0: T + lag, gx, gy, i: 0 };
   }
   const vai = (x, y, f = 1.5) => { let dx = x - k.x, dy = y - k.y; const v = {}; if (R.gelo) { dx = U.clamp(dx * 0.16, -1.2, 1.2) - k.vx; dy = U.clamp(dy * 0.16, -1.2, 1.2) - k.vy; f = 0.16; } if (dx > f) v.right = true; else if (dx < -f) v.left = true; if (dy > f) v.down = true; else if (dy < -f) v.up = true; return v; };
   function foge() { // alguém viu: corre para onde não há linha de visão
@@ -357,10 +363,13 @@
     for (let c = 0; c < da.length; c += 1) { if (da[c] > 260 || da[c] < 16) continue; const x = cX(c), y = cY(c); let s = da[c] * 0.6; for (const e of gs) { const d = hyp(e.x - x, e.y - y); s -= Math.min(d, 160) * 0.9; if (d < 170 && linhaLivre(e.x, e.y, x, y)) s += 130; } if (s < ms) { ms = s; m = c; } } if (m < 0) return { b: true }; S.pf = { x: cX(m), y: cY(m), t: T, d: campo(cX(m), cY(m)) }; return Object.assign(segueCampo(S.pf.d), { b: true });
   }
   function segueCampo(d) { const c = celLivre(k.x, k.y); let m = c, md = d[c]; for (const [i, j] of VZ) { const q = c + j * R.nw + i; if (R.nav[q] && d[q] < md && !(i && j && (!R.nav[c + i] || !R.nav[c + j * R.nw]))) { md = d[q]; m = q; } } return vai(cX(m), cY(m), 1); }
-  function botAnda(al) {
+  // devolve a posição em que ele vai estar quando a ordem de agora fizer efeito
+  function atrasado(v) { const h = S.bh || (S.bh = { L: [], lag: 0, t0: 0 }); if (v) { h.L.push(v); if (h.L.length > 24) h.L.shift(); if (!h.t0 && (v.right || v.left || v.up || v.down)) h.t0 = T; return v; } if (h.t0 && !h.ok && k.mv > 0.1) { h.ok = 1; h.lag = Math.max(0, T - h.t0 - 1); } let x = k.x, y = k.y; const s = k.caixa || k.mao ? 0.88 : 1.2; for (const q of h.lag ? h.L.slice(-h.lag) : []) { const dx = (q.right ? 1 : 0) - (q.left ? 1 : 0), dy = (q.down ? 1 : 0) - (q.up ? 1 : 0), n = dx && dy ? 0.707 : 1; x += dx * s * n; y += dy * s * n; } return { x, y, lag: h.lag }; }
+  function botAnda(al) { const q = atrasado(), x0 = k.x, y0 = k.y; if (!q.lag) return atrasado(botPensa(al, 0)); k.x = q.x; k.y = q.y; const v = botPensa(al, q.lag); k.x = x0; k.y = y0; return atrasado(v); }
+  function botPensa(al, lag) {
     if (!al) return {}; const d = hyp(al.x - k.x, al.y - k.y), caca = R.guardas.some(e => CACA[e.est]); if (k.esc) return caca || R.guardas.some(e => e.est !== 'ronda' && hyp(e.x - k.x, e.y - k.y) < 120) ? {} : { a: T % 9 === 0 };
     if (caca && !al.firme) { S.pl = null; return foge(); } if (d < (al.r || 5)) { S.pl = null; if (al.a) return S.uso && T % 9 === 0 ? { a: true } : {}; return al.v || {}; }
-    let p = S.pl; if (p) { const t = T - p.t0; while (p.i < p.L.length - 1 && p.L[p.i + 1][2] <= t) p.i++; const a = p.L[p.i], z = p.L[Math.min(p.L.length - 1, p.i + 1)], q = z[2] > a[2] ? U.clamp01((t + 2 - a[2]) / (z[2] - a[2])) : 1, x = U.lerp(a[0], z[0], q), y = U.lerp(a[1], z[1], q); if (hyp(x - k.x, y - k.y) > 15 || p.gx !== al.x || p.gy !== al.y || (p.i >= p.L.length - 1 && t > a[2] + 6)) p = S.pl = null; else return vai(x, y); }
+    let p = S.pl; if (p) { const t = T + lag - p.t0; while (p.i < p.L.length - 1 && p.L[p.i + 1][2] <= t) p.i++; const a = p.L[p.i], z = p.L[Math.min(p.L.length - 1, p.i + 1)], q = z[2] > a[2] ? U.clamp01((t + 2 - a[2]) / (z[2] - a[2])) : 1, x = U.lerp(a[0], z[0], q), y = U.lerp(a[1], z[1], q); if (hyp(x - k.x, y - k.y) > 15 || p.gx !== al.x || p.gy !== al.y || (p.i >= p.L.length - 1 && t > a[2] + 6)) p = S.pl = null; else return vai(x, y); }
     if (d < 12) return vai(al.x, al.y, 1); if (T < S.plE) return R.guardas.some(e => e.est === 'olha' && ve(e, k.x, k.y)) ? foge() : {}; S.pl = planeja(al.x, al.y) || planeja(al.x, al.y, { folga: 0 }); if (!S.pl) { S.plE = T + 24; if (++S.plF > 12) { S.pl = planeja(al.x, al.y, { risco: 1, folga: 0 }); S.plF = 0; } } else S.plF = 0; return {};
   }
 
@@ -391,7 +400,7 @@
     movs: [['vasoB', 20, 94], ['bebedouro', 78, 93], ['banco', 158, 92], ['lixeira', 206, 93], ['mesaA', 72, 206], ['cadF', 88, 178], ['mesaB', 150, 206], ['cadF', 166, 178], ['vasoA', 222, 238], ['selfA', 304, 164], ['selfB', 424, 164], ['mesaA', 290, 228], ['cadL', 342, 222], ['mesaB', 446, 228], ['vasoA', 262, 94],
       ['armario', 548, 91], ['mesaB', 604, 154], ['mesaA', 652, 154], ['vasoB', 586, 153], ['vasoB', 702, 153], ['carrinho', 536, 236], ['lixeira', 748, 93], ['selfB', 820, 178], ['estufa', 832, 95], ['vasoA', 930, 94], ['mesaB', 940, 232], ['cadF', 956, 204], ['placaPiso', 800, 226]],
   }, {
-    po: '#fff4c8', vales: [[104, 130], [124, 130], [144, 130], [196, 170], [216, 190], [236, 204], [304, 104], [328, 104], [352, 104], [456, 104], [480, 104], [380, 214], [420, 214], [494, 200], [556, 120], [640, 104], [660, 104], [740, 120], [740, 200], [920, 200], [920, 180], [992, 140]],
+    gente: ['arlindo', 'juca', 'dita'], po: '#fff4c8', vales: [[104, 130], [124, 130], [144, 130], [196, 170], [216, 190], [236, 204], [304, 104], [328, 104], [352, 104], [456, 104], [480, 104], [380, 214], [420, 214], [494, 200], [556, 120], [640, 104], [660, 104], [740, 120], [740, 200], [920, 200], [920, 180], [992, 140]],
     monta() {
       porta(48, 80, 'porta:corredor'); porta(968, 80, 'porta:corredor', { para: 1, pode: () => (S.cox & 1 ? null : 'Sem a COXINHA eu não saio daqui!') }); R.ponto = { x: 112, y: 100 };
       const M = n => R.movs.filter(m => m.nome === n); M('mesaA').forEach(m => refugio(m)); M('mesaB').forEach(m => refugio(m)); refugio(M('armario')[0], { alt: 'm:armario1', y: 100, r: 20, ly: 34 }); refugio(M('carrinho')[0], { alt: 'm:carrinho1' });
@@ -420,7 +429,7 @@
       ['estA', 304, 170], ['estB', 368, 170], ['estC', 432, 170], ['estA', 496, 170], ['palete', 304, 98], ['barril', 350, 95], ['caixaG', 352, 214], ['pilha', 430, 268], ['caixaG', 512, 224], ['sacoF', 308, 268], ['engradado', 582, 268], ['caixaOvo', 556, 94],
       ['tunel', 628, 146], ['estB', 736, 94], ['mesaFiscal', 792, 172], ['empilhadeira', 790, 262], ['barril', 662, 97], ['sacos', 868, 268], ['caixa', 890, 250], ['barril', 860, 94], ['caixaG', 664, 268]],
   }, {
-    po: '#d8c8a0', vales: [[196, 118], [216, 124], [236, 130], [256, 210], [326, 126], [356, 126], [386, 126], [416, 126], [446, 126], [476, 126], [330, 236], [410, 196], [420, 230], [490, 236], [566, 200], [680, 176], [680, 196], [750, 128], [850, 150], [850, 220], [750, 236]],
+    gente: ['nivaldo'], pre: ['raiox', 'caixaK', 'esteira', 'chave'], po: '#d8c8a0', vales: [[196, 118], [216, 124], [236, 130], [256, 210], [326, 126], [356, 126], [386, 126], [416, 126], [446, 126], [476, 126], [330, 236], [410, 196], [420, 230], [490, 236], [566, 200], [680, 176], [680, 196], [750, 128], [850, 150], [850, 220], [750, 236]],
     som: ['fridge', 0.15],
     monta() {
       const X = R.x, M = n => R.movs.filter(m => m.nome === n); porta(48, 80, 'porta:corredor'); porta(912, 80, 'porta:deposito', { para: 2, pode: () => (S.chave ? null : 'Trancada! A chave está na mesa do fiscal.') }); R.ponto = { x: 112, y: 100 };
@@ -462,8 +471,8 @@
       ['freezer', 400, 190], ['freezer', 448, 190], ['aquecedor', 432, 266], ['estGelo', 400, 94], ['estGelo2', 464, 94], ['caixa', 310, 268], ['engradado', 540, 266],
       ['aquecedor', 632, 98], ['estGelo', 700, 170], ['estGelo2', 764, 170], ['freezer', 600, 268], ['freezer', 650, 268], ['caixaG', 740, 268], ['barril', 850, 266]],
   }, {
-    gelo: true, som: ['fridge', 0.5],
-    po: '#ffffff', vales: [[90, 176], [120, 190], [200, 200], [230, 220], [260, 236], [330, 160], [372, 130], [372, 250], [500, 250], [520, 220], [556, 120], [610, 200], [640, 220], [680, 236], [720, 220], [760, 236], [850, 200], [850, 150]],
+    gelo: true, som: ['fridge', 0.5], gente: ['osmar'], pre: ['borda', 'nevoa', 'pend', 'ping', 'trilho', 'bloco', 'picole'],
+    po: '#ffffff', vales: [[90, 176], [120, 190], [200, 200], [230, 220], [260, 236], [330, 160], [372, 130], [372, 250], [520, 220], [556, 120], [610, 200], [680, 236], [760, 236], [850, 200], [850, 150]],
     monta() {
       const X = R.x; porta(48, 80, 'porta:deposito'); porta(840, 80, 'porta:fria', { para: 3, pode: () => (k.mao ? 'Com as mãos cheias não dá pra abrir!' : S.cox & 2 ? null : 'Falta a COXINHA congelada!') }); R.ponto = { x: 112, y: 100 };
       X.osmar = guarda({ tipo: 'osmar', x: 344, y: 142, a: 0, alto: 48, cmds: [['ir', 552, 142], ['olha', 90, 40], ['ir', 552, 236], ['olha', 180, 30], ['ir', 344, 236], ['olha', -90, 50], ['ir', 344, 142], ['olha', 0, 30]], papo: ['Casaco tem um só. E é MEU.', 'Picanha, meu amor...', 'Aqui dentro o tempo congela mesmo.', 'Brrr... bênção de ar.'] });
@@ -514,7 +523,7 @@
       ['forno', 352, 98], ['fogaoA', 424, 100], ['fogaoB', 488, 100], ['micro', 566, 98], ['geladeira', 632, 94], ['fogaoC', 400, 214], ['bancA', 464, 214], ['bancB', 528, 214], ['cabide', 350, 296], ['placaPiso', 712, 118], ['bancC', 420, 300], ['fogaoA', 488, 300], ['carrinho', 610, 300],
       ['bancCox', 820, 212], ['bancB', 720, 98 + 90], ['fogaoB', 900, 214], ['carrinho', 716, 298], ['bancE', 780, 300], ['geladeira', 852, 94], ['banc', 940, 300], ['carrinho', 996, 298], ['barril', 1012, 98]],
   }, {
-    som: ['fridge', 0.12],
+    som: ['fridge', 0.12], gente: ['neide'], pre: ['chapa', 'chama', 'vapor', 'micro', 'm:cabide1'],
     vales: [[60, 150], [60, 190], [150, 240], [180, 240], [260, 150], [280, 220], [360, 150], [400, 150], [440, 150], [480, 150], [520, 150], [620, 200], [640, 280], [730, 230], [790, 130], [880, 130], [1000, 180], [1000, 230]],
     monta() {
       const X = R.x, M = n => R.movs.filter(m => m.nome === n); porta(48, 80, 'porta:fria'); X.vip = porta(984, 80, 'porta:cozinha', { para: 4, pode: () => (conta() < 3 ? 'Ainda falta coxinha na lista!' : k.disf > 0 ? null : 'SÓ CHEF ENTRA. Preciso de um disfarce... ou de um elevador.') }); R.ponto = { x: 112, y: 100 };
@@ -528,7 +537,7 @@
       R.usos.push({ x: 249, y: 94, r: 20, rot: 'APAGAR A LUZ', lx: 249, ly: 24, pode: () => !(X.blecaute > 0), faz() { X.blecaute = G.by(900, 720, 560); sfx('switch'); fx.shake(1, 8); for (const e of R.guardas) balao(e, rng.pick(['QUEM APAGOU?!', 'Ué, cadê a luz?', 'Não paguei a conta?']), 90); const j = R.guardas.filter(e => e.est === 'ronda' && !e.neide).sort((a, b) => hyp(a.x - 249, a.y - 94) - hyp(b.x - 249, b.y - 94))[0]; if (j) X.eletr = j; dica('escuro', ['◄▲▼►'], 'no escuro eles enxergam *bem menos*', null, 320); } });
       const cab = M('cabide')[0]; R.usos.push({ x: 356, y: 302, r: 24, rot: 'VESTIR DISFARCE', lx: 356, ly: 236, pode: () => !(k.disf > 0) && !(X.cabT > 0), faz() { k.disf = DISF(); X.cabT = 1; cab.b = A('m:cabide1'); sfx('zip'); fx.burst(k.x, k.y - 22, { n: 14, cols: ['#ffffff', '#ffe070', '#d0dae8'] }); k.an = 'pega'; k.anT = 26; ui.toast('CHEF KINHU! (o bigode é cola em bastão)', { t: 150 }); radio('disf', 'Perfeito! Os cozinheiros caem. A *Dona Neide*, não: ela conhece cada bigode desta cozinha.'); } });
       R.usos.push({ x: 758, y: 96, r: 20, rot: 'CHAMAR ELEVADOR', lx: 758, ly: 26, pode: () => !X.ele, faz() { if (conta() < 3) { balao(k, 'Primeiro, a coxinha que falta!', 90); return; } X.ele = 1; sfx('elevator'); balao({ x: 758, y: 90, alto: 40 }, 'SUBINDO... (devagar)', 90); } });
-      R.usos.push({ x: 758, y: 96, r: 22, rot: 'ENTRAR', lx: 758, ly: 26, pode: () => X.ele > 200, faz(u) { u.off = true; S.rot = KA.co(function* () { k.an = 'sneak'; k.anT = 999; k.ang = -PI / 2; yield* KA.tween(18, q => { k.y = U.lerp(96, 84, q); k.alfa = 1 - q; }); X.ele = 150; sfx('elevator'); fx.text(758, 60, 'Uuuh, apertado!', '#ffffff'); yield 46; yield* fecha(16); entra(4); }); } });
+      R.usos.push({ x: 758, y: 96, r: 22, rot: 'ENTRAR', lx: 758, ly: 26, pode: () => X.ele > 200, faz(u) { u.off = true; S.rot = KA.co(function* () { k.an = 'sneak'; k.anT = 999; k.ang = -PI / 2; yield* KA.tween(18, q => { k.y = U.lerp(96, 84, q); k.alfa = 1 - q; }); X.ele = 150; sfx('elevator'); fx.text(758, 60, 'Uuuh, apertado!', '#ffffff'); yield 46; yield* fecha(16); yield* prepara(4); entra(4); }); } });
       for (const n of [0, 1, 2, 3]) { const m = M('carrinho')[n]; if (m) refugio(m, { alt: 'm:carrinho1' }); }
       // panelas no chão: quem pisa acorda a firma
       X.pan = [[300, 176], [372, 206], [664, 170], [760, 208], [940, 262]].map(([x, y]) => { const m = poe('pansChao', x - 10, y + 6); R.sol.splice(R.sol.indexOf(m.r), 1); return { x, y, m }; });
@@ -554,7 +563,7 @@
     lista(g, cx, cy) { const f = A('chama'); for (const m of R.movs) if (m.nome.startsWith('fogao')) { const X = m.x - cx; if (X > W || X < -70) continue; const i = (T >> 2) & 3; botaF(m.y + 0.2, () => { g.sprEx(f.azul[i], X + 32, m.y - 20 + 15 - 24 - cy, { blend: 'add', alpha: 0.7 }); if (R.x.fogo > 0 && m.nome === 'fogaoB' && m.x < 600) { const q = Math.min(1, R.x.fogo / 20); g.sprEx(f.fogo[i], X + 13, m.y - 36 - cy, { s: 1 + q * 1.1 }); g.disc(X + 13, m.y - 46 - cy, 30 * q, '#ff9030', { blend: 'add', alpha: 0.3 }); } }); } },
     topo(g, cx, cy) {
       const v = A('vapor'); for (const [i, q] of R.vapor.entries()) if (q.k > 0.02 && Math.abs(q.x - cx - W / 2) < 260) for (let j = 0; j < 9; j++) { const t = ((R.t * 0.011 + j / 9 + i * 0.3) % 1), a = Math.min(1, Math.sin(t * PI) * 1.5) * q.k * 0.86; g.sprEx(v[1 + (j & 1)], q.x - cx + Math.sin(j * 2.4 + R.t * 0.01) * (q.w * 0.42), q.y + q.h * 0.42 - t * (q.h + 14) - cy, { alpha: a, s: 0.7 + t * 0.6 }); }
-      if (R.luz < 0.98) { const L = lanternas(cx, cy); for (const m of R.movs) if (m.nome.startsWith('fogao')) L.push({ x: m.x + 32 - cx, y: m.y - 30 - cy, r: 40 + Math.sin(T * 0.3 + m.x) * 2, i: 0.8, c: '#ff9a40' }); L.push({ x: 844 - cx, y: 190 - cy, r: 46, i: 0.9, c: '#ffe8a0' }); g.darkness((1 - R.luz) * 0.86, L, '#0a0820'); }
+      if (R.luz < 0.98) { const L = lanternas(cx, cy); for (const m of R.movs) if (m.nome.startsWith('fogao')) L.push({ x: m.x + 32 - cx, y: m.y - 30 - cy, r: 40 + Math.sin(T * 0.3 + m.x) * 2, i: 0.8, c: '#ff9a40' }); L.push({ x: 844 - cx, y: 190 - cy, r: 46, i: 0.9, c: '#ffe8a0' }); breu(g, (1 - R.luz) * 0.8, L, '#0a0820'); }
     },
     alvo() {
       const X = R.x; if (!(S.cox & 4)) return { x: 844, y: 224, a: true }; if (X.ele >= 200) return { x: 758, y: 97, a: true }; if (!X.ele) return { x: 758, y: 97, a: true }; return { x: 740, y: 112, r: 10 };
@@ -569,7 +578,7 @@
     movs: [['vipVinho', 140, 94], ['vipQueijo', 60 - 40, 178], ['vipDoce', 100, 178], ['vipBau', 24, 232], ['vipVinho', 164, 178], ['vipBau', 210, 236],
       ['vipQueijo', 548, 94], ['vipDoce', 748, 94], ['estatua', 556, 226], ['estatua', 742, 226], ['pedestal', 652, 168], ['corda', 604, 200], ['corda', 692, 200], ['torre', 602, 150], ['torre', 722, 150]],
   }, {
-    escuro: true, som: ['heartbeat', 0.2],
+    escuro: true, som: ['heartbeat', 0.2], gente: [], pre: ['camera'],
     po: '#ffd890', vales: [[60, 130], [80, 130], [100, 130], [80, 210], [150, 210], [180, 210], [320, 160], [368, 160], [416, 160], [464, 160], [600, 120], [720, 120], [640, 220], [690, 220]],
     monta() {
       const X = R.x; porta(48, 80, 'porta:cozinha'); R.ponto = { x: 112, y: 100 }; R.luz = 0;
@@ -591,12 +600,20 @@
     },
     topo(g, cx, cy) {
       const X = R.x, L = lanternas(cx, cy); for (const x of [94, 158, 308, 408, 508, 578, 748]) L.push({ x: x - cx, y: 62 - cy, r: 22, i: 0.55, c: '#ffc860' }); if (!S.pudim || X.chinelo) L.push({ x: 668 - cx, y: 146 - cy, r: 54 + Math.sin(T * 0.05) * 3, i: 1, c: '#ffe8a0' }); if (R.ponto) L.push({ x: 112 - cx, y: 72 - cy, r: 20, i: 0.6, c: R.ponto.ok ? '#60ff90' : '#ff6050' });
-      const q = X.alarme ? 0.5 + Math.sin(T * 0.09) * 0.14 : 0.72; g.darkness(q, L.filter(l => l.x > -l.r && l.x < W + l.r && l.y > -l.r && l.y < H + l.r), X.alarme ? '#3a0410' : '#0c0620'); if (X.alarme) g.colorMath('#ff2010', 'add', 0.1 + Math.sin(T * 0.09) * 0.06, 32, H);
+      const q = X.alarme ? 0.5 + Math.sin(T * 0.09) * 0.14 : 0.72; breu(g, q, L, X.alarme ? '#3a0410' : '#0c0620'); if (X.alarme) g.colorMath('#ff2010', 'add', 0.1 + Math.sin(T * 0.09) * 0.06, 32, H);
       for (const l of LASER) { const s = X.alarme ? 0 : laser(l, R.t), x = l[0] - cx; if (x < -8 || x > W + 8) continue; const y0 = 86 - cy, y1 = 236 - cy; if (s === 2) { g.rectBlend(x - 3, y0, 7, y1 - y0, '#ff1030', 'add', 0.3); g.rectBlend(x - 1, y0, 3, y1 - y0, '#ff4060', 'add', 0.8); g.rect(x, y0, 1, y1 - y0, '#ffffff'); g.oval(x, y1, 8, 3, '#ff3050', { blend: 'add', alpha: 0.6 }); } else if (s === 1 && (T >> 2) & 1) for (let y = y0; y < y1; y += 6) g.rect(x, y, 1, 3, '#ff5070', 0.8); }
     },
     alvo() { for (const x of [232, 320, 368, 416, 464, 518]) if (k.x < x - 5) return { x, y: 164, r: 5 }; return { x: 668, y: 180, a: true }; },
   });
   let em = null; const EM = () => em || (em = (() => { const b = new KA.Bmp(12, 10, 6, 6); b.roundRect(0, 0, 12, 10, 3, (x, y) => D.pick(C.ramp('#7a6aa0', 5), 0.9 - y * 0.09, x, y)); b.rect(4, 3, 4, 4, '#ff4060'); b.rect(5, 4, 1, 1, '#ffffff'); return b.outline(PAL.out); })());
+  // escuridão com muitas luzes: cada luz só mexe na própria caixa (blocos de 2x2, pontilhado)
+  const BV = new Float32Array(192 * 108), BT = new Float32Array(192 * 108), BC = new Uint32Array(192 * 108);
+  function breu(g, k0, luzes, cor) {
+    BV.fill(0); BT.fill(0); const c = C.of(cor), fb = g.fb, B = D.B4, mix = g.mixPx, add = g.addPx, MK = [];
+    for (const l of luzes) { const r = l.r, r2 = r * r, tc = C.of(l.c || '#ffffff'), i1 = Math.min(191, (l.x + r) >> 1), j1 = Math.min(107, (l.y + r) >> 1); for (let j = Math.max(0, (l.y - r) >> 1); j <= j1; j++) { const dy = j * 2 + 1 - l.y; for (let i = Math.max(0, (l.x - r) >> 1); i <= i1; i++) { const dx = i * 2 + 1 - l.x, d = (dx * dx + dy * dy) / r2; if (d >= 1) continue; const a = (1 - d) * l.i, q = j * 192 + i; BV[q] += a; if (a > BT[q]) { BT[q] = a; BC[q] = tc; } } } }
+    for (let e = 0; e <= 13; e++) MK[e] = Math.min(256, (e * 256 / 12) | 0); let q = 0;
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2, q++) { const v = BV[q], tk = (BT[q] * 60) | 0; let dk = k0 * (1 - (v > 1 ? 1 : v)) * 12; const f = (dk - (dk | 0)) * 16; dk |= 0; const o = y * W + x; for (let j = 0; j < 4; j++) { const di = o + (j & 1) + (j > 1 ? W : 0), e = dk + (f > B[((y + (j >> 1)) & 3) * 4 + ((x + (j & 1)) & 3)] ? 1 : 0); let p = fb[di]; if (e) p = mix(p, c, MK[e]); if (tk > 0) p = add(p, BC[q], tk); fb[di] = p; } }
+  }
   // focos no escuro: a lanterna do Kinhu e as dos cozinheiros (seguem o cone de cada um)
   function lanternas(cx, cy) {
     const L = [], X = k.x - cx, Y = k.y - 14 - cy, a = k.lan; L.push({ x: X, y: Y, r: 34, i: 0.8, c: '#fff0d0' }); if (!k.esc) for (const [d, r, i] of [[26, 20, 0.7], [50, 26, 0.62], [78, 32, 0.46]]) L.push({ x: X + Math.cos(a) * d, y: Y + 10 + Math.sin(a) * d, r, i, c: '#fff4c8' });
@@ -606,7 +623,7 @@
     k.x = 668; k.y = 180; k.ang = -PI / 2; const X = R.x; S.dica = null; S.rot = KA.co(function* () {
       k.an = 'para'; k.anT = 999; yield 24; balao(k, 'Com calma... troca pelo chinelo...', 90); X.treme = 1; yield 80; k.an = 'pega'; sfx('steal'); fx.hitstop(6); S.pudim = true; X.chinelo = 1; X.treme = 0; S.trof = { b: A('pudim'), t: 0 }; fx.ring(668, 150, 60, '#ffe070', 26); G.score(1000, 668, 120); ui.toast('PUDIM VIP: CONFISCADO!', { t: 110 }); yield 60; balao(k, 'O mesmo peso. Ninguém vai...', 76); yield 80;
       X.alarme = 1; KA.audio.play('alerta'); liga('alarm', { vol: 0.35 }); sfx('buzz'); fx.shake(4, 30); k.ang = PI / 2; k.an = 'medo'; yield 40;
-      ui.say([['neide', 'raiva', '*QUEM TOCOU NO MEU PUDIM?!*', { shake: 6, sfx: 'roar' }], ['kinhu', 'susto', 'Corre, Kinhu. *CORRE!*']], { id: 'f4-alarme' }); yield () => !ui.busy; yield* fecha(18); salvaFuga(); entraFuga();
+      ui.say([['neide', 'raiva', '*QUEM TOCOU NO MEU PUDIM?!*', { shake: 6, sfx: 'roar' }], ['kinhu', 'susto', 'Corre, Kinhu. *CORRE!*']], { id: 'f4-alarme' }); yield () => !ui.busy; yield* fecha(18); yield* prepara(5); salvaFuga(); entraFuga();
     });
   }
   const salvaFuga = () => { S.cpN = 5; G.checkpoint({ s: 5, cox: S.cox, pudim: true }, true); };
@@ -620,17 +637,17 @@
   const SEG = 512, ROTEIRO = ['vip', 'cozinha', 'cozinha2', 'deposito', 'deposito', 'fria', 'fria', 'cozinha2', 'corredor', 'corredor2', 'corredor', 'saida'], FL = ROTEIRO.length * SEG, FAIXAS = [100, 132, 164, 196];
   // [x, tipo, ...]  m = móvel; b = baixo (dá para pular); v = fila de vales; c = comida; z = cozinheiro atravessando; n = ataque da Neide
   const PISTA = [
-    [330, 'v', 148, 4], [470, 'c', 'pao', 110], [520, 'm', 'vipBau', 196], [600, 'b', 'corda', 150], [600, 'b', 'corda', 118], [600, 'b', 'corda', 182], [700, 'v', 120, 3], [790, 'n', 'mira'],
-    [780, 'm', 'bancA', 128], [860, 'c', 'frango', 184], [930, 'm', 'fogaoC', 204], [960, 'v', 110, 4], [1060, 'n', 'mira'], [1090, 'b', 'pansChao', 150], [1130, 'c', 'bolo', 108], [1190, 'm', 'mesao', 176], [1290, 'n', 'leque'], [1330, 'v', 196, 3],
+    [330, 'v', 148, 3], [470, 'c', 'pao', 110], [520, 'm', 'vipBau', 196], [600, 'b', 'corda', 150], [600, 'b', 'corda', 118], [600, 'b', 'corda', 182], [700, 'v', 120, 3], [790, 'n', 'mira'],
+    [780, 'm', 'bancA', 128], [860, 'c', 'frango', 184], [930, 'm', 'fogaoC', 204], [960, 'v', 110, 3], [1060, 'n', 'mira'], [1090, 'b', 'pansChao', 150], [1130, 'c', 'bolo', 108], [1190, 'm', 'mesao', 176], [1290, 'n', 'leque'], [1330, 'v', 196, 3],
     [1420, 'z', 'juca', 104, 190], [1500, 'c', 'queijo', 150], [1560, 'm', 'pilha', 120], [1640, 'n', 'rolo'], [1700, 'v', 160, 3], [1780, 'm', 'caixaG', 150], [1840, 'c', 'abacaxi', 192], [1900, 'n', 'mira'], [1950, 'm', 'estD', 112], [1960, 'm', 'caixaG', 204],
-    [2070, 'n', 'leque'], [2120, 'c', 'ovos', 140], [2200, 'z', 'nivaldo', 180, 100], [2300, 'n', 'rolo'], [2330, 'v', 120, 4], [2430, 'm', 'barril', 160], [2470, 'm', 'barril', 120], [2510, 'm', 'barril', 200], [2560, 'c', 'presunto', 176],
-    [2640, 'n', 'mira'], [2680, 'm', 'freezer', 120], [2760, 'n', 'mira'], [2800, 'm', 'freezer', 200], [2840, 'v', 156, 4], [2930, 'c', 'melancia', 110], [2990, 'm', 'caixaG', 156], [3060, 'n', 'leque'], [3180, 'b', 'placaPiso', 130], [3180, 'b', 'placaPiso', 170], [3240, 'c', 'linguica', 196], [3290, 'n', 'rolo'],
-    [3400, 'z', 'osmar', 100, 196], [3480, 'v', 104, 3], [3560, 'n', 'mira'], [3630, 'm', 'bancB', 196], [3680, 'c', 'alface', 120], [3760, 'm', 'forno', 116], [3800, 'n', 'leque'], [3880, 'z', 'arlindo', 196, 110], [3960, 'v', 180, 4], [4040, 'c', 'bananas', 140],
-    [4110, 'n', 'rolo'], [4180, 'm', 'mesaA', 130], [4240, 'm', 'mesaB', 204], [4320, 'n', 'mira'], [4380, 'n', 'mira'], [4420, 'c', 'panVerm', 164], [4480, 'm', 'selfA', 150], [4560, 'n', 'leque'], [4640, 'v', 104, 4], [4700, 'z', 'dita', 110, 190], [4790, 'n', 'rolo'], [4860, 'm', 'mesaB', 110], [4900, 'm', 'mesaA', 200], [4960, 'c', 'pao', 156],
-    [5040, 'n', 'leque'], [5120, 'n', 'mira'], [5160, 'b', 'placaPiso', 150], [5230, 'v', 150, 4], [5330, 'm', 'carrinho', 120], [5340, 'n', 'rolo'], [5400, 'c', 'queijo', 190],
+    [2070, 'n', 'leque'], [2120, 'c', 'ovos', 140], [2200, 'z', 'nivaldo', 180, 100], [2300, 'n', 'rolo'], [2330, 'v', 120, 3], [2430, 'm', 'barril', 160], [2470, 'm', 'barril', 120], [2510, 'm', 'barril', 200], [2560, 'c', 'presunto', 176],
+    [2640, 'n', 'mira'], [2680, 'm', 'freezer', 120], [2760, 'n', 'mira'], [2800, 'm', 'freezer', 200], [2840, 'v', 156, 3], [2930, 'c', 'melancia', 110], [2990, 'm', 'caixaG', 156], [3060, 'n', 'leque'], [3180, 'b', 'placaPiso', 130], [3180, 'b', 'placaPiso', 170], [3240, 'c', 'linguica', 196], [3290, 'n', 'rolo'],
+    [3400, 'z', 'osmar', 100, 196], [3480, 'v', 104, 3], [3560, 'n', 'mira'], [3630, 'm', 'bancB', 196], [3680, 'c', 'alface', 120], [3760, 'm', 'forno', 116], [3800, 'n', 'leque'], [3880, 'z', 'arlindo', 196, 110], [3960, 'v', 180, 3], [4040, 'c', 'bananas', 140],
+    [4110, 'n', 'rolo'], [4180, 'm', 'mesaA', 130], [4240, 'm', 'mesaB', 204], [4320, 'n', 'mira'], [4380, 'n', 'mira'], [4420, 'c', 'panVerm', 164], [4480, 'm', 'selfA', 150], [4560, 'n', 'leque'], [4640, 'v', 104, 3], [4700, 'z', 'dita', 110, 190], [4790, 'n', 'rolo'], [4860, 'm', 'mesaB', 110], [4900, 'm', 'mesaA', 200], [4960, 'c', 'pao', 156],
+    [5040, 'n', 'leque'], [5160, 'b', 'placaPiso', 150], [5230, 'v', 150, 3], [5270, 'n', 'mira'], [5330, 'm', 'carrinho', 120], [5390, 'n', 'rolo'], [5400, 'c', 'queijo', 190],
   ];
   function entraFuga(o = {}) {
-    for (const l in loops) desliga(l); S.modo = 'fuga'; S.n = 5; S.cpN = 5; S.baloes = []; S.uso = null; S.trof = null; S.dica = null; S.alT = 0; fx.clear(); novoKinhu(0, 150); S.pudim = true; S.cox = 7; KA.audio.play('alerta'); cam.y = 0; R = null;
+    for (const l in loops) desliga(l); S.modo = 'fuga'; S.n = 5; S.cpN = 5; S.baloes = []; S.uso = null; S.trof = null; S.dica = null; S.alT = 0; fx.clear(); novoKinhu(0, 150); S.pudim = true; S.cox = 7; for (const q of fugaArte()) A(q); for (const q of F.gente(['neide', 'juca', 'nivaldo', 'osmar', 'arlindo', 'dita']).concat(F.at.kinhu.tasks(['torre'], [45, 90, 135]))) q(); KA.audio.play('alerta'); cam.y = 0; R = null;
     const f = S.f = { p: 0, v: G.by(1.9, 2.12, 2.36), L: FL, sx: 150, sy: 150, svx: 0, svy: 0, z: 0, vz: 0, t: 0, i: 0, ents: [], pans: [], rolo: null, th: 0, thv: 0, torre: ['pudim', 'cox', 'cox', 'cox'], ny: 150, nx: -30, nt: 0, njoga: 0, fila: [], fim: 0, tropeco: 0 };
     for (const q of PISTA) if (q[1] === 'v') for (let j = 0; j < q[3]; j++) { const id = '5:' + (q[0] + j * 20); if (!pegos.has(id)) f.ents.push({ k: 'v', x: q[0] + j * 20, y: q[2] + Math.round(Math.sin(j * 1.1) * 7), id }); }
     k.an = 'torre'; S.iris = 0; S.rot = KA.co(function* () { yield* KA.tween(18, q => { S.iris = q; }, 'outQuad'); S.iris = null; }); ui.banner('CORRE!', { kind: 'slam', h: 40, t: 70, y: 96, sub: o.volta ? 'de novo! e agora com raiva' : 'o portão da saída está fechando' }); dica('pulo', ['a'], 'pula   *◄▲▼►* desvia', null, 330); if (G.log) G.log('entrou: FUGA');
@@ -711,7 +728,7 @@
      --------------------------------------------------------- */
   KA.scene('fase4', {
     pausable: true,
-    preload() { return [...KA.item.preload(), ...F.gente(), ...KA.art.preload([...KA.art.defs.keys()].filter(n => n.startsWith('f4:'))), () => { TEX = KA.gfx.tex(A('planta')); }]; },
+    preload() { const p0 = SALAS[0], nomes = ['planta', 'sala:' + p0.id, 'pudim', 'termica', 'termicaI', 'olhos', 'estrela', 'porta:corredor', 'm:armario1', 'm:carrinho1', ...new Set(p0.planta.movs.map(m => 'm:' + m[0]))]; return [...KA.item.preload(), ...F.gente(['kinhu', ...p0.gente]), ...KA.art.preload([...KA.art.defs.keys()].filter(n => n.startsWith('f4:c:'))), ...nomes.map(n => () => A(n)), () => { TEX = KA.gfx.tex(A('planta')); }]; },
     init(o) {
       T = 0; rng = U.rng(4007); if (!o.retry) pegos.clear(); const cp = o.cp || {}; if (!TEX) TEX = KA.gfx.tex(A('planta')); for (const n in loops) desliga(n);
       S = { modo: 'intro', n: -1, cox: cp.cox || 0, pudim: !!cp.pudim, termo: false, rot: null, iris: null, dica: null, vistas: S && o.retry ? S.vistas : new Set(), baloes: [], uso: null, alT: 0, it: 0, pl: null, plE: 0, plF: 0, estrelas: 0, trof: null, cpN: cp.s === undefined ? -1 : cp.s }; G.stats.coinsTotal = TOTAL(); novoKinhu(0, 0);

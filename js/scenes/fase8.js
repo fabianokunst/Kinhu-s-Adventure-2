@@ -154,7 +154,7 @@
       S.larg = LC; S.cam = new KA.Cam(0, 0, LC, 216); S.clock = '17:51'; S.base = [{ x: -200, y: FL, w: LC + 400, h: 90 }, { x: -40, y: -400, w: 50, h: 800 }, { x: LC - 60, y: -400, w: 90, h: 800 }];
       S.hero = heroi(64, FL); for (const [x, y] of VCOR) S.itens.push({ tipo: 'vale', x, y: y + 8, vx: 0, vy: 0, t: x & 31, idade: 20, w: 16, h: 16 });
       S.toc = 0; S.porta = 0; S.portaT = 0; S.quadro = { y: 60, vy: 0, st: 0, t: 0 }; S.passou = 0; au.play('final1');
-      S.fofoca = null; S.gat = [[230, () => catraca(380, { dura: 520 })], [215, () => dica('pula', ['a'], 'PULE A CATRACA!', 1, 170)], [452, () => { carimbo(545); carimbo(600, { espera: 26 }); }], [460, () => ui.radio('catraca', 'Correndo no corredor? *CARIMBO* nele!', { id: 'f8-r1', emo: 'bravo' })], [610, () => { catraca(702, { dura: 560 }); catraca(822, { espera: 24, dura: 560 }); }], [850, () => { aviao(S.cam.ix + 400, 78, { sx: -2.4, ang: Math.PI }); aviao(S.cam.ix + 410, 120, { sx: -1.8, ang: Math.PI }); dica('avi', ['b'], 'CHINELADA!', 1, 170); }], [860, () => ui.radio('catraca', 'Pisou no tapete? *ADVERTÊNCIA*! Duas vias!', { id: 'f8-r2', emo: 'malandro' })], [1000, () => { for (let i = 0; i < 4; i++) carimbo(1060 + i * 48, { espera: i * 20 }); }], [1170, () => catraca(1290, { dura: 520 })], [1350, () => dica('bate', ['b'], 'BATA NA PORTA!', 1, 420)]];
+      S.fofoca = null; S.gat = [[230, () => catraca(380, { dura: 520 })], [215, () => dica('pula', ['a'], 'PULE A CATRACA!', 1, 170)], [452, () => { carimbo(545); carimbo(600, { espera: 26 }); }], [460, () => ui.radio('catraca', 'Correndo no corredor? *CARIMBO* nele!', { id: 'f8-r1', emo: 'bravo' })], [610, () => { catraca(702, { dura: 560 }); catraca(822, { espera: 24, dura: 560 }); }], [850, () => { aviao(S.cam.ix + 400, 78, { sx: -2.4, ang: Math.PI }); aviao(S.cam.ix + 410, 120, { sx: -1.8, ang: Math.PI }); dica('avi', ['b'], 'CHINELADA!', 1, 170); }], [860, () => ui.radio('catraca', 'Pisou no tapete? *ADVERTÊNCIA*, em duas vias!', { id: 'f8-r2', emo: 'malandro' })], [1000, () => { for (let i = 0; i < 4; i++) carimbo(1060 + i * 48, { espera: i * 20 }); }], [1170, () => catraca(1290, { dura: 520 })], [1350, () => dica('bate', ['b'], 'BATA NA PORTA!', 1, 420)]];
       if (o.volta) { S.cam.snap(S.hero); return; }
       S.hero.visible = false; S.hero.lock = true; S.cam.snap(S.hero);
       S.rot = KA.co(function* () {
@@ -351,7 +351,7 @@
   function ajuda(quem, tipo = 'cracha') {
     const esq = S.hero.x > 224, x = S.cam.ix + (esq ? 48 : 336), dir = esq ? 1 : -1, e = poe({ tipo: 'ajuda', x, fica: true, k: 0 });
     e.up = () => { const t = e.t; if (t === 1) sfx('door', { vol: 0.6 }); e.k = t < 14 ? E.outBack(t / 14) : t > 126 ? Math.max(0, 1 - (t - 126) / 14) : 1; if (t === 36) { sfx('throw'); item(tipo, x + dir * 12, FL - 48, { vx: dir * (1.1 + R()), vy: -4.4, dura: 1200 }); } if (t > 142) e.fim = true; };
-    e.dr = g => { const p = P2(x, 30), [tampa, caixa] = art('alcapao'), ab = U.clamp01(e.k); g.sprEx(tampa, p.x, p.y, { s: p.s, sy: p.s * Math.max(0.1, ab) }); g.clip(0, 0, W, Math.round(p.y) - 3); const a = F8.gente(quem), t = e.t, b = t > 28 && t < 46 ? a.get('throw', U.clamp((t - 28) / 18, 0, 0.99), dir * 36) : a.at('cheer', t, dir * 36); g.sprEx(b, p.x, p.y + 6 + (1 - e.k) * 46, { s: 0.94 }); g.clip(); g.sprEx(caixa, p.x, p.y, { s: p.s }); if (t > 22 && t < 120) balao(g, p.x, p.y - 58, FRASES[quem] || 'PEGA!'); };
+    e.dr = g => { const p = P2(x, 30), [tampa, caixa] = art('alcapao'), ab = U.clamp01(e.k); g.sprEx(tampa, p.x, p.y, { s: p.s, sy: p.s * Math.max(0.1, ab) }); g.clip(0, 0, W, Math.round(p.y) - 3); const a = F8.gente(quem), t = e.t, b = t > 28 && t < 46 ? a.get('throw', U.clamp((t - 28) / 18, 0, 0.99), 36) : a.at('cheer', t, 36); g.sprEx(b, p.x, p.y + 6 + (1 - e.k) * 46, { s: 0.94, flip: dir < 0 }); g.clip(); g.sprEx(caixa, p.x, p.y, { s: p.s }); if (t > 22 && t < 120) balao(g, p.x, p.y - 58, FRASES[quem] || 'PEGA!'); };
   }
 
   /* ---- golpes do robô ---- */
@@ -398,7 +398,7 @@
     e.dr = g => { const X = e.x - S.cam.ix; if (e.t < m) { const a = 0.1 + 0.16 * ((e.t >> 3) & 1); g.rect(0, FL - 66, W, 38, '#ff3848', a); for (let x = (e.t * 2 * dir) % 48; x < W + 20; x += 48) g.poly([[x, FL - 54], [x + dir * 10, FL - 47], [x, FL - 40]], '#ffe070', { alpha: 0.6 }); } bracao(g, i, X - dir * 26, e.y - 8, 0.86, 40); g.sprEx(art('r:palma:G'), X, e.y, { s: 0.74, flip: i === 1, rot: dir * 0.2 }); };
     return poe(e);
   }
-  function* atualiza() { const r = S.r; ui.radio('bia', 'Mandei uma *atualização obrigatória* pro sistema dele! Aproveita!', { emo: 'malandro', id: 'f8-upd' }); sfx('power'); r.pose = (i, sg) => ({ x: sg * 140, y: -70, t: 'palma' }); r.vgA = 0; S.upd = { t: 0, n: 300 }; r.led = 'ATUALIZANDO'; const it = abre(300); for (;;) { const q = it.next(); if (S.upd) S.upd.t++; if (q.done || !S.alvo) break; yield 1; } S.upd = null; r.pose = null; r.vgA = 0.05; r.led = 'REINICIAR DEPOIS'; yield 40; }
+  function* atualiza() { const r = S.r; ui.radio('bia', 'Mandei uma *atualização* pro sistema dele!', { emo: 'malandro', id: 'f8-upd', t: 120 }); sfx('power'); r.pose = (i, sg) => ({ x: sg * 140, y: -70, t: 'palma' }); r.vgA = 0; S.upd = { t: 0, n: 300 }; r.led = 'ATUALIZANDO'; for (let i = 0; i < 96; i++) { S.upd.t += 0.6; yield 1; } const it = abre(290); for (;;) { const q = it.next(); if (S.upd) S.upd.t++; if (q.done || !S.alvo) break; yield 1; } S.upd = null; r.pose = null; r.vgA = 0.05; r.led = 'REINICIAR DEPOIS'; yield 40; }
   const mexeu = ['SENHA INCORRETA', 'ERRO: FALTA CAFÉ', 'CHAME O SUPORTE', 'BANCO DE HORAS: -1', 'SISTEMA LENTO', 'ATUALIZANDO 99%'];
   const ROBO = [
     // longe: carimbos-míssil e pisões; ponto fraco nos joelhos
@@ -606,7 +606,7 @@
       g.layer(art('nuvens1'), 40 + c.ang * 60 + t * 0.1, 46); if (hz < H) { const mar = g.cam7({ x: 0, y: -c.ang * 300 - t * 0.6, z: 700, hor: hz, f: FOC }); g.mode7(tex('marnuvens'), mar, { scale: 14, fog: { c: '#ffb070', near: 1500, far: 9000 } }); }
     },
     teco(g) { const q = S.teco; if (!q) return; const x = W + 30 - q.t * 1.15, y = 58 + Math.sin(q.t * 0.04) * 4, s = q.s, w = KA.font.width(s) + 10; if (x + 40 + w < -20) { S.teco = null; return; } g.line(x + 14, y, x + 30, y + 1, '#5a2a48'); for (let i = 0; i < w; i++) g.rect(x + 30 + i, y - 6 + Math.round(Math.sin(i * 0.09 + q.t * 0.16) * 1.6), 1, 13, i < 1 || i > w - 2 ? '#8a2440' : '#fff4e0'); g.text(s, x + 35, y - 3, '#8a2440', { shadow: null, wave: 1.6, t: q.t }); g.spr(art('teco')[(q.t >> 1) & 1], x, y); },
-    disco(g) { const c = S.c3, x = 256 - Math.sin(c.ang) * c.D, y = 256 + Math.cos(c.ang) * c.D, o = z => g.cam7({ x: x - c.sx * Math.cos(c.ang) * c.D / FOC, y: y - c.sx * Math.sin(c.ang) * c.D / FOC, z, ang: c.ang, hor: c.hor + c.sy, f: FOC }); for (let i = 5; i >= 1; i--) g.mode7(tex('telhado'), o(c.z + i * 5), { wrap: false, shade: () => 0.62 - i * 0.07 }); g.mode7(tex('telhado'), o(c.z), { wrap: false }); },
+    disco(g) { const c = S.c3, x = 256 - Math.sin(c.ang) * c.D, y = 256 + Math.cos(c.ang) * c.D, o = z => g.cam7({ x: x - c.sx * Math.cos(c.ang) * c.D / FOC, y: y - c.sx * Math.sin(c.ang) * c.D / FOC, z, ang: c.ang, hor: c.hor + c.sy, f: FOC }); const y0 = Math.max(0, Math.floor(c.hor + c.sy + (c.z * FOC) / (c.D + 205)) - 1); for (let i = 3; i >= 1; i--) g.mode7(tex('telhado'), o(c.z + i * 8), { wrap: false, y0, shade: () => 0.64 - i * 0.12 }); g.mode7(tex('telhado'), o(c.z), { wrap: false, y0 }); }, // só varre as linhas onde a laje aparece
     des(g) {
       this.ceu(g); this.teco(g); if (!S.fim || !S.fim.semRobo) F8.robo(g, S.r); if (S.agarra) { const [x, y] = pontaSeg(46), q = S.agarra; if (q.flash) g.sprEx(art('luz:branco'), x, y, { s: 1.4, blend: 'add' }); if ((S.t >> 3) & 1) g.ring(x, y, 20, 2, '#ffe070'); for (let i = 0; i < q.hp; i++) g.disc(x - 8 + i * 8, y - 27, 2.4, '#ffe070'); }
       this.disco(g); for (const e of S.E) if (e.chao) e.chao(g); const L = S.E.filter(e => e.dr).map(e => [e.v, () => e.dr(g)]); for (const q of S.it3) L.push([q.v, () => this.item3(g, q)]); L.push([S.k.v, () => desKinhu3(g)]); L.sort((a, b) => b[0] - a[0]); for (const q of L) q[1](); const c = S.k.chin; if (c && c.s) KA.item.draw(g, 'chinelo', c.x, c.y, S.t, { s: c.s }); fx.draw(g, S.cam.ix, 0);
@@ -684,6 +684,6 @@
     exit() { paraLacos(); },
     focus() { if (S.k) { const p = h3(); return [p.x, p.y]; } return [S.hero.x - S.cam.ix, S.hero.y - 20]; },
     bot() { return ATO[S.ato].bot(); },
-    _S: () => S, _monta: monta,
+    _S: () => S, _ATO: ATO, _monta: monta,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

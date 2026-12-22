@@ -167,7 +167,9 @@
   };
   /* placa retangular com imagem, centrada em (x, y, z), w x h unidades, girada */
   const CT = [[-0.5, 0.5, 0, 0], [0.5, 0.5, 1, 0], [0.5, -0.5, 1, 1], [-0.5, -0.5, 0, 1]];
+  const metade = b => { if (b._m) return b._m; const w = b.w >> 1, h = b.h >> 1, q = new Bmp(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * 2 * b.w + x * 2, a = b.px[i], c = b.px[i + 1], d = b.px[i + b.w], e = b.px[i + b.w + 1]; if (!a || !c || !d || !e) { q.px[y * w + x] = a || c || d || e; continue; } q.px[y * w + x] = mixPx(mixPx(a, c, 128), mixPx(d, e, 128), 128); } return (b._m = q); };
   F6.placa = (b, x, y, z, w, h, yaw = 0, pitch = 0, roll = 0, o = NADA) => {
+    if (b.w >= 60 && !b.vivo) { const p = P3.project(x, y, z); if (p) { const q = (w * p.s) / b.w; if (q < 0.7) b = metade(b); if (q < 0.34) b = metade(b); } }
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll), m0 = cy * cr + sy * sp * sr, m1 = -cy * sr + sy * sp * cr, m3 = cp * sr, m4 = cp * cr, m6 = -sy * cr + cy * sp * sr, m7 = sy * sr + cy * sp * cr, fr = o.fr || 0, m2 = sy * cp, m5 = -sp, m8 = cy * cp;
     F6.tex(b, CT.map(c => { const X = c[0] * w, Y = c[1] * h; return [x + m0 * X + m1 * Y - m2 * fr, y + m3 * X + m4 * Y - m5 * fr, z + m6 * X + m7 * Y - m8 * fr, c[2] * b.w, c[3] * b.h]; }), o);
   };
@@ -594,7 +596,7 @@
       fim: (() => { const b = new Bmp(w, h); b.gradV(0, 0, w, h, ['#ffe070', '#ffb040', '#ff7a40'], { steps: 12 }); b.text('OBRIGADO!', w / 2, 14, '#ffffff', { align: 'center', scale: 2, shadow: '#a03a18' }); b.text('(palmas)', w / 2, 80, '#7a2a10', { align: 'center' }); return b; })(),
       erro: (() => { const b = new Bmp(w, h); b.rect(0, 0, w, h, '#1c2ad0'); b.text(':(', 14, 14, '#ffffff', { scale: 3 }); b.text('A reunião encontrou um', 14, 46, '#ffffff'); b.text('problema: *você*.', 14, 58, '#ffffff'); b.text('0% concluída', 14, 76, '#a8b4ff'); return b; })(),
     };
-    T.quadro = new Bmp(w, h); // tela montada em tempo real
+    T.quadro = new Bmp(w, h); T.quadro.vivo = true; // tela montada em tempo real
   });
 
   /* ---------- Kinhu: todos os quadros de voo ---------- */

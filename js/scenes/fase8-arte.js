@@ -440,7 +440,7 @@
   def('tomada', () => KA.photo(m => { m.part(); rbox(m, 0, 0, 0, 16, 18, 12, 4, M.preto); m.part(); for (const s of [-1, 1]) { m.limb(9, s * 4.6, 0, 18, s * 4.6, 0, 1.5, 1.4, M.ouro, { id: m.pid }); } m.part(); m.limb(-8, 0, 0, -15, 0, 0, 4, 3, M.verm); }, { w: 44, h: 26, ox: 22, oy: 13, s: 1, ss: 2 }));
   // ajudantes que surgem no alçapão
   const gente = {}; F8.gente = n => gente[n] || (gente[n] = KA.actor(KA.look[n] || KA.look.colega(+n.slice(6)), { s: 1.05, w: 64, h: 70, oy: 62 }));
-  F8.genteTarefas = () => { const r = []; for (const n of ['neide', 'bia', 'junior', 'cida', 'ademir']) r.push(...F8.gente(n).tasks(['throw', 'cheer'], [36])); return r; };
+  F8.genteTarefas = () => { const r = []; for (const n of ['neide', 'bia', 'junior', 'cida', 'ademir', 'colega3', 'colega7']) r.push(...F8.gente(n).tasks(['throw', 'cheer'], [36])); return r; };
   // lajotas arrancadas do telhado (onda do pisão)
   def('entulho', () => [0, 1, 2, 3].map(i => KA.photo(m => { m.push().ry(i * 34).rz([-8, 10, 4, -14][i]).rx([6, -8, 14, 2][i]); m.part(); rbox(m, 0, 0, 0, [18, 15, 17, 14][i], [12, 16, 11, 15][i], 14, 1.4, M.concreto, { paint: (x, y, z) => (Math.abs(y) < 0.8 && (i & 1) ? M.risco : null) }); m.pop(); }, { w: 34, h: 32, ox: 17, oy: 16, s: 1, pitch: 20, ss: 2 })));
   // teco-teco da propaganda (2 quadros da hélice)

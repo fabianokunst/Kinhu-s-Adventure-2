@@ -16,17 +16,23 @@
   const volta = d => { d = U.mod(d, P); return d > P / 2 ? d - P : d; };                    // menor distância em volta da torre
   const HTOPO = 64 * AND, ANDARES = [0, 10, 22, 32, 42, 51, 64];                            // onde cada trecho começa (em andares)
   const TRECHO = [
-    { nome: 'VIDRAÇAS', v: 0.27, out: 'out1' }, { nome: 'ANDAIMES', v: 0.31, out: 'out2' }, { nome: 'RECURSOS HUMANOS', v: 0.33, out: 'out3' },
-    { nome: 'VENTANIA', v: 0.36, out: 'out4' }, { nome: 'LETREIRO', v: 0.38, out: 'out5' }, { nome: 'ARRANCADA FINAL', v: 0.62, out: 'out5' },
+    { nome: 'VIDRAÇAS', v: 0.27, out: 'out1' }, { nome: 'ANDAIMES', v: 0.31, out: 'out2' }, { nome: 'RECURSOS HUMANOS', v: 0.33, out: 'out3', inn: 'in3' },
+    { nome: 'VENTANIA', v: 0.36, out: 'out4', inn: 'in4' }, { nome: 'LETREIRO', v: 0.38, out: 'out5' }, { nome: 'A DIRETORIA', v: 0.62, out: 'out6', inn: 'in6' },
   ];
   let S = null;
+
+  KA.phases[6].figs = [
+    { nome: 'POMBO SÊNIOR', desc: 'Vinte anos de casa. No beiral.' },
+    { nome: 'DRONE DO RH', desc: 'Avaliou todo mundo. Tirou 2.' },
+    { nome: 'DENTRO DO O', desc: 'A melhor vista do letreiro é de dentro.' },
+  ];
 
   /* =========================================================
      1. O MAPA, feito à mão. vai(dx, dh, largura, tipo) = próxima
         plataforma da rota, medida a partir da anterior.
      ========================================================= */
   function mapa() {
-    const M = { p: [], it: [], en: [], cp: [], sec: 0, zona: [], total: 0 }; let a = null;
+    const M = { p: [], it: [], en: [], cp: [], sec: 0, zona: [], deco: [], total: 0 }; let a = null;
     const novo = (tipo, x, h, w, o) => { const p = Object.assign({ i: M.p.length, tipo: tipo.replace('!', ''), x0: x, y0: -h, x, y: -h, w, sec: M.sec, k: 1 }, o); if (tipo.endsWith('!')) p.que = 0; p.r = { x: x - w / 2, y: -h, w, h: 10, one: true, dx: 0, dy: 0, off: !!p.espera, p }; if (p.espera) p.k = 0; M.p.push(p); return p; };
     const vai = (dx, dh, w, tipo, o) => { const p = novo(tipo, a.x0 + dx, -a.y0 + dh, w, o); a.nx = p; p.an = a; a = p; return p; };
     const item = (n, x, h, o) => { const q = Object.assign({ n, x, y: -h, i: M.it.length }, o); M.it.push(q); if (n === 'vale') M.total++; return q; };
@@ -42,55 +48,55 @@
     const s1 = novo('pedra', -430, 54, 96); item('fig', -430, 54 + 26, { f: 0 }); for (const x of [-120, -205, -290]) item('vale', x, 18); vales(s1, 2, 24, 70); // segredo: o lado de trás da torre
     b = vai(125, 48, 112, 'pedra'); vales(b, 3);
     c = vai(112, 50, 100, 'pedra'); arco(b, c);
-    b = vai(112, 50, 100, 'pedra'); vales(b, 2);
+    b = vai(112, 50, 100, 'pedra', { dica: ['pombo', [['b', 'chinelada'], ['', 'ou pise em cima!']], 330] }); vales(b, 2);
     c = vai(115, 52, 110, 'pedra'); bicho('pombo', c, { off: 12 });
     b = vai(108, 52, 92, 'pedra'); arco(c, b);
-    c = vai(-104, 54, 92, 'pedra'); vales(c, 2);
+    c = vai(-104, 54, 92, 'pedra', { dica: ['racha', [['', 'PEDRA RACHADA despenca: não pare em cima!']], 260] }); vales(c, 2);
     b = vai(-108, 50, 86, 'pedra!'); arco(c, b, 2);
-    c = vai(-108, 50, 104, 'pedra'); bicho('pombo', c, { off: -14 });
+    c = vai(-108, 50, 104, 'pedra', { dica: ['mola', [['', 'CLIPE GIGANTE é mola: encoste nele!']], 260] }); bicho('pombo', c, { off: -14 });
     b = vai(-104, 52, 114, 'pedra', { mola: { dx: -28, v: 11.7 } }); coluna(b.x0 - 28, -b.y0 + 62, -b.y0 + 170, 4);
     c = vai(-60, 176, 112, 'pedra'); item('pao', c.x0 + 26, -c.y0 + 18);
     b = vai(108, 50, 92, 'pedra!'); arco(c, b, 2);
     c = vai(108, 52, 92, 'pedra!'); arco(b, c, 2);
-    b = vai(112, 50, 132, 'pedra'); d = b;
+    b = vai(112, 50, 132, 'pedra', { dica: ['porta', [['up', 'entrar: a porta atravessa o prédio']], 300] }); d = b;
     c = vai(P / 2, 0, 132, 'pedra'); portas(d, c, 0); c.bando = 9;
     b = vai(-112, 52, 98, 'pedra'); vales(b, 3);
     c = vai(-108, 50, 106, 'pedra'); bicho('pombo', c);
     b = vai(-112, 52, 94, 'pedra'); arco(c, b);
 
     // ---------- 1. ANDAIMES E GÔNDOLA ----------
-    M.sec = 1; b = vai(-112, 50, 150, 'tabua'); marco(b);
+    M.sec = 1; b = vai(-112, 50, 150, 'tabua', { dica: ['capa', [['', 'CAPACETE: pise nele e ele vira trampolim!']], 300] }); marco(b);
     c = vai(118, 50, 116, 'tabua'); bicho('capacete', c);
     b = vai(112, 50, 94, 'tabua'); vales(b, 2);
     c = vai(118, 78, 104, 'gondola', { mv: { ah: 64, per: 260 } }); coluna(c.x0, -c.y0 - 20, -c.y0 + 90, 4);
     b = vai(112, 70, 100, 'tabua'); bicho('capacete', b);
     c = vai(108, 44, 86, 'tabua'); d = c; b = vai(108, 4, 86, 'tabua'); c.con = b.con = { a: c, b, d: 0 }; vales(b, 2, 40); vales(c, 2, 40);
-    c = vai(108, 44, 112, 'tabua'); bicho('capacete', c, { off: 20 });
+    c = vai(108, 44, 112, 'tabua', { dica: ['corre', [['b', 'segurar = correr: pulo mais longo']], 300] }); bicho('capacete', c, { off: 20 });
     b = vai(170, 50, 104, 'gondola', { mv: { ax: 72, per: 320 } }); for (const x of [-60, 0, 60]) item('vale', b.x0 + x, -b.y0 + 26);
     c = vai(172, 50, 100, 'tabua'); item('pao', c.x0 + 24, -c.y0 + 18);
     b = vai(-108, 52, 88, 'tabua!'); vales(b, 1);
     c = vai(-103, 48, 88, 'tabua!'); vales(c, 1);
     b = vai(-103, 48, 88, 'tabua!'); vales(b, 1);
-    c = vai(-112, 50, 126, 'tabua'); bicho('capacete', c, { off: -20 });
+    c = vai(-112, 50, 134, 'tabua'); c.neide = 30; M.deco.push({ n: 'neide', x: c.x0 + 30, y: c.y0 - 66, w: 50, h: 60, anda: 5, brilho: 1 });
     b = vai(-132, 8, 128, 'gondola', { lift: { sobe: 300, v: 1.05 } }); coluna(b.x0, -b.y0 + 90, -b.y0 + 290, 6);
     c = vai(-130, 334, 132, 'tabua');
     b = vai(-112, 50, 104, 'tabua', { mola: { dx: -22, v: 11.3 } }); coluna(b.x0 - 22, -b.y0 + 60, -b.y0 + 150, 3);
 
     // ---------- 2. RH ----------
     M.sec = 2; c = vai(-46, 158, 150, 'toldo'); marco(c, 46);
-    b = vai(116, 50, 106, 'toldo'); vales(b, 3);
+    b = vai(116, 50, 106, 'toldo', { dica: ['janela', [['', 'JANELA tremendo? Vai fechar!']], 280] }); vales(b, 3);
     c = vai(104, 48, 66, 'janela', { jan: { per: 230, on: 150, ph: 0 } }); vales(c, 1);
-    b = vai(97, 48, 66, 'janela', { jan: { per: 230, on: 150, ph: 0.45 } }); vales(b, 1);
+    b = vai(97, 48, 66, 'janela', { jan: { per: 230, on: 150, ph: 0.45 }, dica: ['carimbo', [['', 'CARIMBO tremeu? Sai de baixo!']], 280] }); vales(b, 1);
     c = vai(108, 50, 118, 'toldo'); bicho('carimbo', c, { off: 0 });
     b = vai(-116, 52, 124, 'toldo'); bicho('carimbo', b, { off: -32, ph: 0.4 }); d = b;
     const s2 = novo('toldo', d.x0 + P / 2 + 36, -d.y0, 96); item('fig', s2.x0 + 24, -s2.y0 + 26, { f: 1 }); vales(s2, 3, 48); d.porta = { dx: 36, q: s2, ab: 0, segredo: true }; s2.porta = { dx: 0, q: d, ab: 0, volta: true };
-    c = vai(-116, 50, 104, 'toldo'); vales(c, 2); M.zona.push({ h0: -c.y0 - 10, h1: -c.y0 + 210 });
+    c = vai(-116, 50, 104, 'toldo', { dica: ['cv', [['', 'SETA VERMELHA: currículo voador a caminho!']], 280] }); vales(c, 2); M.zona.push({ h0: -c.y0 - 10, h1: -c.y0 + 210 });
     b = vai(-107, 50, 92, 'toldo'); vales(b, 2);
     c = vai(-99, 48, 66, 'janela', { jan: { per: 230, on: 150, ph: 0.1 } }); vales(c, 1);
     b = vai(-97, 48, 66, 'janela', { jan: { per: 230, on: 150, ph: 0.55 } }); vales(b, 1);
-    c = vai(107, 50, 108, 'toldo'); item('pao', c.x0, -c.y0 + 18); bicho('ronda', c, { alt: 84 });
+    bicho('cartaz', b, { off: 0 }); c = vai(107, 50, 108, 'toldo'); item('pao', c.x0, -c.y0 + 18); bicho('ronda', c, { alt: 84 });
     b = vai(114, 52, 132, 'toldo'); bicho('carimbo', b, { off: -36 }); bicho('carimbo', b, { off: 36, ph: 0.5 });
-    c = vai(114, 50, 128, 'toldo'); d = c; vales(c, 2);
+    c = vai(114, 50, 128, 'toldo'); d = c; vales(c, 2); bicho('cartaz', c, { off: -34 });
     b = vai(P / 2, 0, 128, 'toldo', { mola: { dx: -34, v: 11.9 } }); portas(d, b, 22); coluna(b.x0 - 34, -b.y0 + 60, -b.y0 + 160, 3);
     c = vai(0, 176, P, 'varanda'); marco(c, 60); M.arena = c; for (const x of [171, 512, 853]) novo('toldo', c.x0 + x, -c.y0 + 62, 78, { arena: true });
 
@@ -101,7 +107,7 @@
     b = vai(114, 48, 104, 'grade'); vales(b, 2);
     c = vai(108, 50, 68, 'mastro', { band: 26 }); arco(b, c, 2);
     b = vai(100, 48, 68, 'mastro', { band: 26 }); bicho('chuva', b, { alt: 58, off: 70 });
-    c = vai(106, 50, 116, 'grade'); item('pao', c.x0 + 30, -c.y0 + 18);
+    c = vai(106, 50, 116, 'grade', { fala: ['vera', 'susto', 'Kinhu? Você está *do lado de fora* da minha janela? Isso conta como home office?'] }); item('pao', c.x0 + 30, -c.y0 + 18);
     b = vai(-112, 44, 68, 'duto', { duto: 11.9 }); coluna(b.x0, -b.y0 + 60, -b.y0 + 170, 4);
     c = vai(-72, 172, 108, 'grade', { band: -38 }); bicho('chuva', c, { alt: 50, off: -60 });
     b = vai(-112, 50, 68, 'mastro', { band: 26 }); vales(b, 1);
@@ -120,7 +126,7 @@
     c = vai(100, 52, 60, 'letra', { l: 'O' }); d = novo('oculta', c.x0, -c.y0 - 50, 30, { mudo: true }); item('fig', c.x0, -c.y0 - 50 + 17, { f: 2 }); // segredo: dentro do O
     b = vai(106, 50, 60, 'letra', { l: 'S', ret: { per: 240, on: 165, ph: 0 } }); vales(b, 1);
     c = vai(100, 52, 60, 'letra', { l: 'A', ret: { per: 240, on: 165, ph: 0.5 } }); vales(c, 1);
-    b = vai(110, 50, 122, 'grade'); item('pao', b.x0 + 34, -b.y0 + 18); bicho('ronda', b, { alt: 88 });
+    b = vai(110, 50, 122, 'grade', { fala: ['catraca', 'bravo', 'KINHU! Quem te autorizou a *SUBIR NA VIDA*?! Desce já daí e bate o ponto!'] }); item('pao', b.x0 + 34, -b.y0 + 18); bicho('ronda', b, { alt: 88 });
     ['R', 'A', 'R', 'A', 'P'].forEach((l, i) => { c = vai(i ? -100 : -108, 50, 60, 'letra', { l, tom: 1, que: 0 }); vales(c, 1); });
     b = vai(-112, 50, 122, 'grade', { mola: { dx: -24, v: 11.5 } }); coluna(b.x0 - 24, -b.y0 + 60, -b.y0 + 150, 3);
 
@@ -139,6 +145,8 @@
     c = vai(102, 150, 68, 'duto', { duto: 11.3 }); coluna(c.x0 + 24, -c.y0 + 60, -c.y0 + 140, 3);
     b = vai(98, 150, 120, 'viga', { mola: { dx: 22, v: 13.6, fim: true } }); M.fim = b; coluna(b.x0 + 22, -b.y0 + 60, -b.y0 + 200, 5);
     c = vai(0, HTOPO + b.y0, P, 'cobertura'); M.topo = c;
+    // ventiladores no lugar de algumas venezianas da casa de máquinas (a conta segue os vãos da textura out4)
+    const y4 = -ANDARES[4] * AND; for (let f = 0; f < 10; f++) for (let v = 0; v < 14; v++) if (((v % 7) * 2 + (f % 3) * 3) % 7 === 4) M.deco.push({ n: 'ventil', x: (v * 64 + 32) / (T.TW / P), y: y4 + (f * 92 + 49) / T.KV - 31, w: 66, h: 62, gira: 1 });
     return M;
   }
 
@@ -309,6 +317,10 @@
       },
       levou(e, s) { sfx('paper'); const F = art('folhas'); for (let i = 0; i < 4; i++) fx.toss(F[0][i], e.x, e.y - 6, { vx: (i - 1.5) * 1.2, vy: -2.4 - i * 0.5, vr: 0.2, life: 50, g: 0.14 }); derrota(e, U.sign(s.vx) || 1, { txt: RECUSA[S.nRec++ % RECUSA.length] }); },
       pinta(e) { const g = KA.gfx; if (e.est === 0) { const y = U.clamp(e.y0 - 6 - S.cyi, 44, H - 14), esq = e.dir > 0; if ((e.t >> 2) % 3) frente.push({ z: 900, f: () => g.sprEx(art('seta'), esq ? 14 + (e.t & 3) : W - 14 - (e.t & 3), y, { flip: esq }) }); return; } poeSpr(art('aviao')[(e.t >> 3) & 3], e.x, e.y, RH, { flip: e.dir < 0, rot: sin(e.t * 0.1) * 0.08 }); } },
+    // CARTAZ MOTIVACIONAL: colado na parede; a chinelada derruba e às vezes tem coisa atrás
+    cartaz: { w: 44, h: 60, foto: () => art('cartaz'), tick(e, h) { e.x = h.x + volta(e.p.x + e.off - h.x); e.y = e.p.y; if (e.cai && ++e.cai > 60) e.morto = true; },
+      levou(e) { if (e.cai) return; e.cai = 1; sfx('paper'); fx.text(e.x, e.y - 74, 'SORRIA VOCÊ!', '#ffe070'); for (let i = 0; i < 3; i++) solta(e.x + (i - 1) * 10, e.y - 40); },
+      pinta() {} },
     // BALDE do limpador de janelas
     balde: { w: 18, h: 16, foto: () => art('balde')[0],
       tick(e, h) { const p = e.p; if (e.est === 0) { e.x = h.x + volta(e.x - h.x); e.y = S.cyi - 14; if (e.t > by(70, 54, 40)) { e.est = 1; e.v = 2; } return; } e.v = min(5, e.v + 0.16); e.y += e.v; if (e.y >= p.y - 2) { e.morto = true; sfx('splash'); fx.burst(e.x, p.y - 4, { n: 14, spd: 2.6, up: 1.6, cols: ['#e8ffff', '#70d0f4', '#2a8ac8'] }); if (abs(e.x - h.x) < 17 && h.y > p.y - 12) { if (h.hurt(e.x)) fx.text(h.x, h.y - 46, 'BANHO TOMADO!', '#90e0ff'); } } else if (KA.plat.touch(h, e, 3) && h.hurt(e.x)) { e.morto = true; sfx('splash'); fx.text(h.x, h.y - 46, 'BANHO TOMADO!', '#90e0ff'); } },
@@ -343,7 +355,7 @@
     S.arena = 1; S.papTeto = a.y + 66; h.lock = true; S.dica = null; KA.audio.stop(0.5);
     S.cena = KA.co(function* () {
       yield () => h.ground; h.vx = 0; h.auto = null; yield 10; sfx('siren'); const n = curta ? 70 : 150, x0 = b.x, giro = curta ? P / 2 - 74 : P * 1.5 - 74;
-      for (let i = 1; i <= n; i++) { const k = U.ease.inOut(i / n); b.x = x0 + giro * k; b.r = U.lerp(RH + 74, RH + 6, k); b.y = U.lerp(a.y - 40, a.y - 112, k) + sin(i * 0.1) * 5; b.rot = sin(k * PI) * 0.22; h.face = volta(b.x - h.x) < 0 ? -1 : 1; if (i % 34 === 0) sfx('radar', { vol: 0.4 }); yield 1; }
+      for (let i = 1; i <= n; i++) { const k = U.ease.inOut(i / n); b.x = x0 + giro * k; const rente = curta ? 0 : Math.exp(-(((giro * k - P / 2) / 150) ** 2)); b.r = U.lerp(RH + 74, RH + 6, k) + 128 * rente; if (rente > 0.96 && !b.passou) { b.passou = 1; sfx('whoosh'); sfx('robot'); fx.shake(4, 16); } b.y = U.lerp(a.y - 40, a.y - 112, k) + sin(i * 0.1) * 5; b.rot = sin(k * PI) * 0.22; h.face = volta(b.x - h.x) < 0 ? -1 : 1; if (i % 34 === 0) sfx('radar', { vol: 0.4 }); yield 1; }
       b.rot = 0; KA.audio.play('chefe');
       if (!curta) { ui.say([
         ['sistema', 'normal', 'COLABORADOR *DO LADO DE FORA* EM HORÁRIO DE EXPEDIENTE. JUSTIFIQUE.'], ['kinhu', 'tonto', 'O elevador tá travado, moço.'],
@@ -403,14 +415,15 @@
       if (q.got || abs(q.y - h.y + 16) > 44) continue; const d = volta(q.x - h.x); if (abs(d) > 17 || q.y < h.y - 46 || q.y > h.y + 8) continue; q.got = true; const X = h.x + d;
       if (q.n === 'vale') { G.coin(1, X, q.y); S.pego.push(q.i); } else if (q.n === 'pao') { G.heal(1); fx.text(X, q.y - 14, 'PÃO DE QUEIJO!', '#ffe49a'); fx.burst(X, q.y, { n: 8, cols: ['#ffe49a', '#ffffff'], spd: 1.8 }); } else if (q.n === 'fig') { G.sticker(q.f); S.pego.push(q.i); fx.ring(X, q.y, 40, '#ffe070', 24); fx.burst(X, q.y, { n: 18, spd: 2.6, cols: ['#ffe070', '#ffffff', '#ff98bc'] }); fx.hitstop(5); }
     }
-    for (const q of S.solto) { q.t++; if (q.t < 22) { q.vy += 0.2; q.x += q.vx; q.y += q.vy; } else { const dx = volta(h.x - q.x), dy = h.y - 18 - q.y, d = Math.hypot(dx, dy) || 1, v = 2 + (q.t - 22) * 0.25; q.x += (dx / d) * v; q.y += (dy / d) * v; if (d < v + 9) { q.fim = true; G.coin(1, h.x, h.y - 20); } } } S.solto = S.solto.filter(q => !q.fim);
+    for (const q of S.solto) { q.t++; if (q.t < 22) { q.vy += 0.2; q.x += q.vx; q.y += q.vy; } else { const dx = volta(h.x - q.x), dy = h.y - 18 - q.y, d = Math.hypot(dx, dy) || 1, v = 2 + (q.t - 22) * 0.25; q.x += (dx / d) * v; q.y += (dy / d) * v; if (d < v + 9) { q.fim = true; if (q.n === 'pao') { G.heal(1); fx.text(h.x, h.y - 46, 'PÃO DE QUEIJO!', '#ffe49a'); } else G.coin(1, h.x, h.y - 20); } } } S.solto = S.solto.filter(q => !q.fim);
   }
   // salva: índice do ponto + o que já foi pego (para a conta dos vales fechar)
   function bate(i, x, y) { S.cpi = i; G.checkpoint({ i, pego: S.pego.slice() }, true); if (x !== undefined) { sfx('checkpoint'); fx.text(x, y - 58, 'PONTO BATIDO!', '#90f0a8', { life: 80, vy: -0.4 }); } }
   const dica = (id, l, t = 300) => { if (ui.seen.has('f7d-' + id)) return; ui.seen.add('f7d-' + id); S.dica = { l, t, k: 0 }; };
   function tickRota() {
     const h = S.h, p = h.ground && h.ride && h.ride.p; if (!p || S.cena) return;
-    if (p.dica) dica(...p.dica);
+    if (p.dica) dica(...p.dica); if (p.fala && !p.dito) { p.dito = 1; ui.radio(p.fala[0], p.fala[2], { emo: p.fala[1], id: 'f7-' + p.fala[0], y: 160 }); }
+    if (p.neide !== undefined && !p.dito && abs(volta(p.x + p.neide - h.x)) < 60) { p.dito = 1; sfx('huh', { rate: 1.4 }); ui.radio('neide', 'Magrinho desse jeito, pendurado em prédio! Toma um *pão de queijo*, meu filho!', { emo: 'feliz', id: 'f7-neide', y: 160 }); S.solto.push({ n: 'pao', x: p.x + p.neide, y: p.y - 34, vx: volta(h.x - p.x - p.neide) > 0 ? 0.7 : -0.7, vy: -3.6, t: -14 }); }
     if (p.cp !== undefined && p.cp > S.cpi && !(p === S.m.arena && S.arena)) { if (p !== S.m.arena) { const c = p.x + p.cpx; bate(p.cp, c, p.y); fx.burst(c, p.y - 30, { n: 14, spd: 2.2, cols: ['#ffe070', '#90f0a8', '#ffffff'] }); if (p.sec > 0) ui.banner(TRECHO[p.sec].nome, { kind: 'slide', h: 20, t: 74, y: 62 }); trecho(p.sec); } }
     if (p === S.m.arena && !S.arena) { bate(3); introChefe(false); }
     if (p === S.m.topo && !S.fim) termina();
@@ -543,7 +556,8 @@
       if (!o.segredo || o.vista) T.shell(o.ab > 0.4 ? art('porta').v : art('porta').f, x, p.y - 58, 40, 58, T.R, { lit: o.ab > 0.4 ? 1 : 0.35 });
       if (o.segredo) { const q = o.queda || 0; if (q < 60) T.shell(art('cartaz'), x + (q ? sin(q * 0.3) * 8 : 0) + ((S.t % 210) < 14 ? sin(S.t) * 1.5 : 0), p.y - 63 + q * q * 0.09, 58, 62, T.R + 3, { lit: 0.3 }); }
     }
-    for (const c of S.m.deco || []) if (abs(T.ang(c.x)) < 1.6 && abs(c.y - S.cyi - 100) < 200) T.shell(art(c.n), c.x, c.y, c.w, c.h, T.R + 1, { lit: 0.25 });
+    for (const c of S.m.deco) if (abs(T.ang(c.x)) < 1.6 && abs(c.y - S.cyi - 100) < 200) { const A = art(c.n); T.shell(c.gira ? A[floor(S.t * (S.vento.on ? 0.34 + abs(S.ve.f) * 0.4 : 0.03) + c.x) & 3] : c.anda ? A[(S.t >> c.anda) & 1] : A, c.x, c.y, c.w, c.h, T.R + 1, { lit: c.brilho ? 0.9 : 0.2 }); }
+    for (const e of S.m.en) if (e.tipo === 'cartaz' && !e.morto && e.w && abs(T.ang(e.x)) < 1.5) { const q = e.cai || 0; T.shell(art('cartaz'), e.x + (q ? sin(q * 0.3) * 8 : 0), e.p.y - 63 + q * q * 0.09, 58, 62, T.R + 3, { lit: 0.3 }); }
     return pt;
   }
   function pintaHeroi(g) {
@@ -561,6 +575,8 @@
     for (const o of b.ondas) { const F = art('folhas'); for (let i = 0; i < 3; i++) poeSpr(F[2][(o.t + i) & 3], o.x - o.dir * i * 7, yA - 3 - (3 - i) * 3 * abs(sin(o.t * 0.4 + i)), RH + 4, { rot: o.t * 0.2 }); }
     if (b.modo === 'avisa') { const y = T.proj(S.h.x, b.y, RH).y, esq = b.dir > 0; if ((b.t >> 2) % 3) frente.push({ z: 900, f: () => { g.sprEx(art('seta'), esq ? 18 + (b.t & 3) : W - 18 - (b.t & 3), y, { flip: esq, s: 1.3 }); g.text(b.alta ? 'ABAIXA!' : 'PULA!', esq ? 38 : W - 38, y - 4, '#ffe070', { align: esq ? 'left' : 'right', outline: true }); } }); }
   }
+  // a casinha da DIRETORIA no meio da cobertura (longe da beirada: precisa de conta própria)
+  function pintaCasa(g, cy) { const p = S.m.topo, dy = p.y - T.ew; if (dy < -230 || dy > 400) return; const th = T.ang(S.m.fim.x0 + 60), r = 36, s = T.F / (T.DC - r * cos(th)), x = T.CX + r * sin(th) * s, y = T.EYE + dy * s; frente.push({ z: dy > 0 ? -5e8 : -3e9, f: () => g.sprEx(art('casa')[(S.t >> 5) & 1], x, y, { s }) }); }
   function pintaFolhas() { const F = art('folhas'), t = S.t; if (S.pap > S.cyi + H + 100) return; for (const f of S.fl) { const x = f.a + t * f.v, y = S.pap - 14 - U.mod(f.dy + t * 0.35 * f.v, 96) + sin(t * 0.05 + f.q) * 8; poeSpr(F[f.f][((t >> 3) + f.f) & 3], x, y, f.r, { rot: sin(t * 0.03 + f.q) * 1.4 }); } }
   function desenha(g) {
     const h = S.h, cx = h.x, cy = S.cyi, t = S.t, hh = -(cy + 110), m = T.mood(hh / HTOPO), yaw = (-cx / RH) * 0.6;
@@ -570,12 +586,12 @@
     for (const p of S.at) pintaPlat(p);
     for (let i = 1; i < 6; i++) { const y = -ANDARES[i] * AND; if (y - cy > -60 && y - cy < H + 60) { const a = T.plat('cornija', P); tras.push({ z: -2e9, f: () => T.slab(Object.assign({}, a, { x: 0, y, w: P, part: 'costas' })) }); frente.push({ z: -2e9, f: () => T.slab(Object.assign({}, a, { x: 0, y, w: P, part: 'frente' })) }); } }
     for (const q of S.m.it) if (!q.got && abs(q.y - h.y) < 250) poeSpr(KA.item.get(q.n === 'fig' ? 'figurinha' : q.n, t + q.i * 5), q.x, q.y + sin(t * 0.08 + q.i) * 1.5, q.n === 'fig' && q.f === 2 ? T.R + 6 : RH);
-    for (const q of S.solto) poeSpr(KA.item.get('vale', t), q.x, q.y, RH + 2);
+    for (const q of S.solto) poeSpr(KA.item.get(q.n || 'vale', t), q.x, q.y, RH + 2);
     for (const e of S.m.en) if (!e.morto && e.w && abs((e.p ? e.p.y : e.y) - h.y) < 300) TIPO[e.tipo].pinta(e);
-    pintaBando(); pintaChefe(g); if (mar) pintaFolhas();
+    pintaBando(); pintaChefe(g); if (mar) pintaFolhas(); pintaCasa(g, cy);
     if (mar) T.papelada(S.pap, t, 'costas', lz);
     tras.sort((a, b) => a.z - b.z); for (const q of tras) q.f();
-    const secs = []; for (let i = 0; i < 6; i++) { const y1 = i ? -ANDARES[i] * AND : 1e5, y0 = -ANDARES[i + 1] * AND; if (y1 > cy - 40 && y0 < cy + H + 80) secs.push({ y0, y1, out: art(TRECHO[i].out), inn: art('in1'), glow: m.on }); } T.wall(secs);
+    const secs = []; for (let i = 0; i < 6; i++) { const y1 = i ? -ANDARES[i] * AND : 1e5, y0 = -ANDARES[i + 1] * AND; if (y1 > cy - 40 && y0 < cy + H + 80) secs.push({ y0, y1, out: art(TRECHO[i].out), inn: art(TRECHO[i].inn || 'in1'), glow: m.on }); } T.wall(secs);
     const pt = pintaParede(); for (const s of S.somb) T.shadow(s[0], s[1], s[2], s[3], 0.5);
     frente.sort((a, b) => a.z - b.z); let feito = false; for (const q of frente) { if (!feito && q.z > RH + 1.5) { feito = true; heroiEmCena(g, pt); } q.f(); } if (!feito) heroiEmCena(g, pt);
     for (const p of fx.list) { if (p.wait > 0) continue; if (p.scr) { fx._one(g, p, p.x, p.y, 1); continue; } const q = T.proj(p.x, p.y, p.r || RH + 3); if (q.hid || (q.back && !p.r)) continue; fx._one(g, p, q.x, q.y, q.s); }
@@ -595,7 +611,7 @@
   }
   function pintaDica(g) {
     const d = S.dica; if (!d || ui.radios.length) return; const k = d.k < 10 ? U.ease.outBack(d.k / 10) : d.k > d.t - 10 ? (d.t - d.k) / 10 : 1; let w = 12; const L = d.l.map(([a, s]) => { const r = a === 'lr' ? '◄ ►' : a ? KA.input.label(a) : '', kw = r ? KA.font.width(r) + 8 : 0, tw = s ? KA.font.width(s) : 0; w += kw + (kw && s ? 5 : 0) + tw + 12; return [r, s, kw, tw]; }); w -= 12;
-    let x = round((W - w) / 2); const y = round(H - 23 * k); g.rectBlend(x - 1, y - 3, w + 2, 20, '#8a7a5a', 'sub', 1); g.rect(x, y - 3, w, 1, '#ffbf30'); g.rect(x, y + 16, w, 1, '#ffbf30'); x += 6; for (const [r, s, kw, tw] of L) { if (r) { ui.key(g, r, x, y, (S.t >> 4) & 1); x += kw + (s ? 5 : 0); } if (s) { g.text(s, x, y + 3, '#ffffff'); x += tw; } x += 12; }
+    let x = round((W - w) / 2); const y = S.ch ? round(24 + 19 * k) : round(H - 23 * k); g.rectBlend(x - 1, y - 3, w + 2, 20, '#8a7a5a', 'sub', 1); g.rect(x, y - 3, w, 1, '#ffbf30'); g.rect(x, y + 16, w, 1, '#ffbf30'); x += 6; for (const [r, s, kw, tw] of L) { if (r) { ui.key(g, r, x, y, (S.t >> 4) & 1); x += kw + (s ? 5 : 0); } if (s) { g.text(s, x, y + 3, '#ffffff'); x += tw; } x += 12; }
   }
   function pintaHud(g) {
     if (S.fim > 1) return; pintaMedidor(g); pintaDica(g); const b = S.ch, o = { stress: true }; if (b && b.modo !== 'entra') o.boss = { name: 'DRONE DO RH', hp: b.hp, max: b.max }; ui.hud(g, o);
@@ -632,7 +648,7 @@
       B.n++; let alvo = B.alvo; if (!alvo || (h.vy > 2 && alvo.y > h.y + 200)) alvo = maisPerto(); if (h.vy > 0 && alvo && !S.voo && h.y > alvo.y + 6) alvo = maisPerto(); if (!alvo) return a; const n = 6, q = quando(alvo, n), d = rumo(volta(q.x + (alvo.mola && alvo === B.alvo ? 0 : 0) - h.x), h.vx); a.right = d > 0; a.left = d < 0; a.b = B.corre; a.a = S.voo ? true : B.n < B.seg; if (S.voo) { const e = volta(q.x - h.x); a.b = abs(e) > 60; if (h.y > alvo.y - 6 && h.vy < 0) { /* sobe por fora, entra por cima */ } } return atira(a, h);
     }
     const p = h.ride && h.ride.p; if (!p) return a; if (p !== B.p) { B.p = p; B.esp = 0; B.volta = 0; } B.esp++;
-    let alvo = p.nx || null; if (!alvo) { alvo = maisPerto(p); } if (!alvo) return a; B.alvo = alvo; B.n = 0;
+    let alvo = p.nx || null; if (!alvo) { alvo = maisPerto(p); } if (!alvo) { a.right = true; return a; } B.alvo = alvo; B.n = 0;
     if (p.duto) return a; if (p.lift && !p.lift.fim) { const e = S.m.en.find(q => q.tipo === 'balde' && !q.morto && abs(volta(q.x - h.x)) < 26); if (e) { const d = volta(e.x - h.x) > 0 ? -1 : 1, l = abs(volta(h.x + d * 30 - p.x)) < p.w / 2 - 6 ? d : -d; a.right = l > 0; a.left = l < 0; } else { const c = volta(p.x - h.x); a.right = c > 8; a.left = c < -8; } return a; }
     if (p.porta && !p.porta.segredo && !p.porta.volta) { const d = volta(p.x + p.porta.dx - h.x); if (abs(d) < 9) a.up = B.esp & 1; else { a.right = d > 0; a.left = d < 0; } return a; }
     if (p.mola) { const d = volta(p.x + p.mola.dx - h.x); a.right = d > 2; a.left = d < -2; return a; }

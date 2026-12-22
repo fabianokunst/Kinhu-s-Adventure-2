@@ -497,7 +497,7 @@
   // quadro escolhido na mão (t de 0 a 1)
   F.poseT = (at, an, t, ang) => at.get(an, t, F.foto5(ang));
   const Y5 = [0, 45, 90, 135, 180];
-  F.gente = () => { const L = [], p = (n, as, ys = Y5) => L.push(...F.at[n].tasks(as, ys)); p('kinhu', ['sneak', 'run', 'para']); for (const n of ['arlindo', 'juca', 'dita', 'nivaldo', 'osmar', 'neide']) p(n, ['anda', 'para']); return L; }; // o resto nasce na hora (cerca de 1 ms cada)
+  F.gente = (quem = []) => quem.flatMap(n => F.at[n].tasks(n === 'kinhu' ? ['sneak', 'run', 'para'] : ['anda', 'para'], Y5)); // o resto nasce na hora (cerca de 1 ms cada)
 
   /* ---------------------------------------------------------
      12. MIUDEZAS: olhos no escuro, garrafa térmica, vapor, neblina, estrelas

@@ -55,7 +55,7 @@
      bx: '=1--15--51--15--b'      cav: '=X.x.Xx.X.x.X.xX.'      cor: '=x---------------'      harpa: '=1358 5318 1358 5318'
 
    4) BATERIA    trilha com i: 'bateria'; na seção: nome de uma levada, objeto { peça: 'padrão' } ou lista que soma os dois.
-     x normal   X forte   o fraco   1..9 força   r dois toques rápidos   t três   . pausa     (padrões mais curtos repetem; | % *n valem)
+     x normal   X forte   o fraco   1..9 força   r dois toques rápidos   t três   . pausa     (sem |, um padrão curto repete até encher; com |, cada pedaço tem o compasso inteiro; % e *n valem)
      bat: ['samba', { cuica: '..x...x...x.x...', tamborim: null, 8: 'virada', '+1': { prato: 'X...............' } }]
        chave numérica TROCA aquele compasso da seção (8, '7-8', '4,8'); com + SOMA nele.
      Levadas: samba batucada enredo partido bossa baiao xote frevo ijexa maracatu sambareggae marcha rock rockrapido disco funk
@@ -82,6 +82,7 @@
 
    7) CONFERIR SEM OUVIR
      node tools/wav.js --notas nome      compassos, notas longas fora do acorde e choques de meio tom (passagem curta pode ficar)
+                                         as notas aparecem como você escreveu (sem o tom). O TEMA sempre acusa uma: o grau 1 sobre o V7 no compasso 3; é de propósito
      node tools/wav.js --mix nome        volume de cada trilha; a melodia deve sobrar em 80% do tempo ou mais
      node tools/wav.js --medir nome      pico <= 0,95; volume geral perto de -17 lufs (calma -20, chefe -15)
      node tools/wav.js nome --rolo x.png --espectro y.png saida.wav
@@ -401,7 +402,7 @@
   }
   // notas: devolve { ev, len }
   function notas(txt, bar, erro) {
-    const re = /\s*(?:(\|)|(%)|\*(\d+)|@(\d)(?:\.\.(\d):([\d.]+))?|(<)?(?:\[([^\]]*)\]|([a-g][#b]?\d?)|(r))(?::(\d+(?:\.\d+)?)(?:\/(\d+))?)?([!?~>vsqz]*))(?=[\s|<@*%[]|$)/y;
+    const re = /\s*(?:(\|)|(%)|(?:\*(\d+)|@(\d)(?:\.\.(\d):([\d.]+))?|(<)?(?:\[([^\]]*)\]|([a-g][#b]?\d?)|(r))(?::(\d+(?:\.\d+)?)(?:\/(\d+))?)?([!?~>vsqz]*))(?=[\s|<@*%[]|$))/y;
     const ev = []; let t = 0, b0 = 0, bAnt = 0, oit = 4, dur = 4, f0 = 7, rampa = null, pend = null, liga = '', ult = 0, p = 0; const S = txt.trim(), nb = () => Math.floor(b0 / bar + 0.01) + 1, copia = (a, b, em) => { for (const e of ev.filter(e => e.t >= a - 1e-6 && e.t < b - 1e-6)) ev.push(Object.assign({}, e, { t: e.t - a + em })); };
     while (p < S.length) {
       re.lastIndex = p; const m = re.exec(S); if (!m) erro('compasso ' + nb() + ': não entendi "' + S.slice(p, p + 14).trim() + '..."'); p = re.lastIndex;
@@ -458,9 +459,9 @@
       for (const k in par) for (const x of par[k]) { const q = tr[idx[k]], E = y => erro('trilha ' + k + ', ' + y); let L; if (typeof x === 'string') L = padrao(x, len, bar, Ac, q, E); else { if (!x.len) continue; if (len % x.len) E('tem ' + x.len / bar + ' compassos, a seção tem ' + len / bar); L = []; for (let t = 0; t < len; t += x.len) for (const e of x.ev) L.push(Object.assign({}, e, { t: e.t + t, n: e.n + tm, g: e.g && e.g.map(w => [w[0], w[1] + tm, w[2]]) })); }
         const o8 = 12 * (q.oit || 0); for (const e of L) { e.k = idx[k]; e.n += o8; if (e.g && o8) e.g = e.g.map(w => [w[0], w[1] + o8, w[2]]); e.v = FC(e.f) * din(e.t); e.l = e.st === 2 ? 0.3 : e.st ? Math.min(e.d * 0.42, 1.6) : e.d * q.corte; if (e.z) { for (let c = 0; c < e.d - 0.01; c += 0.5) out.push(Object.assign({}, e, { t: e.t + c, d: 0.5, l: 0.5, z: 0, v: e.v * (c % 1 ? 0.7 : 0.85) })); } else out.push(e); } }
       for (const k in s) { const q = M.trilhas[k]; if (RES.includes(k) || !s[k] || q.i !== 'bateria') continue; for (const e of bateria(s[k], len / bar, bar, x => erro('trilha ' + k + ', ' + x))) { const id = k + '/' + e.pc; if (idx[id] === undefined) { const J = P[e.pc], c = (q.pecas || {})[e.pc] || {}; idx[id] = tr.length; tr.push({ nome: k, i: e.pc, J, p: true, vol: (q.vol === undefined ? 0.7 : q.vol) * (c.vol === undefined ? 1 : c.vol), pan: c.pan === undefined ? J.pan : c.pan, eco: (c.eco === undefined ? J.eco : c.eco) * (q.eco === undefined ? 1 : q.eco), n: 60 + (c.tom || 0), a: 0, s: 1, r: J.r, solto: true, vib: 0, dobra: 0 }); } out.push({ t: e.t, d: e.d, l: e.d, n: tr[idx[id]].n, v: FC(e.f) * din(e.t), k: idx[id] }); } }
-      return (S0[n] = { len, ev: out, ac: Ac });
+      return (S0[n] = { len, ev: out, ac: Ac, tom: tm });
     };
-    let t = 0, volta = -1; for (const k of M.ordem.replace(/([[\]])/g, ' $1 ').trim().split(/\s+/)) { if (k === '[') { volta = t; continue; } if (k === ']') continue; const s = secao(k); sec.push({ n: k, t, len: s.len, bar }); for (const a of s.ac) ac.push(Object.assign({}, a, { t: a.t + t })); for (const e of s.ev) ev.push(Object.assign({}, e, { t: e.t + t })); t += s.len; }
+    let t = 0, volta = -1; for (const k of M.ordem.replace(/([[\]])/g, ' $1 ').trim().split(/\s+/)) { if (k === '[') { volta = t; continue; } if (k === ']') continue; const s = secao(k); sec.push({ n: k, t, len: s.len, bar, tom: s.tom }); for (const a of s.ac) ac.push(Object.assign({}, a, { t: a.t + t })); for (const e of s.ev) ev.push(Object.assign({}, e, { t: e.t + t })); t += s.len; }
     if (!t) er('a ordem está vazia'); if (volta >= t) volta = -1; ev.sort((a, b) => a.t - b.t || a.k - b.k || a.n - b.n);
     // jogo de cintura: suingue (atrasa os passos ímpares), ginga (samba: adianta o 3º e o 4º passo) e mãos humanas
     const su = M.suingue || 0, gi = M.ginga || 0, hu = M.humano === undefined ? 1 : M.humano; for (const e of ev) { const p = md(Math.floor(e.t + 0.001), 4); e.x = (p & 1 ? su : 0) - gi * [0, 0.03, 0.09, 0.17][p] + hu * rn() * 0.0035 / sp; if (e.x < 0 && e.t < 0.01) e.x = 0; e.v *= 1 + hu * rn() * 0.055; }

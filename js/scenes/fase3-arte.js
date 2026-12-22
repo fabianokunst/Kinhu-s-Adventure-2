@@ -471,6 +471,7 @@
   };
   F3.anims = AN;
   F3.ator = () => F3._at || (F3._at = KA.actor(LOOK, { s: 1.75, w: 92, h: 100, oy: 86, pitch: 15, anims: AN }));
+  F3.atorGiro = () => F3._ag || (F3._ag = KA.actor(LOOK, { s: 1.75, w: 92, h: 100, oy: 86, pitch: 15, ss: 2, anims: AN })); // quadros rápidos (câmera girando)
 
   /* =======================================================
      5. OBSTÁCULOS E INIMIGOS (1 unidade = 1 pixel perto do Kinhu)
@@ -484,8 +485,8 @@
   };
   // caixa com cantos arredondados
   const rbox = F3.rbox = (m, x, y, z, w, h, d, r, mt, o = {}) => { const X = w / 2 - r, Y = h / 2 - r, Z = d / 2 - r, id = m.pid, q = Object.assign({ id }, o), l = (a, b) => m.limb(x + a[0], y + a[1], z + a[2], x + b[0], y + b[1], z + b[2], r, r, mt, { id }); m.box(x, y, z, w, h - 2 * r, d - 2 * r, mt, q); m.box(x, y, z, w - 2 * r, h, d - 2 * r, mt, q); m.box(x, y, z, w - 2 * r, h - 2 * r, d, mt, q); for (const a of [-1, 1]) for (const b of [-1, 1]) { l([a * X, b * Y, -Z], [a * X, b * Y, Z]); l([-X, a * Y, b * Z], [X, a * Y, b * Z]); l([a * X, -Y, b * Z], [a * X, Y, b * Z]); } return m; };
-  const foto = F3.foto = (n, fn, o) => def(n, () => KA.photo(fn, Object.assign({ pitch: 14, s: 1, outlineK: 0.88 }, o)));
-  const fotos = F3.fotos = (n, q, fn, o) => def(n, () => Array.from({ length: q }, (_, i) => KA.photo(m => fn(m, i, q), Object.assign({ pitch: 14, s: 1, outlineK: 0.88 }, typeof o === 'function' ? o(i, q) : o))));
+  const foto = F3.foto = (n, fn, o) => def(n, () => KA.photo(fn, Object.assign({ pitch: 14, s: 1, ss: 2, outlineK: 0.88 }, o)));
+  const fotos = F3.fotos = (n, q, fn, o) => def(n, () => Array.from({ length: q }, (_, i) => KA.photo(m => fn(m, i, q), Object.assign({ pitch: 14, s: 1, ss: 2, outlineK: 0.88 }, typeof o === 'function' ? o(i, q) : o))));
 
   // placa de piso molhado: cavalete amarelo com o bonequinho escorregando
   const escorrega = (x, y) => { const d = (ax, ay, bx, by, r) => { const vx = bx - ax, vy = by - ay, t = U.clamp01(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)); return Math.hypot(x - ax - vx * t, y - ay - vy * t) < r; }; return Math.hypot(x + 5, y - 11) < 3 || d(-3, 7, 3, 1, 2.1) || d(3, 1, 9, 5, 1.6) || d(3, 1, 8, -3, 1.6) || d(-3, 7, -9, 4, 1.3) || d(-2, 7, 3, 9, 1.3) || (Math.abs(y + 8 + Math.sin(x * 0.7) * 1.2) < 1 && Math.abs(x) < 10); };
@@ -498,7 +499,7 @@
     m.part(); m.box(25, 16, 13.4, 9, 1.6, 0.8, M.preto); m.part(); m.box(25, 8, 13.2, 14, 4, 0.6, M.amar, { paint: x => (U.mod(x, 5) < 2.5 ? M.risco : null) });
     m.push().tr(15, 27, 2).rz(i * 40); m.part(); m.cyl(0, 0, 0, 5, 5, 'x', M.aco2, M.aco2); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.2; m.part(); m.limb(-2, S(a) * 2, CO(a) * 2, -44, S(a) * 13 - 1, CO(a) * 13, 2.3, 2.3, M.aco); m.ball(-45, S(a) * 13 - 1, CO(a) * 13, 3.4, M.verm); } m.pop();
     m.part(); rbox(m, -33, 15, 0, 9, 30, 18, 2.5, M.aco2); m.part(); m.ball(-33, 31, 0, [4, 3, 6], M.verm);
-  }, { w: 88, h: 56, ox: 44, oy: 50 });
+  }, { w: 88, h: 68, ox: 44, oy: 50 });
 
   // carrinho de correspondência desgovernado
   fotos('carrinho', 2, (m, i) => {
@@ -544,7 +545,7 @@
   fotos('folha', 6, (m, i, q) => { m.push().tr(0, 0, 0).rx(40 * S((i / q) * TAU)).ry((i / q) * 360 * 0.5).rz(14); m.part(); m.box(0, 0, 0, 24, 32, 0.8, M.papel, { paint: (x, y, z) => (Math.abs(x) < 9 && U.mod(y, 5) < 1.5 && Math.abs(y) < 13 ? M.aco2 : null) }); m.pop(); }, { w: 44, h: 44, ox: 22, oy: 22, pitch: 0 });
 
   // gente: Júnior com a torre de caixas, colegas distraídos
-  const atores = {}; F3.gente = (n, look, o) => atores[n] || (atores[n] = KA.actor(look, Object.assign({ s: 1.62, w: 84, h: 96, oy: 84, pitch: 12 }, o)));
+  const atores = {}; F3.gente = (n, look, o) => atores[n] || (atores[n] = KA.actor(look, Object.assign({ s: 1.62, w: 84, h: 96, oy: 84, pitch: 12, ss: 2 }, o)));
   foto('pacote', m => { m.box(0, 9, 0, 32, 18, 24, M.caixa, { paint: (x, y, z) => (Math.abs(x) < 2.6 && (z > 11.5 || y > 8.6) ? M.fita : null) }); }, { w: 44, h: 32, ox: 22, oy: 27 });
   // Júnior levando a torre de caixas (atravessa o corredor sem ver nada)
   const CXJ = [M.caixa, mat(['#5a3a2a', '#94694a', '#c8986a', '#ecc894'], { dither: 0.45 }), M.caixa];
@@ -553,7 +554,7 @@
 
   // TV pendurada: 0 = chiado, 1 e 2 = Sr. Catraca falando
   def('tv', () => {
-    const base = KA.photo(m => { m.part(); m.limb(0, 60, -4, 0, 92, -4, 2, 2, M.aco2); rbox(m, 0, 32, 0, 70, 58, 14, 5, M.aco2); m.part(); m.box(0, 33, 7.4, 58, 46, 1, M.preto); m.part(); m.ball(26, 5, 7, 1.6, M.led); }, { w: 84, h: 100, ox: 42, oy: 66, pitch: 0, outlineK: 0.9 });
+    const base = KA.photo(m => { m.part(); m.limb(0, 60, -4, 0, 92, -4, 2, 2, M.aco2); rbox(m, 0, 32, 0, 70, 58, 14, 5, M.aco2); m.part(); m.box(0, 33, 7.4, 58, 46, 1, M.preto); m.part(); m.ball(26, 5, 7, 1.6, M.led); }, { w: 84, h: 100, ox: 42, oy: 66, pitch: 0, ss: 2, outlineK: 0.9 });
     return ['x', 0, 1].map(q => { const b = base.clone(); if (q === 'x') { b.rect(16, 12, 52, 44, (x, y) => D.pick(R('#20202c', '#5a5a70', '#a0a0b4', '#e8e8f4'), U.hash2(x >> 1, y, 4) * 0.8 + (y % 9 < 2 ? 0.25 : 0), x, y, 0.4)); return b; } const p = KA.portrait('catraca', 'bravo', q); for (let y = 0; y < 44; y++) for (let x = 0; x < 48; x++) { const c = p.px[(y + 2) * 48 + x]; b.px[(12 + y) * b.w + 18 + x] = y & 1 ? C.mix(c, '#140408', 0.22) : c; } b.rect(16, 12, 2, 44, '#5a0c18'); b.rect(66, 12, 2, 44, '#5a0c18'); b.rect(18, 12, 48, 1, '#ff9a80'); return b; });
   });
 
@@ -616,7 +617,7 @@
   };
   // ponto preso na bola: lat (-1..1 no eixo do giro), fi (radianos) → posição no disco
   F3.naBola = (lat, fi) => { const q = Math.sqrt(1 - lat * lat); return { x: lat, y: S(fi) * q, z: CO(fi) * q }; };
-  def('pontas', () => [0, 1, 2, 3].map(i => KA.photo(m => { m.push().rx(-20 + i * 12).ry(-30 + i * 22).rz(20 - i * 16); m.part(); m.box(0, 0, 0, 26, 20, 0.8, [M.papel, M.papelE, M.papel, mat(['#a88c3a', '#e0c050', '#ffe88a', '#fff6c8'], { dither: 0.3 })][i], { paint: (x, y, z) => (Math.abs(x) < 10 && U.mod(y, 4.4) < 1.3 && Math.abs(y) < 7 ? M.aco2 : null) }); m.pop(); }, { w: 36, h: 32, ox: 18, oy: 16, pitch: 0, outlineK: 0.8 })));
+  def('pontas', () => [0, 1, 2, 3].map(i => KA.photo(m => { m.push().rx(-20 + i * 12).ry(-30 + i * 22).rz(20 - i * 16); m.part(); m.box(0, 0, 0, 26, 20, 0.8, [M.papel, M.papelE, M.papel, mat(['#a88c3a', '#e0c050', '#ffe88a', '#fff6c8'], { dither: 0.3 })][i], { paint: (x, y, z) => (Math.abs(x) < 10 && U.mod(y, 4.4) < 1.3 && Math.abs(y) < 7 ? M.aco2 : null) }); m.pop(); }, { w: 36, h: 32, ox: 18, oy: 16, pitch: 0, ss: 2, outlineK: 0.8 })));
 
   /* =======================================================
      8. A IMPRESSORA MULTIFUNCIONAL 9000
@@ -659,7 +660,7 @@
     const p = (a, l, r, q) => { m.part(); m.limb(0, 96, 24.6, S(a) * l, 96 + CO(a) * l, 24.6, r, r * 0.7, q, { id: m.pid }); }; p((9 + 59 / 60) / 12 * TAU, 14, 2, M.risco); p(59 / 60 * TAU, 21, 1.6, M.risco); p(59 / 60 * TAU, 23, 0.9, M.led); m.part(); m.ball(0, 96, 25, 2.6, M.ouro);
     m.part(); m.box(0, 46, 19.4, 56, 16, 2, M.preto); m.part(); m.box(0, 46, 20.8, 44, 4.4, 1, o.ok ? M.ledV : M.led); m.part(); m.box(0, 28, 19.6, 60, 9, 1.6, M.amar, { paint: x => (U.mod(x, 9) < 4.5 ? M.risco : null) }); m.part(); m.ball(-34, 142, 0, [6, 5, 6], o.ok ? M.ledV : M.led); m.part(); m.ball(34, 142, 0, [6, 5, 6], o.ok ? M.ledV : M.led);
   };
-  def('relogio', () => [0, 1].map(ok => KA.photo(m => pontoM(m, { ok }), { w: 116, h: 164, ox: 58, oy: 152, pitch: 6, ss: 2, outlineK: 0.88, post: b => { b.rect(28, 92, 60, 13, PAL.out); b.rect(29, 93, 58, 11, ok ? '#0c4a26' : '#4a0c14'); b.text(ok ? 'BATIDO!' : '09:59', 58, 95, ok ? '#80ffa8' : '#ff8a70', { align: 'center', shadow: null }); } })));
+  def('relogio', () => { const base = KA.photo(m => pontoM(m, {}), { w: 116, h: 164, ox: 58, oy: 152, pitch: 6, ss: 2, outlineK: 0.88, }); return [0, 1].map(ok => { const b = base.clone(); b.rect(28, 92, 60, 13, PAL.out); b.rect(29, 93, 58, 11, ok ? '#0c4a26' : '#4a0c14'); b.text(ok ? 'BATIDO!' : '09:59', 58, 95, ok ? '#80ffa8' : '#ff8a70', { align: 'center', shadow: null }); for (const x of [24, 92]) { b.ellipse(x, 10, 7, 6, PAL.out); b.ball(x, 10, 6, 5, ok ? R('#0c5a2a', '#20b050', '#70f090', '#e0ffe0') : R('#5a0c14', '#c02030', '#ff6050', '#ffd0b0'), { amb: 0.3 }); } return b; }); });
 
   /* =======================================================
      10. FIGURINHAS DO ÁLBUM (56 x 64)

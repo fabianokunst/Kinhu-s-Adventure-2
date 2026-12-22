@@ -85,7 +85,7 @@
     if (K.inv > 0) return; machuca(1, o.u + c[0], o.v + c[1]); if (o.leve) derruba(o, 'batida');
   }
   function machuca(n, du, dv) {
-    if (K.inv > 0 || K.morto || G.clearing || cine) return false; const f = G.damage(n), p = tela(K.s, K.u, K.v); K.inv = by(110, 90, 80); K.tonto = 26; K.carga = 0; fx.hitstop(5); fx.flash('#ff5040', 9, 0.3);
+    if (K.inv > 0 || K.morto || G.clearing || cine) return false; const f = G.damage(n), p = tela(K.s, K.u, K.v); K.inv = by(110, 90, 80); K.dano = 1; K.tonto = 26; K.carga = 0; fx.hitstop(5); fx.flash('#ff5040', 9, 0.3);
     fx.burst(p.x, p.y, { n: 18, spd: 3.6, cols: ['#ffffff', '#ffe49a', '#ff8130', '#e23040'], g: 0.08 }); if (du !== undefined) { K.vu += (K.u >= du ? 1 : -1) * 1.15; K.vv += (K.v >= dv ? 1 : -1) * 0.5; } if (f) morre(); return true;
   }
   function morre() { K.morto = 1; K.giro = 0; sfx('die'); fx.shake(6, 26); KA.audio.stop(0.6); if (laco) { laco.stop(); laco = null; } dica = null; }
@@ -96,7 +96,7 @@
   function novoK() { return { s: 0, u: 0, v: 18, vu: 0, vv: 0, bank: 0, arf: 0, mu: 0, mv: 0, vel: 1.6, velA: 1.6, inv: 60, giro: 0, gdir: 1, gcd: 0, carga: 0, cd: 0, tonto: 0, morto: 0, trava: false, some: false, alt: 0, cai: 0, comTiro: true, foguete: true, zoom: 1, rot: 0, treme: 0 }; }
   const GIRO = 30;
   function voa() {
-    if (K.inv > 0) K.inv--; if (K.tonto > 0) K.tonto--; if (K.gcd > 0) K.gcd--;
+    if (K.inv > 0 && --K.inv === 0) K.dano = 0; if (K.tonto > 0) K.tonto--; if (K.gcd > 0) K.gcd--;
     K.vel += (K.velA - K.vel) * 0.03; K.s += K.vel;
     if (K.morto) { K.morto++; K.cai += 0.055; K.v -= K.cai * 0.5; K.vu *= 0.97; K.u += K.vu; K.rot += 0.19; if (K.morto % 5 === 0) { const p = tela(K.s, K.u, K.v); if (p) { fx.smoke(p.x, p.y, { n: 2, c: '#5c5674', size: 9 }); if (K.morto % 15 === 0) fx.burst(p.x, p.y, { n: 8, spd: 2.6, cols: ['#ffe49a', '#ff8130'], g: 0.05 }); } } if (K.morto === 84) G.die({ how: TR.id }); return; }
     const ax = K.trava ? 0 : I.axisX(), ay = K.trava ? 0 : -I.axisY(), solta = K.tonto > 0 ? 0.4 : 1;
@@ -105,7 +105,7 @@
     const a = LC - LR, b = LC + LR; if (K.u < a) { K.u += (a - K.u) * 0.35; if (K.vu < 0) K.vu *= 0.6; } if (K.u > b) { K.u += (b - K.u) * 0.35; if (K.vu > 0) K.vu *= 0.6; } if (K.v < V0) { K.v = V0; if (K.vv < 0) K.vv = 0; } if (K.v > V1) { K.v += (V1 - K.v) * 0.4; if (K.vv > 0) K.vv *= 0.5; }
     K.bank += (clamp(K.vu / 0.86, -1.3, 1.3) * 38 - K.bank) * 0.16; K.arf += (clamp(K.vv / 0.7, -1, 1) - K.arf) * 0.14; K.mu += (ax * 0.2 + K.vu * 0.06 - K.mu) * 0.13; K.mv += (ay * 0.13 + K.vv * 0.06 - K.mv) * 0.13;
     // rodinhas no chão: faísca de papel
-    if (TR.chao !== undefined && K.v < V0 + 0.6 && tick % 3 === 0) { const p = tela(K.s, K.u, TR.chao); if (p) fx.burst(p.x + (rnd() - 0.5) * 16, p.y, { n: 2, spd: 2, up: 1, cols: ['#ffffff', '#ffe49a', '#c8dcff'], life: 14, size: 2 }); if (tick % 24 === 0) sfx('skid' in KA.LOOPS ? 'step' : 'step', 0.3, 1.6); }
+    if (TR.chao !== undefined && K.v < V0 + 0.6 && tick % 3 === 0) { const p = tela(K.s, K.u, TR.chao); if (p) fx.burst(p.x + (rnd() - 0.5) * 16, p.y, { n: 2, spd: 2, up: 1, cols: ['#ffffff', '#ffe49a', '#c8dcff'], life: 14, size: 2 }); if (tick % 24 === 0) sfx('step', 0.3, 1.6); }
     // giro completo da cadeira: rebate tiros, derruba o que encostar e dá um pulo para o lado
     if (K.giro > 0) { K.giro--; if (K.giro === 0) K.gcd = 14; } else if (!K.trava && K.gcd <= 0 && I.pressed('b')) { K.giro = GIRO; K.gdir = ax < 0 ? -1 : 1; if (ax) K.vu += ax * 0.95; if (ay) K.vv += ay * 0.5; sfx('barrel'); K.usouGiro = 1; }
     // tiro: aperto = chinelo-laser; segurar = rajada e carga; soltar com carga = chinelo teleguiado
@@ -128,7 +128,7 @@
   }
   function teleguiado() { K.usouTele = 1; tiros.push({ s: K.s + 9, u: K.u + (tick & 1 ? 3 : -3), v: K.v + 1.5, ds: 5.2 + K.vel, du: K.mu * 5, dv: K.mv * 5 + 0.1, t: 0, n: 5, r: 3, alvo: mira, tele: true }); sfx('rocket', 0.8); K.coice = 10; fx.shake(2, 8); }
   function grita() {
-    const p = tela(K.s, K.u, K.v); if (!G.scream(p.x, p.y)) return; G.god && 0; for (const b of balas) { bums.push({ s: b.s, u: b.u, v: b.v, t: 0, tam: 0.5 }); G.score(20); } balas.length = 0;
+    const p = tela(K.s, K.u, K.v); if (!G.scream(p.x, p.y)) return; for (const b of balas) { bums.push({ s: b.s, u: b.u, v: b.v, t: 0, tam: 0.5 }); G.score(20); } balas.length = 0;
     for (const o of L.slice()) if (o.hp > 0 && !o.morto && o.s > K.s - 10 && o.s < K.s + 300) { if (o.chefe) leva(o, o.max * 0.09, null); else if (!o.cenario || o.hp < 30) derruba(o, 'grito'); }
   }
   function tirosAndam() {
@@ -183,11 +183,12 @@
     ref: o => novo(Object.assign({ tipo: 'ref', hp: by(3, 4, 5), cx: [[0, 0, 0, 5.4, 5.4, 5.4]], leve: true, fere: true, pts: 300, tam: 1.7, sc: 1.2, est: 11, cores: [10, 7, 8], linha: 1.3, des: q => { malha(M.ref, q.s, q.u, q.v, q.yaw, q.pitch, q.roll, q.sc, estilo(q)); placa(T.ref, q.s, q.u, q.v, 9 * q.sc, 9 * q.sc, q.yaw, q.pitch, q.roll, { fr: 4.8 * q.sc, bias: 1.004 }); } }, o)),
     canhao: o => novo(Object.assign({ tipo: 'canhao', hp: by(2, 3, 4), cx: [[0, 1.5, 0, 3.4, 4, 3.4]], av: 2, leve: true, fere: true, pts: 250, tam: 1.3, est: 10, cores: [8, 7, 11], linha: 1.3, sc: 1.5, des: q => malha(M.canhao, q.s, q.u, q.v, q.yaw, 0, 0, q.sc, Object.assign(estilo(q), q.carrega ? { tinta: ['#ff4060', 0.4 + sin(tick * 0.7) * 0.2] } : {})) }, o)),
   };
-  const estilo = q => ({ linha: q.linha, flash: q.fl > 0 ? q.fl / 10 : 0, st: q.s < K.s - 1 ? 7 : 16 });
+  const estilo = q => ({ linha: q.linha, flash: q.fl > 0 ? (q.fl / 7) * (q.cenario ? 0.18 : 0.42) : 0, st: q.s < K.s - 1 ? 7 : 16 });
   const TRANSL = { modo: 1, k: 0.3 }, NADA = {}, passou = q => (q.s < K.s + 5 ? TRANSL : NADA);
   const raioJato = (s, u, v) => F6.raio(em(s, u, v), em(s + 5 + sin(tick * 0.9) * 2, u, v), 1.3, 0.2, ['#ff6a28', '#ffe49a']);
   // mira vermelha que aparece no plano do Kinhu quando alguém escolhe onde atacar
-  function alvoNoAr(u, v, t) { const p = proj(K.s, u, v); if (!p) return; const k = 1 - clamp(t / 45, 0, 1), r = 13 + k * 22, g = KA.gfx, c = '#ff3050'; for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.78 + k * 2, x = p.x + cos(a) * r, y = p.y + sin(a) * r; g.line(x - cos(a) * 6, y - sin(a) * 6, x, y, '#20041a'); g.line(x - cos(a) * 6 + 1, y - sin(a) * 6, x + 1, y, c); g.line(x - cos(a) * 6, y - sin(a) * 6 + 1, x, y + 1, c); } g.ring(p.x, p.y, r * 0.55, 1.5, c); }
+  const ALV = []; function alvoNoAr(u, v, t) { ALV.push([u, v, t]); }
+  function desAlvo(u, v, t) { const p = proj(K.s, u, v); if (!p) return; const k = 1 - clamp(t / 45, 0, 1), r = 13 + k * 22, g = KA.gfx, c = '#ff3050'; for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.78 + k * 2, x = p.x + cos(a) * r, y = p.y + sin(a) * r; g.line(x - cos(a) * 6, y - sin(a) * 6, x, y, '#20041a'); g.line(x - cos(a) * 6 + 1, y - sin(a) * 6, x + 1, y, c); g.line(x - cos(a) * 6, y - sin(a) * 6 + 1, x, y + 1, c); } g.ring(p.x, p.y, r * 0.55, 2.6, '#20041a'); g.ring(p.x, p.y, r * 0.55, 1.5, c); if ((tick >> 2) & 1) g.disc(p.x, p.y, 1.6, '#ffffff'); }
 
   /* esquadrilha: n bichos no mesmo caminho. o = { atraso entre um e outro, off(i) => [u, v, d], tiro: [começo, intervalo], ex: campos extras } */
   function esquadra(tipo, n, pts, o = {}) {
@@ -340,7 +341,7 @@
         // FOCO: dá para voar por dentro das letras O
         ja(2440, () => bia('Mantenha o *FOCO*! ...Por dentro do *O*, sabe?', { id: 'f6-foco', emo: 'malandro' })); la(2700, () => foco(2700));
         ja(2620, () => ventania(-1)); ja(2660, () => esquadra('clipe', 5, [[0, 420, 0, 34], [90, 170, 0, 26], [190, 130, 0, 22], [320, 110, 0, 22], [420, 240, 0, 90]], { off: i => [(i - 2) * 10, (i & 1) * 7, 0], tiro: [100, 170], ex: { c: 1 } }));
-        for (const [s, p, v, f] of [[2990, 'MINDSET', 28, 0.016], [3130, 'ENGAJAR', 14, -0.016]]) la(s, () => palavra(p, s, 0, v, { gira: f })); la(3060, () => fio(3, 3030, 20, i => -8 + i * 8, 20)); la(3250, () => alinhar(3250)); ja(3300, () => { KA.ui.banner('FUNIL DE VENDAS!', { kind: 'spin', h: 24, t: 110, y: 60, sub: 'ele suga todo mundo: fuja para o lado e por baixo!' }); sfx('wind'); funil(); }); ja(2830, () => fala('vera', 'Socorro... Quando eu levanto pra ir embora, alguém diz: *só mais um pontinho*...', { id: 'f6-vera2', emo: 'susto' }));
+        for (const [s, p, v, f] of [[2990, 'MINDSET', 28, 0.016], [3130, 'ENGAJAR', 14, -0.016]]) la(s, () => palavra(p, s, 0, v, { gira: f })); la(3060, () => fio(3, 3030, 20, i => -8 + i * 8, 20)); la(3250, () => alinhar(3250)); ja(3300, () => { KA.ui.banner('FUNIL DE VENDAS!', { kind: 'spin', h: 24, t: 110, y: 60, sub: 'ele suga tudo: fuja para o lado, voando baixo!' }); sfx('wind'); funil(); }); ja(2830, () => fala('vera', 'Socorro... Quando eu levanto pra ir embora, alguém diz: *só mais um pontinho*...', { id: 'f6-vera2', emo: 'susto' }));
         // pense fora da caixa
         ja(3700, () => bia('Uma caixa? *Quebra a parede do fundo* e pensa fora dela!', { id: 'f6-caixa', emo: 'pensa' })); caixaDeIdeias(3960); la(4320, () => anel(4320, 0, 20)); la(4360, () => fio(2, 4360, 24, i => -8 + i * 16, 20));
         ja(4120, () => esquadra('postit', 7, [[0, 420, 0, 36], [90, 170, 16, 24], [180, 120, -16, 20], [280, 90, 10, 28], [360, 20, 0, 18], [390, -36, 0, 18]], { atraso: 10, ex: i => ({ c: i % 4 }) }));
@@ -423,7 +424,7 @@
   // vento: aviso com setas, depois empurra
   function ventania(d) { rajada = { d, t: 0 }; sfx('wind'); }
   // raio: luz roxa marca o lugar, depois cai
-  function raioCai(u, d) { novo({ tipo: 'raio', s: K.s + d, d, u, v: 20, raspa: 0, cx: SEM, cenario: true, T0: by(80, 62, 46), fn: q => { q.d = d * (1 - q.t / (q.T0 + 6)); q.s = K.s + Math.max(0, q.d); if (q.t === q.T0) { q.cx = [[0, 0, 0, 3.6, 60, 5]]; q.fere = true; sfx('thunder', 0.8); fx.shake(4, 12); if (raioT <= 0) { fx.flash('#e8c8ff', 12, 0.28); raioT = 90; } } if (q.t > q.T0 + 12) q.morto = true; }, prev: q => (q.t < q.T0 + 12 ? [[Math.max(0, q.T0 - q.t), Math.max(1, q.T0 + 12 - q.t), q.u, 20, 0, 0, 3.6, 60]] : []), des: q => {
+  function raioCai(u, d) { novo({ tipo: 'raio', s: K.s + d, d, u, v: 20, raspa: 0, cx: SEM, cenario: true, T0: by(80, 62, 46), fn: q => { q.d = d * (1 - q.t / (q.T0 + 6)); q.s = K.s + Math.max(0, q.d); if (q.t === q.T0) { q.cx = [[0, 0, 0, 3.6, 60, 5]]; q.fere = true; sfx('thunder', 0.8); fx.shake(4, 12); if (raioT <= 0) { fx.flash('#e8c8ff', 12, 0.28); raioT = 90; } } if (q.t > q.T0 + 12) q.morto = true; }, prev: q => (q.t < q.T0 + 12 ? [[Math.max(0, q.T0 - q.t), Math.max(1, q.T0 + 12 - q.t), q.u, 20, 0, 0, 3.6, 60]] : []), des2: q => {
     if (q.t < q.T0) { const k = q.t / q.T0; F6.raio(em(q.s, q.u, -12), em(q.s, q.u, 60), 2.6, 2.6, ['#c060ff'], { k: 0.16 + 0.2 * k + 0.06 * sin(q.t * 0.5), add: true, semNevoa: true }); F6.raio(em(q.s, q.u, -12), em(q.s, q.u, 60), 0.3, 0.3, ['#ffffff'], { k: 0.4 + 0.5 * k, add: true, semNevoa: true }); }
     else for (const [cor, w, z] of [['#7a28d8', 2.1, 0], ['#d8a0ff', 1.3, 0.3], ['#ffffff', 0.6, 0.6]]) { const r = U.rng((q.t >> 1) * 7 + 3); let x = q.u, y = 60; for (let i = 0; i < 8; i++) { const nx = q.u + (i === 7 ? 0 : (r() - 0.5) * 8), ny = 60 - (i + 1) * 9.2; F6.raio(em(q.s - z, x, y), em(q.s - z, nx, ny), w, w, [cor], { semNevoa: true }); x = nx; y = ny; } }
   } }); }
@@ -473,7 +474,7 @@
     yield* abreBoca(o, 0); yield* KA.tween(24, k => { l.k = 1 - k; }, 'inQuad'); l.morto = true;
   }
   function laserL(l, c, tipo, p) {
-    const T0 = by(92, 68, 48), T1 = T0 + 22, cor = F6.CLEG[c]; novo({ tipo: 'laser', s: K.s, u: tipo === 'v' ? p : 0, v: tipo === 'h' ? p : 20, raspa: 0, cenario: true, tras: 99, fn: q => { q.s = K.s; if (q.t === T0) { q.cx = [tipo === 'h' ? [0, 0, 0, 70, 1.4, 3] : [0, 0, 0, 1.4, 60, 3]]; q.fere = true; } if (q.t > T1) q.morto = true; }, prev: q => [[Math.max(0, T0 - q.t), T1 - q.t, q.u, q.v, 0, 0, tipo === 'h' ? 70 : 1.4, tipo === 'h' ? 1.4 : 60]], des: q => {
+    const T0 = by(92, 68, 48), T1 = T0 + 22, cor = F6.CLEG[c]; novo({ tipo: 'laser', s: K.s, u: tipo === 'v' ? p : 0, v: tipo === 'h' ? p : 20, raspa: 0, cenario: true, tras: 99, fn: q => { q.s = K.s; if (q.t === T0) { q.cx = [tipo === 'h' ? [0, 0, 0, 70, 1.4, 3] : [0, 0, 0, 1.4, 60, 3]]; q.fere = true; } if (q.t > T1) q.morto = true; }, prev: q => [[Math.max(0, T0 - q.t), T1 - q.t, q.u, q.v, 0, 0, tipo === 'h' ? 70 : 1.4, tipo === 'h' ? 1.4 : 60]], des2: q => {
       const O = em(l.s - 3, l.u - 8.6, l.v + 7.2 - c * 7), k = clamp(q.t / T0, 0, 1), on = q.t >= T0, w = on ? 1.5 * (1 - abs((q.t - T0) / 22 - 0.4)) + 0.5 : 0.24; const A = tipo === 'h' ? [em(K.s - 8, -62, q.v), em(K.s - 8, 62, q.v)] : [em(K.s - 8, q.u, -14), em(K.s - 8, q.u, 62)];
       F6.poly([O, A[0], A[1]], cor, { modo: 2, k: on ? 0.5 : 0.1 + k * 0.12, semNevoa: true }); F6.poly([O, A[1], A[0]], cor, { modo: 2, k: 0.01, semNevoa: true }); for (const z of [K.s + 40, K.s, K.s - 8]) { const f = (z - K.s + 8) / (l.s - K.s), a = tipo === 'h' ? em(z, lerp(-62, l.u, f), lerp(q.v, O[1], f)) : em(z, lerp(q.u, l.u - 8, f), -14), b = tipo === 'h' ? em(z, lerp(62, l.u, f), lerp(q.v, O[1], f)) : em(z, lerp(q.u, l.u - 8, f), 62); if (z === K.s) F6.raio(a, b, w, w, on ? [cor, '#ffffff'] : [cor], { semNevoa: true, k: on ? undefined : 0.45 + 0.4 * k }); }
     } });
@@ -511,7 +512,7 @@
     const r = U.rng(tick + 7), n = bravo ? 4 : 3, FXB = [-28, -14, 0, 14, 28]; o.para = true;
     for (let i = 0; i < n; i++) {
       const alta = [0, 1, 2, 3, 4].map(() => 0); const livres = i % 2 ? [r.int(5)] : [r.int(5), r.int(5)]; for (let j = 0; j < 5; j++) alta[j] = livres.includes(j) ? 8 : 24 + r.int(3) * 8; o.barras = alta; sfx('charge', 0.7, 1 + i * 0.1); const T0 = by(80, 60, 46), T1 = 12, T2 = 34;
-      alta.forEach((h, j) => { if (h < 9 && G.diff < 2) h = 0; if (!h) return; novo({ tipo: 'coluna', s: K.s, u: FXB[j], v: 0, h, c: j, solido: false, raspa: 0, cenario: true, tras: 999, k: 0, fn: q => { q.s = K.s; const t = q.t - T0; q.k = t < 0 ? 0 : t < T1 ? t / T1 : t < T1 + T2 ? 1 : 1 - (t - T1 - T2) / 14; if (t === 0 && j === 0) { sfx('laser', 0.8, 0.7); fx.shake(4, 14); } if (t >= T1 && !q.fere) { q.fere = true; q.cx = [[0, h / 2 - 0.5, 0, 5.4, h / 2 + 0.5, 6]]; } if (t > T1 + T2) q.fere = false; if (t > T1 + T2 + 14) q.morto = true; }, prev: q => (q.t < T0 + T1 + T2 ? [[Math.max(0, T0 + T1 - 4 - q.t), T0 + T1 + T2 - q.t, q.u, h / 2 - 0.5, 0, 0, 5.4, h / 2 + 0.5]] : []), des: q => coluna3d(o, q, T0) }); });
+      alta.forEach((h, j) => { if (h < 9 && G.diff < 2) h = 0; if (!h) return; novo({ tipo: 'coluna', s: K.s, u: FXB[j], v: 0, h, c: j, solido: false, raspa: 0, cenario: true, tras: 999, k: 0, fn: q => { q.s = K.s; const t = q.t - T0; q.k = t < 0 ? 0 : t < T1 ? t / T1 : t < T1 + T2 ? 1 : 1 - (t - T1 - T2) / 14; if (t === 0 && j === 0) { sfx('laser', 0.8, 0.7); fx.shake(4, 14); } if (t >= T1 && !q.fere) { q.fere = true; q.cx = [[0, h / 2 - 0.5, 0, 5.4, h / 2 + 0.5, 6]]; } if (t > T1 + T2) q.fere = false; if (t > T1 + T2 + 14) q.morto = true; }, prev: q => (q.t < T0 + T1 + T2 ? [[Math.max(0, T0 + T1 - 4 - q.t), T0 + T1 + T2 - q.t, q.u, h / 2 - 0.5, 0, 0, 5.4, h / 2 + 0.5]] : []), des2: q => coluna3d(o, q, T0) }); });
       yield T0 + T1 + T2 + 22;
     } o.para = false; o.barras = null;
   }
@@ -544,8 +545,8 @@
      ========================================================= */
   const NT = { cubo: 'CUBO', persiana: 'PERSIANA', dissolver: 'DISSOLVER', xadrez: 'XADREZ', mosaico: 'MOSAICO' };
   function vaiTrecho(n, tipo, quieto) {
-    if (tipo && tipo !== 'none') { trans = { tipo, t: 0, dur: 74, snap: KA.gfx.snapshot() }; sfx('whoosh'); sfx('warp', 0.5, 1.3); }
-    const vo = K; nTR = n; TR = TRECHOS[n]; K.s = 0; montaTrilho(TR.comp > 1e6 ? 2000 : TR.comp, TR.curvas); L.length = 0; tiros.length = 0; balas.length = 0; cacos.length = 0; bums.length = 0; ultCargo = []; fila = []; prox = 0; co = null; chefe = null; dica = null; rajada = null; vento = 0; mira = null; rota = 0; LC = alvoLC = 0; LR = alvoLR = 26; [V0, V1] = TR.v; K.velA = TR.vel; if (!vo.andou) K.vel = TR.vel; K.andou = 1; K.u = clamp(K.u, -20, 20); if (n) { K.trava = false; K.foguete = true; K.comTiro = true; } K.inv = Math.max(K.inv, 80);
+    if (tipo && tipo !== 'none') { trans = { tipo, t: 0, dur: 74, snap: (desenha(KA.gfx, true), KA.gfx.snapshot()) }; sfx('whoosh'); sfx('warp', 0.5, 1.3); }
+    const vo = K; nTR = n; TR = TRECHOS[n]; K.s = 0; montaTrilho(TR.comp > 1e6 ? 2000 : TR.comp, TR.curvas); L.length = 0; tiros.length = 0; balas.length = 0; cacos.length = 0; bums.length = 0; ultCargo = []; fila = []; prox = 0; co = null; chefe = null; dica = null; rajada = null; vento = 0; mira = null; rota = 0; LC = alvoLC = 0; LR = alvoLR = 26; [V0, V1] = TR.v; K.velA = TR.vel; if (!vo.andou) K.vel = TR.vel; K.andou = 1; K.u = clamp(K.u, -20, 20); if (n) { K.trava = false; K.foguete = true; K.comTiro = true; } K.inv = Math.max(K.inv, 80); K.dano = 0;
     TR.monta(); fila.sort((a, b) => a[0] - b[0]); if (n) { G.checkpoint({ tr: n, c: G.stats.coins }, quieto); if (TR.nome && n < 6) KA.ui.banner(TR.nome, { kind: 'slide', h: TR.nome.length > 20 ? 18 : 22, sub: TR.sub, t: 120, y: 70, sfx: null }); } if (!laco && n) laco = KA.audio.loop('fly', { vol: 0.35 }); if (TR.mus && n !== 6) KA.audio.play(TR.mus);
   }
 
@@ -559,7 +560,7 @@
   function desPizza(o) {
     for (let i = 0; i < 8; i++) if (o.falta[i] < 0) o.falta[i]++; const e = { linha: 1.5, flash: o.fl === 7 ? 0.16 : 0 }, ab = o.abre * 9, cy = cos(o.yaw), P = (x, y, z) => [o.u + (x * cos(o.roll) - y * sin(o.roll)) * cy, o.v + x * sin(o.roll) + y * cos(o.roll), o.s + z];
     for (let i = 0; i < 8; i++) { if (o.falta[i] === 1) continue; const am = M.fatias[i].am, k = o.falta[i] < 0 ? 1 + o.falta[i] / 30 : 1, [u, v, s] = P(cos(am) * ab, sin(am) * ab, 0); malha(M.fatias[i], s, u, v, o.yaw, 0, o.roll, Math.max(0.05, k) * (1 + 0.01 * sin(tick * 0.1 + i)), e); }
-    const z = o.s - 3, pul = o.abre > 0.3 ? 1 + 0.05 * sin(tick * 0.3) : 1; malha(M.nucleo, z, o.u, o.v, o.yaw, 0, 0, pul, { linha: 1.4, flash: o.fl > 3 ? 0.45 : 0, luz: o.abre > 0.3 ? 0.12 + 0.1 * sin(tick * 0.2) : 0 }); const brav = o.hp < o.max * 0.5 ? 1 : 0, L2 = { linha: 1.3 };
+    const z = o.s - 3, pul = o.abre > 0.3 ? 1 + 0.05 * sin(tick * 0.3) : 1; malha(M.nucleo, z, o.u, o.v, o.yaw, 0, 0, pul, { linha: 1.4, flash: o.fl > 5 ? 0.2 : 0, luz: o.abre > 0.3 ? 0.12 + 0.1 * sin(tick * 0.2) : 0 }); const brav = o.hp < o.max * 0.5 ? 1 : 0, L2 = { linha: 1.3 };
     for (const l of [-1, 1]) { const u = o.u + l * 5.0 * cy; malha(M.olhoP, z - 9.4, u, o.v + 3.4, o.yaw, 0, 0, 1.12, L2); malha(M.pupila, z - 10.6, u - l * 0.5 + o.olho[0] * 1.6, o.v + 3 + o.olho[1] * 1.4, o.yaw, 0, 0, 1.15 - brav * 0.25); malha(M.sobra, z - 11, u + l * 0.6, o.v + 8.2 - brav * 1.4, o.yaw, 0, l * (0.42 + brav * 0.16), 1, L2); } malha(M.boca[o.boca], z - 9.6, o.u, o.v - 3.6, o.yaw, 0, 0, 1, L2);
   }
   // imagem da tela do segundo chefe
@@ -569,7 +570,7 @@
     // rosto: olhos e boca de apresentação
     if (o.slide !== 'erro') { const cx = 84, cy = o.slide === 'grafico' ? 38 : o.slide === 'cafe' ? 42 : 46, c = '#20143c', pis = tick % 190 < 7; for (const l of [-1, 1]) { const x = cx + l * 24; if (pis) b.rect(x - 9, cy, 18, 3, c); else { b.ellipse(x, cy, 11, o.slide === 'cafe' ? 6 : 12, c); b.ellipse(x, cy, 9, o.slide === 'cafe' ? 4 : 10, '#ffffff'); b.ellipse(x + lx, cy + ly, 4, 4, br ? '#e01838' : c); } for (let i = 0; i < 4; i++) b.line(x - l * 12, cy - 11 + i + (o.slide === 'cafe' || o.slide === 'fim' ? -4 : 0), x + l * 12, cy - (o.slide === 'cafe' || o.slide === 'fim' ? 16 : 19) + i, c); } const fala = (tick >> 3) & 1; if (o.slide === 'capa' || o.slide === 'duvidas') { b.ellipse(cx, cy + 22, 15, fala ? 8 : 4, c); if (fala) b.ellipse(cx, cy + 26, 9, 3, '#e04a60'); } else if (o.slide === 'cafe' || o.slide === 'fim') { b.ellipse(cx, cy + 16, 16, 10, c); b.rect(cx - 17, cy + 5, 34, 11, (x, y) => s.px[y * w + x]); } }
     if (o.vira > 0 && o.antes) { const a = T.tela[o.antes], x = Math.round((o.vira / 26) * w); for (let y = 0; y < h; y++) for (let i = 0; i < x; i++) b.px[y * w + i] = a.px[y * w + ((i + w - x) % w)]; b.rect(x - 2, 0, 3, h, '#2a2c48'); }
-    if (o.fl > 3 && o.fl & 1) for (let i = 0; i < b.px.length; i += 1) b.px[i] = KA.gfx.mixPx(b.px[i], 0xffffffff | 0, 64); for (let y = (tick >> 1) % 3; y < h; y += 3) for (let x = 0; x < w; x++) b.px[y * w + x] = KA.gfx.mulPx(b.px[y * w + x], 238); return b;
+    if (o.fl > 4) for (let i = 0; i < b.px.length; i += 1) b.px[i] = KA.gfx.mixPx(b.px[i], 0xffffffff | 0, 26); for (let y = (tick >> 1) % 3; y < h; y += 3) for (let x = 0; x < w; x++) b.px[y * w + x] = KA.gfx.mulPx(b.px[y * w + x], 238); return b;
   }
   function desTelao(o) { const r = o.bravo ? sin(tick * 0.5) * 0.008 : 0; malha(M.telao, o.s, o.u, o.v, 0, 0, r, 1, { linha: 1.6 }); placa(montaTela(o), o.s, o.u, o.v, 86, 49.2, 0, 0, r, { fr: 0.6, bias: 1.004, semNevoa: true }); malha(M.lampada, o.s, o.u, o.v + 36, 0, tick * 0.05, 0, 1, { linha: 1.2 }); }
   function coluna3d(o, q, T0) {
@@ -595,8 +596,8 @@
   function desKinhu(g) {
     if (K.some) return; const p = proj(K.s, K.u, K.v); if (!p) return; let b; const bi = clamp(Math.round(K.bank / 10) + 4, 0, 8), pi = K.arf > 0.45 ? 0 : K.arf < -0.45 ? 2 : 1, x = p.x, y = p.y + sin(tick * 0.07) * 1.2;
     if (K.giro > 0) { const k = 1 - K.giro / GIRO; b = T.giro[U.mod(Math.round(E.inOut(k) * 12 * K.gdir), 12)]; } else if (K.tonto > 0 || K.morto) b = T.susto[(tick >> 3) & 1]; else b = T.voo[pi][bi];
-    if (K.foguete && !K.morto) for (const [jx, jy] of b.jato) { const X = x + jx, Y = y + jy, f = 3.4 + sin(tick * 1.3 + jx) * 1.2 + (K.vel - 1.5) * 2; F6.brilho(X, Y + 2, 9, '#60b0ff', 0.4); g.poly([[X - 2.6, Y], [X + 2.6, Y], [X + 1.2, Y + f * 2.1], [X - 1.2, Y + f * 2.1]], '#a8e0ff'); g.poly([[X - 1.5, Y], [X + 1.5, Y], [X, Y + f * 1.6]], '#ffffff'); if (tick % 2 === 0 && !KA.ui.busy) fx.add({ x: X + (rnd() - 0.5) * 3, y: Y + 5, vx: (rnd() - 0.5) * 0.9 - K.vu * 0.8, vy: 1.3 + rnd() - K.vv, life: 15, size: 4.5, c: '#eef6ff', kind: 'smoke', drag: 0.95, scr: true }); }
-    if (K.inv > 0 && !K.morto && !K.trava && K.tonto <= 0 && (K.inv >> 2) & 1 && !cine) return; const z = K.zoom * p.s * (DK / FOCO); if (abs(z - 1) < 0.06 && !K.rot) g.spr(b, x, y); else g.sprEx(b, x, y, { s: z, rot: K.rot });
+    if (K.foguete && !K.morto) for (const [jx, jy] of b.jato) { const X = x + jx, Y = y + jy, f = 3.4 + sin(tick * 1.3 + jx) * 1.2 + (K.vel - 1.5) * 2; F6.brilho(X, Y + 2, 9, '#60b0ff', 0.4); g.poly([[X - 2.6, Y], [X + 2.6, Y], [X + 1.2, Y + f * 2.1], [X - 1.2, Y + f * 2.1]], '#a8e0ff'); g.poly([[X - 1.5, Y], [X + 1.5, Y], [X, Y + f * 1.6]], '#ffffff'); if (tick % 2 === 0 && !KA.ui.busy) fx.add({ x: X + (U.hash2(tick, jx) - 0.5) * 3, y: Y + 5, vx: (U.hash2(tick, jx + 9) - 0.5) * 0.9 - K.vu * 0.8, vy: 1.3 + U.hash2(tick, jx + 5) - K.vv, life: 15, size: 4.5, c: '#eef6ff', kind: 'smoke', drag: 0.95, scr: true }); }
+    if (K.dano && K.inv > 0 && !K.morto && !K.trava && K.tonto <= 0 && (K.inv >> 2) & 1 && !cine) return; const z = K.zoom * p.s * (DK / FOCO); if (abs(z - 1) < 0.06 && !K.rot) g.spr(b, x, y); else g.sprEx(b, x, y, { s: z, rot: K.rot });
     if (K.giro > 0) { const k = 1 - K.giro / GIRO; for (let i = 0; i < 3; i++) { const r = 25 + i * 4, a = k * TAU * 2 * K.gdir + i * 0.5; for (let j = 0; j < 9; j++) { const q = a - j * 0.17 * K.gdir; g.rect(x + cos(q) * r - 1, y + sin(q) * r * 0.42 - 3, 3, 3, i & 1 ? '#ffffff' : '#7ae8ff', 0.85 - j * 0.09); } } }
     if (K.carga > 14 && !K.morto && b.mao) { const k = clamp((K.carga - 14) / (CARGA - 14), 0, 1), ch = k >= 1; for (const [mx, my] of b.mao) { const X = x + mx, Y = y + my; F6.brilho(X, Y, (ch ? 13 : 4 + k * 6) + sin(tick * 0.5) * 1.5, ch ? '#ff7a40' : '#60e0ff', ch ? 0.6 : 0.4); if (ch) g.sprEx(KA.item.get('chinelo', tick * 1.5), X, Y - 2, { s: 0.55, rot: tick * 0.3 }); } }
   }
@@ -617,15 +618,17 @@
   function desDica(g) {
     const d = dica; if (!d || cine) return; const k = d.t < 10 ? d.t / 10 : d.t > d.dur - 10 ? (d.dur - d.t) / 10 : 1, tx = d.txt; let w = KA.font.width(tx) + 20; const ks = d.teclas.map(q => (q.length === 1 ? I.label(q) : q)); for (const q of ks) w += KA.font.width(q) + 14; const x0 = Math.round((W - w) / 2), y = Math.round(H - 26 * k); KA.ui.box(g, x0, y, w, 21, 'escuro'); let x = x0 + 8; for (const q of ks) x += KA.ui.key(g, q, x, y + 4, (tick >> 4) & 1) + 5; g.text(tx, x, y + 7, '#ffffff');
   }
-  function desenha(g) {
+  function desenha(g, limpo) {
     trilho(K.s - DK); const a0 = tr.a, x0 = tr.x + cos(a0) * cam.u, z0 = tr.z - sin(a0) * cam.u; trilho(K.s + 60); const a1 = tr.a, cv = U.angDiff(a0, a1); F6.begin({ x: x0, y: cam.v, z: z0, yaw: a0 + cv * 0.35 + K.vu * 0.02, pitch: cam.pitch, roll: cam.roll + cv * 0.35, f: cam.f }, { fog: TR.nevoa, light: TR.luz, amb: TR.amb });
     if (TR.ceu === 'tunel') { fundoTunel(g); paredeTunel(); } else F6.ceu(T[TR.ceu], { hor: TR.hor }); if (TR.chuva) { const c = tick % 210; if (c < 16) { const r = U.rng(((tick / 210) | 0) + 5), k = 1 - c / 16; let x = 40 + r() * 300, y = 0; for (let i = 0; i < 9; i++) { const nx = x + (r() - 0.5) * 34, ny = y + 12; g.line(x - 1, y, nx - 1, ny, '#d8a8ff', k * 0.7); g.line(x, y, nx, ny, '#ffffff', k); x = nx; y = ny; } g.rect(0, 0, W, 120, '#e0b0ff', 0.13 * k); } }
-    if (TR.mesa) { for (let i = 0; i < 14; i++) { const p = (tick * 0.2 + i * 17.3) % 50, x = U.mod(i * 61 + sin(p * 0.18 + i) * 5 - cam.u * 0.6, W + 40) - 20; g.text(p < 22 ? 'z' : 'Z', x, 96 - p * 0.9, '#a898e8', { alpha: clamp(1.1 - p / 50, 0, 0.9), shadow: null }); } bordas(); } const pertoL = []; for (const o of L) { if (o.s < K.s - 1 && !o.chefe && o.tipo !== 'feixe') { pertoL.push(o); continue; } if (o.des) o.des(o); else if (o.m) malha(o.m, o.s, o.u, o.v, o.yaw, o.pitch, o.roll, o.sc, estilo(o)); }
+    if (TR.mesa) { for (let i = 0; i < 14; i++) { const p = (tick * 0.2 + i * 17.3) % 50, x = U.mod(i * 61 + sin(p * 0.18 + i) * 5 - cam.u * 0.6, W + 40) - 20; g.text(p < 22 ? 'z' : 'Z', x, 96 - p * 0.9, '#a898e8', { alpha: clamp(1.1 - p / 50, 0, 0.9), shadow: null }); } bordas(); } const pertoL = []; for (const o of L) { if (o.s < K.s - 1 && !o.chefe && o.tipo !== 'feixe') { pertoL.push(o); continue; } if (o.des) o.des(o); else if (o.m && !o.des2) malha(o.m, o.s, o.u, o.v, o.yaw, o.pitch, o.roll, o.sc, estilo(o)); }
+    ambiente(g); for (const o of L) if (o.des2) o.des2(o);
     if (fim) sprite(T.vera[fim.emo], K.s + fim.d, fim.u, 11.5, 0.135, { semNevoa: true });
-    ambiente(g); for (const c of cacos) { const k = c.t / c.life; malha(M.estilhaco[c.c], c.s, c.u, c.v, c.r, c.r * 1.3, c.r * 0.7, c.sc * (1 - k * 0.6), {}); }
+    for (const c of cacos) { const k = c.t / c.life; malha(M.estilhaco[c.c], c.s, c.u, c.v, c.r, c.r * 1.3, c.r * 0.7, c.sc * (1 - k * 0.6), {}); }
     for (const b of balas) { if (b.m) malha(b.m, b.s, b.u, b.v, sin(b.t * 0.1) * 0.6, 0, b.t * 0.12, b.sc, { linha: 1.4, luz: 0.25 }); else { sprite(T.luz[0], b.s, b.u, b.v, 0.2, { add: true, alpha: 0.5, semNevoa: true }); sprite(T.bala[(b.t >> 2) % 3], b.s, b.u, b.v, 0.24, { min: 0.45, semNevoa: true }); } }
     for (const t of tiros) { if (t.tele) { malha(M.chinelo, t.s, t.u, t.v, 0.5, 0, t.t * 0.5, 0.82 + Math.min(0.5, t.t * 0.03), { linha: 1.4, luz: 0.2, semNevoa: true }); sprite(T.luz[2], t.s, t.u, t.v, 0.3, { add: true, alpha: 0.6, semNevoa: true }); } else if (t.volta) { sprite(T.luz[1], t.s, t.u, t.v, 0.26, { add: true, alpha: 0.6, semNevoa: true }); sprite(T.volta[(t.t >> 1) % 3], t.s, t.u, t.v, 0.28, { min: 0.5, semNevoa: true }); } else { const c = 9; F6.raio(em(t.s, t.u, t.v), em(t.s + c, t.u + (t.du / t.ds) * c, t.v + (t.dv / t.ds) * c), 0.62, 0.5, ['#0c2a90', '#30d0ff', '#ffffff'], { semNevoa: true }); } }
     for (const b of bums) sprite(T.boom[Math.min(7, (b.t / 2.6) | 0)], b.s, b.u, b.v, Math.min(0.36 * b.tam, (2.3 * Math.max(8, b.s - K.s + DK)) / cam.f), { semNevoa: true, min: 0.3, alpha: b.s < K.s + 10 ? 0.55 : 1 });
+    for (const a of ALV) desAlvo(a[0], a[1], a[2]); ALV.length = 0;
     // riscos de vento
     const corV = TR.vento || '#ffffff'; for (const q of ventoP) { const s = K.s - DK + 4 + U.mod(q[0] - K.s * 1.5, 300), a = proj(s, LC + q[1], q[2]), b = proj(s + 9 + K.vel * 3, LC + q[1], q[2]); if (a && b && a.d < 170) KA.gfx.line(a.x, a.y, b.x, b.y, corV, 0.42 * (1 - a.d / 180)); }
     if (TR.chuva) for (let i = 0; i < 34; i++) { const x = U.mod(i * 71 + tick * (2 + (rajada ? rajada.d * 6 : 0)) + i * i * 13, W + 40) - 20, y = U.mod(i * 47 + tick * (9 + (i % 4)), H + 30) - 15; g.line(x, y, x + 1 + (rajada ? rajada.d * -5 : -1), y - 9, '#e8d0ff', 0.3); }
@@ -633,7 +636,7 @@
     if (rajada) { const r = rajada, k = r.t < 60 ? 1 : 0.5; if ((r.t >> 3) & 1 || r.t > 60) for (let i = 0; i < 3; i++) g.text(r.d > 0 ? '►►►' : '◄◄◄', W / 2 + (r.d > 0 ? 1 : -1) * (110 + ((r.t * 2 + i * 14) % 40)), 74 + i * 34, '#ffffff', { align: 'center', outline: true, alpha: k }); }
     if (TR.id === 'tunel' && K.zoom > 1.1) g.speedLines(W / 2, H / 2, 70, 20, '#ffd8ff', tick >> 1, 0.35);
     fx.draw(g); desMira(g); if (fim && fim.apaga) { const k = clamp(fim.apaga / 24, 0, 1), h = Math.max(2, H * (1 - k)); g.rect(0, 0, W, (H - h) / 2, '#000000'); g.rect(0, (H + h) / 2, W, H, '#000000'); if (k > 0.7) g.rect(0, H / 2 - 2, W, 4, '#ffffff'); }
-    if (trans) desTransicao(g); desDica(g);
+    if (limpo) return; if (trans) desTransicao(g); desDica(g);
     if (!cine && !(KA.ui.dlg && KA.ui.dlg.top)) KA.ui.hud(g, { stress: true, boss: chefe && !chefe.semMira ? { name: chefe.nome, hp: chefe.hp, max: chefe.max } : undefined }); else fx.post(g);
   }
   // beirada da mesa infinita: cadeiras vazias passando dos dois lados
