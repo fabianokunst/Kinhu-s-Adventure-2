@@ -1,0 +1,36 @@
+/* Kinhu's Adventure 2 — moldura da tela, filtro de TV e controles de toque.
+   Visual único (azul-marinho + dourado do logo), igual em qualquer tema do sistema. */
+:root { --bg: #00153b; --bg-2: #0a2a5e; --ink: #e9effb; --gold: #ffbf30; --orange: #ff8130; --line: #2a3a6a; --px: 3px; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); background-image: radial-gradient(circle at 50% 38%, var(--bg-2), var(--bg) 72%); color: var(--ink); overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; }
+#wrap { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+#stage { position: relative; line-height: 0; box-shadow: 0 0 0 3px #000, 0 0 0 5px var(--gold), 0 0 0 6px var(--orange), 0 18px 60px rgba(0, 0, 0, 0.65); }
+canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; background: #000; }
+#tube { position: absolute; inset: 0; pointer-events: none; display: none; }
+/* TV de tubo: linhas de varredura, máscara RGB leve e vinheta */
+body.crt #tube { display: block; background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) calc(var(--px) * 0.55), rgba(0, 0, 0, 0.32) calc(var(--px) * 0.8), rgba(0, 0, 0, 0.32) var(--px)), repeating-linear-gradient(to right, rgba(255, 60, 60, 0.05) 0 1px, rgba(60, 255, 60, 0.05) 1px 2px, rgba(60, 60, 255, 0.05) 2px 3px), radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.05) 0, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.42) 100%); }
+body.crt canvas { filter: contrast(1.06) saturate(1.16) brightness(1.1); }
+#bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#bar button { font: inherit; font-size: 12px; letter-spacing: 0.04em; color: var(--ink); background: #021a44; border: 2px solid var(--line); padding: 4px 10px; cursor: pointer; }
+#bar button:hover, #bar button:focus-visible { border-color: var(--gold); color: var(--gold); outline: none; }
+:fullscreen #bar { display: none; } :fullscreen #stage { box-shadow: none; } :fullscreen body { background: #000; }
+
+/* ---------- toque ---------- */
+#touch { display: none; }
+body.touch #bar { display: none; }
+body.touch #stage { box-shadow: none; }
+body.touch #wrap { justify-content: flex-start; }
+body.touch #touch { display: block; position: fixed; inset: 0; pointer-events: none; }
+#touch button, #touch i { font: inherit; font-style: normal; font-weight: 700; color: var(--ink); touch-action: none; }
+#touch button { pointer-events: auto; background: rgba(233, 239, 251, 0.14); border: 2px solid rgba(233, 239, 251, 0.35); }
+#touch button.on { background: rgba(255, 191, 48, 0.45); border-color: var(--gold); }
+#pad { position: absolute; left: 14px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 172px; height: 172px; border-radius: 50%; pointer-events: auto; touch-action: none; background: radial-gradient(circle, rgba(233, 239, 251, 0.2) 0 18%, rgba(233, 239, 251, 0.09) 19% 100%); border: 2px solid rgba(233, 239, 251, 0.25); }
+#pad i { position: absolute; width: 40px; height: 40px; line-height: 40px; text-align: center; opacity: 0.7; pointer-events: none; }
+#pad .up { left: 64px; top: 6px; } #pad .down { left: 64px; bottom: 6px; } #pad .left { left: 6px; top: 64px; } #pad .right { right: 6px; top: 64px; }
+#pad.up .up, #pad.down .down, #pad.left .left, #pad.right .right { color: var(--gold); opacity: 1; }
+.abc { position: absolute; right: 14px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 178px; height: 178px; pointer-events: none; }
+.abc button { position: absolute; width: 74px; height: 74px; border-radius: 50%; font-size: 22px; }
+.abc .a { right: 0; top: 62px; background: rgba(226, 48, 64, 0.45); } .abc .b { left: 22px; bottom: 0; background: rgba(255, 191, 48, 0.32); } .abc .c { left: 30px; top: 0; width: 62px; height: 62px; background: rgba(58, 138, 238, 0.4); }
+.mid { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; }
+.mid button { padding: 8px 12px; border-radius: 14px; font-size: 12px; }
+@media (orientation: landscape) { body.touch #wrap { justify-content: center; } body.touch #touch { opacity: 0.62; } }

@@ -1,0 +1,401 @@
+'use strict';
+/* =========================================================
+   FASE 7 — A TORRE DA DIRETORIA (arte e renderizador)
+
+   1. KA.torre: a TORRE CILÍNDRICA em 3D de verdade. Cada coluna
+      da tela é um raio que acerta o cilindro (ângulo = arcsen);
+      daí saem a janela que "deita" na borda, a parede que some
+      na curva e as plataformas com frente, topo, lado e fundo.
+   2. Céu, cidade e nuvens que mudam com a altura.
+   3. Texturas dos cinco trechos, plataformas, bichos e chefe.
+
+   Coordenadas: x "desenrolado" (0..P dá uma volta), y do mundo
+   crescendo para BAIXO (subir = y negativo). Na linha em que o
+   Kinhu anda (raio RH) 1 unidade = 1 pixel.
+   ========================================================= */
+(function (root) {
+  const KA = root.KA, U = KA.U, C = KA.C, D = KA.D, Bmp = KA.Bmp, PAL = KA.PAL, mat = KA.mat, g = KA.gfx, W = KA.W, H = KA.H, TAU = U.TAU, B4 = D.B4;
+  const fb = g.fb, sin = Math.sin, cos = Math.cos, asin = Math.asin, abs = Math.abs, floor = Math.floor, max = Math.max, min = Math.min, PI = Math.PI;
+
+  /* =========================================================
+     1. GEOMETRIA DO CILINDRO
+     ========================================================= */
+  const P = 1024, RH = P / TAU;            // perímetro da caminhada e raio onde o Kinhu pisa (~163)
+  const R = 148, RO = 184, RI = 134;       // parede, beirada das plataformas, fundo das janelas (dá profundidade às salas)
+  const DC = 520, F = DC - RH, EYE = 60, CX = W / 2; // distância da câmera, foco, altura do olho na tela, centro
+  const TW = 896, TWI = 784;               // texels por volta na parede e no interior (1:1 no centro da tela)
+  const KV = F / (DC - R), KVI = F / (DC - RI);      // idem na vertical
+  const ZT = (R * R) / DC;                 // profundidade em que a parede vira silhueta: menos que isso está "atrás"
+  const NL = 512, LK = NL / TAU;           // tabela de luz por ângulo
+
+  // cada coluna da tela: em que ângulo o raio encosta no cilindro de raio r (perto e longe) e com que escala
+  const tabs = new Map();
+  function tab(r) {
+    let t = tabs.get(r); if (t) return t;
+    t = { r, n: new Float32Array(W), sn: new Float32Array(W), f: new Float32Array(W), sf: new Float32Array(W), x0: W, x1: -1 };
+    for (let x = 0; x < W; x++) {
+      const X = x + 0.5 - CX, ph = Math.atan(X / F), p = (DC * sin(ph)) / r; if (abs(p) >= 1) continue;
+      const a = asin(p); t.n[x] = a - ph; t.sn[x] = F / (DC - r * cos(t.n[x])); t.f[x] = (X > 0 ? PI : -PI) - ph - a; t.sf[x] = F / (DC - r * cos(t.f[x]));
+      if (x < t.x0) t.x0 = x; if (x > t.x1) t.x1 = x;
+    }
+    tabs.set(r, t); return t;
+  }
+  const PH = new Float32Array(W), SP = new Float32Array(W), CP = new Float32Array(W); // ângulo do raio de cada coluna
+  for (let x = 0; x < W; x++) { PH[x] = Math.atan((x + 0.5 - CX) / F); SP[x] = sin(PH[x]); CP[x] = cos(PH[x]); }
+  const tR = tab(R), tI = tab(RI);
+
+  // luz por ângulo relativo à câmera (256 = cor original). Preenchida a cada quadro por T.begin
+  const LR = new Int32Array(NL), LG = new Int32Array(NL), LB = new Int32Array(NL), GL = new Int32Array(NL);
+  const kR = new Int32Array(W * 4), kG = new Int32Array(W * 4), kB = new Int32Array(W * 4);  // parede: já com pontilhado por linha
+  const li = th => (floor((th + PI) * LK) + NL * 4) & (NL - 1);
+  const sh = (c, r, gg, b) => { r = ((c & 255) * r) >> 8; gg = (((c >>> 8) & 255) * gg) >> 8; b = (((c >>> 16) & 255) * b) >> 8; return 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((gg > 255 ? 255 : gg) << 8) | (r > 255 ? 255 : r); };
+
+  // faixa vertical de uma coluna de textura, com luz. Alfa parcial na textura = vidro/transparência
+  function vspan(x, ya, yb, px, tw, th, u, v0, v1, r, gg, b) {
+    const y0 = ya < 0 ? 0 : Math.ceil(ya - 0.5), y1 = yb > H ? H : Math.ceil(yb - 0.5); if (y0 >= y1) return;
+    const dv = (v1 - v0) / (yb - ya); let v = v0 + (y0 + 0.5 - ya) * dv, di = y0 * W + x; u = u < 0 ? 0 : u >= tw ? tw - 1 : u | 0;
+    for (let y = y0; y < y1; y++, di += W, v += dv) {
+      const c = px[(v < 0 ? 0 : v >= th ? th - 1 : v | 0) * tw + u]; if (!c) continue;
+      const q = sh(c, r, gg, b), a = c >>> 24; fb[di] = a === 255 ? q : g.mixPx(fb[di], q, a);
+    }
+  }
+  function cspan(x, ya, yb, c, r, gg, b) { // idem, cor única
+    const y0 = ya < 0 ? 0 : Math.ceil(ya - 0.5), y1 = yb > H ? H : Math.ceil(yb - 0.5); if (y0 >= y1) return;
+    c = sh(c, r, gg, b); for (let y = y0, di = y0 * W + x; y < y1; y++, di += W) fb[di] = c;
+  }
+
+  const T = KA.torre = {
+    P, RH, R, RO, RI, DC, F, EYE, CX, TW, TWI, KV, KVI, ZT, tab, li, sh, LR, LG, LB,
+    cx: 0, cy: 0, ew: 0,                    // câmera: x desenrolado no centro, y do mundo no topo da tela, y do mundo na altura do olho
+    haze: 0xffc0a890, back: 0.4,            // cor da distância e quanto escurece o que passa por trás
+    // começa o quadro. L = { amb:[r,g,b], sun:[r,g,b], ang (sol relativo à câmera), fill, glint }
+    begin(cx, cy, L) {
+      T.cx = cx; T.cy = cy; T.ew = cy + EYE; const a = L.amb, s = L.sun;
+      for (let i = 0; i < NL; i++) {
+        const th = (i + 0.5) / LK - PI, d = max(0, cos(th - L.ang)), f = L.fill * max(-0.35, cos(th)), rim = L.rim ? L.rim * Math.pow(abs(sin(th)), 7) : 0;
+        LR[i] = min(420, (a[0] + s[0] * d + f + rim * s[0]) * 256); LG[i] = min(420, (a[1] + s[1] * d + f + rim * s[1]) * 256); LB[i] = min(420, (a[2] + s[2] * d + f + rim * s[2]) * 256);
+        const q = U.angDiff(L.ang * 0.5, th); GL[i] = (L.glint || 0) * Math.exp(-(q * q) / 0.016) * 256; // reflexo do sol que corre pelas vidraças
+      }
+      for (let x = tR.x0; x <= tR.x1; x++) { const i = li(tR.n[x]); for (let j = 0; j < 4; j++) { const t = B4[j * 4 + (x & 3)], q = x * 4 + j; kR[q] = ((LR[i] + t) >> 4) << 4; kG[q] = ((LG[i] + t) >> 4) << 4; kB[q] = ((LB[i] + t) >> 4) << 4; } }
+    },
+    // ângulo do ponto x em relação à câmera (-pi..pi)
+    ang(x) { let d = U.mod(x - T.cx, P); if (d > P / 2) d -= P; return d / RH; },
+    // ponto do mundo (x desenrolado, y, raio) → tela. back = atrás da torre; hid = escondido por ela
+    proj(x, y, r = RH) { const th = T.ang(x), z = r * cos(th), s = F / (DC - z), X = r * sin(th) * s; return { x: CX + X, y: EYE + (y - T.ew) * s, s, th, z, back: z < ZT, hid: z < ZT && abs(X) < tR.x1 - CX - 2 }; },
+
+    /* ---------- parede ----------
+       trechos = [{ y0, y1 (topo e base no mundo), out: textura de fora (pixel 0 = buraco; alfa parcial = vidro), inn: interior, glow: 0..1 (luz das salas) }] */
+    wall(secs, o = {}) {
+      const base = o.base === undefined ? 1e9 : o.base, ew = T.ew, rot = T.cx / P; let gr = o.glintC || 0xffa0e0ff; const g0 = gr & 255, g1 = (gr >>> 8) & 255, g2 = (gr >>> 16) & 255;
+      for (let x = tR.x0; x <= tR.x1; x++) {
+        const s = tR.sn[x], is = 1 / s, th = tR.n[x], uf = U.mod(rot + th / TAU, 1), si = tI.sn[x] || s, isi = 1 / si, ui = U.mod(rot + (tI.sn[x] ? tI.n[x] : th * 1.1) / TAU, 1);
+        const at = abs(th), mip = at > 1.06 ? 2 : at > 0.74 ? 1 : 0, gl = GL[li(th)], kx = x * 4;
+        for (const S of secs) {
+          let ya = EYE + (S.y0 - ew) * s, yb = EYE + (min(S.y1, base) - ew) * s; if (yb <= 0 || ya >= H) continue;
+          const y0 = ya < 0 ? 0 : Math.ceil(ya - 0.5), y1 = yb > H ? H : Math.ceil(yb - 0.5); if (y0 >= y1) continue;
+          const t = S.out.mips[mip], tw = t.w, thh = t.h, px = t.px, u = floor((uf * (TW / S.out.w) % 1) * tw), I = S.inn, dv = is * KV; let v = U.mod((y0 + 0.5 - ya) * dv + (S.v0 || 0), thh), di = y0 * W + x;
+          if (!I) { for (let y = y0; y < y1; y++, di += W) { const c = px[(v | 0) * tw + u], q = kx + (y & 3); if (c) fb[di] = sh(c, kR[q], kG[q], kB[q]); v += dv; if (v >= thh) v -= thh; } continue; }
+          const iw = I.w, ih = I.h, ip = I.px, u2 = floor((ui * (TWI / iw) % 1) * iw), dvi = isi * KVI, on = S.glow === undefined ? 1 : S.glow, ek = (150 + 130 * on) | 0; let vi = U.mod(((y0 + 0.5 - EYE) * isi + ew - S.y0) * KVI, ih);
+          const ed = max(0.35, 1 - at * 0.5), ir = (kR[kx] * 0.62 * ed) | 0, ig = (kG[kx] * 0.62 * ed) | 0, ib = (kB[kx] * 0.7 * ed) | 0, ee = (ek * ed) | 0;
+          for (let y = y0; y < y1; y++, di += W) {
+            const c = px[(v | 0) * tw + u], a = c >>> 24;
+            if (a === 255) { const q = kx + (y & 3); fb[di] = sh(c, kR[q], kG[q], kB[q]); }
+            else {
+              const e = ip[(vi | 0) * iw + u2]; let p = e >>> 24 === 254 ? sh(e, ee, ee, ee) : sh(e, ir, ig, ib);
+              if (a) { const q = kx + (y & 3); p = g.mixPx(p, sh(c, kR[q], kG[q], kB[q]), a); if (gl > 8) { const k = (y + x) & 1 ? gl : (gl * 3) >> 2; let r = (p & 255) + ((g0 * k) >> 8), G = ((p >>> 8) & 255) + ((g1 * k) >> 8), b = ((p >>> 16) & 255) + ((g2 * k) >> 8); p = 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((G > 255 ? 255 : G) << 8) | (r > 255 ? 255 : r); } }
+              fb[di] = p;
+            }
+            v += dv; if (v >= thh) v -= thh; vi += dvi; if (vi >= ih) vi -= ih;
+          }
+        }
+      }
+    },
+    // sombra que uma plataforma joga na parede (escurece com pontilhado). k 0..1
+    shadow(x, w, y, h, k = 0.45, skew = 0) {
+      const a0 = T.ang(x) - w / 2 / RH, a1 = a0 + w / RH; if (a1 < -1.3 || a0 > 1.3) return;
+      for (let i = tR.x0; i <= tR.x1; i++) {
+        const th = tR.n[i], s = tR.sn[i], yy = EYE + (y - T.ew) * s, hh = h * s; if (yy > H || yy + hh < 0) continue;
+        for (let j = max(0, floor(yy)); j < min(H, yy + hh); j++) { const t = (j - yy) / hh, q = th - skew * t; if (q < a0 || q > a1) continue; if ((1 - t) * 16 * k * 2 > B4[(j & 3) * 4 + (i & 3)]) { const di = j * W + i; fb[di] = g.mulPx(fb[di], 150); } }
+      }
+    },
+
+    /* ---------- bloco que sai da parede (setor de anel) ----------
+       o = { x (centro), w (largura; >= P = anel inteiro), y (topo), h (espessura), r0, r1,
+             front, side, top, under: Bmp (esticados) | cor,  lit: 0..1 (brilha no escuro), part: 'costas' | 'frente' (só colunas atrás/na frente da parede) , fy, fh: a imagem da frente vai de y+fy até y+fy+fh } */
+    slab(o) {
+      const r0 = o.r0 === undefined ? R : o.r0, r1 = o.r1 === undefined ? RO : o.r1, t1 = tab(r1), t0 = tab(r0), full = o.w >= P, c = T.ang(o.x), hw = full ? PI + 0.02 : o.w / 2 / RH, ew = T.ew, yT = o.y - ew, yB = o.y + o.h - ew, lit = o.lit || 0;
+      const fr = o.front, tp = o.top, sd = o.side, un = o.under, fy = o.fy === undefined ? 0 : o.fy, fh = o.fh === undefined ? o.h : o.fh, wu = 2 * hw, part = o.part, up = un && un.px;
+      for (let x = t1.x0; x <= t1.x1; x++) {
+        const hitW = tR.sn[x] > 0; if (part === 'costas' ? hitW : part === 'frente' ? !hitW : false) continue;
+        const pos = x + 0.5 > CX, st = abs(t1.n[x]), h0 = t0.sn[x] > 0, en = h0 ? abs(t0.n[x]) : abs(t1.f[x]), ph = abs(PH[x]), Sp = DC * abs(SP[x]);
+        for (let k = -1; k <= 1; k++) { // o bloco pode estar do outro lado do ângulo 180
+          if (full && k) continue; const cc = (pos ? c : -c) + k * TAU, A0 = full ? -9 : cc - hw, A1 = full ? 9 : cc + hw, a = st > A0 ? st : A0, b = en < A1 ? en : A1; if (a >= b) continue;
+          const front = a === st, rA = front ? r1 : min(r1, max(r0, Sp / sin(a + ph))), dA = DC - rA * cos(a), rB = b === en ? (h0 ? r0 : r1) : min(r1, max(r0, Sp / sin(b + ph))), dB = DC - rB * cos(b), sA = F / dA, sB = F / dB;
+          const tA = EYE + yT * sA, tB = EYE + yT * sB, bA = EYE + yB * sA, bB = EYE + yB * sB; if (max(bA, bB, EYE + (yT + fy + fh) * sA) < 0 || min(tA, tB, EYE + (yT + fy) * sA) > H) continue;
+          const th = pos ? a : -a, i = li(th), dk = a > PI / 2 ? T.back : 0, m = 1 - dk;
+          // topo (só se o olho está acima dele)
+          if (tB < tA - 0.05 && tp !== null) {
+            const q = lit ? 256 : (((LR[i] + LG[i] + LB[i]) / 3) * 0.42 + 158) * m, qr = max(q, LR[i] * m * 0.9), qb = max(q, LB[i] * m * 0.9);
+            if (tp && tp.px) {
+              const y0 = max(0, Math.ceil(tB - 0.5)), y1 = min(H, Math.ceil(tA - 0.5)), X = (x + 0.5 - CX) / F;
+              for (let y = y0; y < y1; y++) { const d = (yT * F) / (y + 0.5 - EYE), lx = X * d, lz = DC - d, rr = Math.sqrt(lx * lx + lz * lz), an = Math.atan2(lx, lz); let uu = full ? U.mod((an * RH + T.cx) / tp.w, 1) : (U.angDiff(c, an) + hw) / wu; uu = uu < 0 ? 0 : uu > 0.9999 ? 0.9999 : uu; const vv = (rr - r0) / (r1 - r0), e = tp.px[(vv < 0 ? 0 : vv > 0.999 ? tp.h - 1 : (vv * tp.h) | 0) * tp.w + ((uu * tp.w) | 0)]; if (e) fb[y * W + x] = sh(e, qr, q, qb); }
+            } else if (tp) cspan(x, tB, tA, tp, qr, q, qb);
+          }
+          // fundo (olho abaixo)
+          if (bB > bA + 0.05 && un !== null) { const q = lit ? 200 : 120 * m; if (up) { const uu = full ? U.mod((th * RH + T.cx) / un.w, 1) : (U.angDiff(c, th) + hw) / wu; vspan(x, bA, bB, un.px, un.w, un.h, uu * un.w, un.h, 0, q, q, q * 1.15); } else cspan(x, bA, bB, un || 0xff201828, q, q, q * 1.15); }
+          // face da frente (curva) ou lateral (reta)
+          if (front) {
+            const kr = lit ? max(LR[i] * m, 256 * lit) : LR[i] * m, kg = lit ? max(LG[i] * m, 256 * lit) : LG[i] * m, kb = lit ? max(LB[i] * m, 256 * lit) : LB[i] * m;
+            if (fr && fr.px) { const uu = full ? U.mod((th * RH + T.cx) / (fr.uw || fr.w), 1) : (U.angDiff(c, th) + hw) / wu; vspan(x, EYE + (yT + fy) * sA, EYE + (yT + fy + fh) * sA, fr.px, fr.w, fr.h, uu * fr.w, 0, fr.h, kr, kg, kb); } else if (fr) cspan(x, tA, bA, fr, kr, kg, kb);
+          } else if (sd !== null) {
+            const j = li(pos ? th - PI / 2 : th + PI / 2), q = lit ? 200 : 0, kr = max(q, LR[j] * m * 0.86), kg = max(q, LG[j] * m * 0.86), kb = max(q, LB[j] * m * 0.9);
+            if (sd && sd.px) vspan(x, EYE + (yT + (o.sy || 0)) * sA, EYE + (yT + (o.sy || 0) + (o.shh || o.h)) * sA, sd.px, sd.w, sd.h, ((rA - r0) / (r1 - r0)) * sd.w, 0, sd.h, kr, kg, kb); else if (sd) cspan(x, tA, bA, sd, kr, kg, kb);
+          }
+        }
+      }
+    },
+    /* ---------- imagem curva colada num cilindro de raio r (cartaz, janela, letra) ----------
+       x = centro, y = topo no mundo, w,h = tamanho no mundo. o = { lit, k (escurece), alpha, add, mono, back: true (lado de trás) } */
+    shell(b, x, y, w, h, r = R, o = {}) {
+      const t = r === R ? tR : tab(r), c = T.ang(x), hw = w / 2 / RH, px = b.px, bw = b.w, bh = b.h, lit = o.lit || 0, K = o.k === undefined ? 1 : o.k, far = !!o.back, N = far ? t.f : t.n, SC = far ? t.sf : t.sn, al = o.alpha === undefined ? 256 : (o.alpha * 256) | 0, add = o.add, mono = o.mono ? C.of(o.mono) : 0;
+      if (!far && abs(c) - hw > 1.75) return;
+      for (let i = t.x0; i <= t.x1; i++) {
+        if (r > R && far && tR.sn[i] > 0) continue; const d = U.angDiff(c, N[i]); if (d < -hw || d >= hw) continue; const s = SC[i], ya = EYE + (y - T.ew) * s, yb = ya + h * s; if (yb < 0 || ya > H) continue;
+        const u = min(bw - 1, floor(((d + hw) / (2 * hw)) * bw)), y0 = ya < 0 ? 0 : Math.ceil(ya - 0.5), y1 = yb > H ? H : Math.ceil(yb - 0.5), dv = bh / (yb - ya); let v = (y0 + 0.5 - ya) * dv, di = y0 * W + i; const q = li(N[i]), m = K * (far ? 1 - T.back : 1), kr = max(LR[q] * m, 256 * lit) | 0, kg = max(LG[q] * m, 256 * lit) | 0, kb = max(LB[q] * m, 256 * lit) | 0;
+        for (let j = y0; j < y1; j++, di += W, v += dv) { let e = px[(v >= bh ? bh - 1 : v | 0) * bw + u]; if (!e) continue; if (mono) e = mono; const a = (e >>> 24 === 255 ? al : ((e >>> 24) * al) >> 8); e = sh(e, kr, kg, kb); fb[di] = add ? g.addPx(fb[di], e, a) : a >= 255 ? e : g.mixPx(fb[di], e, a); }
+      }
+    },
+    /* ---------- sprite de pé na torre (bicho, item, molas) ----------
+       b pode ser uma lista de quadros girados: [ângulo -75 ... 75] e escolhe pelo ângulo na torre */
+    spr(b, x, y, r = RH, o = {}) {
+      const p = o.p || T.proj(x, y, r); if (p.hid) return p; if (Array.isArray(b)) b = b[U.clamp(Math.round((p.th / 1.31 + 1) * 0.5 * (b.length - 1)), 0, b.length - 1)];
+      const i = li(p.th), lum = (LR[i] + LG[i] + LB[i]) / 768, dk = o.lit ? 0 : U.clamp((1 - lum) * 0.75, 0, 0.5) + (p.back ? 0.22 : 0), s = p.s * (o.s || 1);
+      if (dk < 0.05 && abs(s - 1) < 0.02 && !o.rot && !o.sx && !o.sy && !o.tint && o.alpha === undefined && !o.mono) { g.spr(b, p.x, p.y, o.flip); return p; }
+      g.sprEx(b, p.x, p.y, { sx: s * (o.sx || 1), sy: s * (o.sy || 1), rot: o.rot || 0, flip: o.flip, alpha: o.alpha, blend: o.blend, mono: o.mono, tint: o.tint || (dk > 0.05 ? [p.back ? T.haze2 || 0xff402038 : 0xff301830, dk] : undefined) }); return p;
+    },
+  };
+  // versões mais estreitas da textura para as bordas (tira o chiado onde a parede "deita")
+  T.mips = b => { b.mips = [b]; for (let k = 0; k < 2; k++) { const s = b.mips[k], n = new Bmp(s.w >> 1, s.h); for (let y = 0; y < n.h; y++) for (let x = 0; x < n.w; x++) { const i = y * s.w + x * 2, a = s.px[i], c = s.px[i + 1]; n.px[y * n.w + x] = a >>> 24 === 255 && c >>> 24 === 255 ? (0xff000000 | ((((a & 0xfe00fe) >>> 1) + ((c & 0xfe00fe) >>> 1)) & 0xff00ff) | ((((a & 0xfe00) >>> 1) + ((c & 0xfe00) >>> 1)) & 0xff00)) >>> 0 : a; } b.mips.push(n); } return b; };
+
+  /* =========================================================
+     2. CÉU, SOL, CIDADE EM MODE 7 E NUVENS
+     k = 0 (base, tarde) ... 1 (topo, crepúsculo)
+     ========================================================= */
+  const hx = s => C.of(s);
+  const KEYS = [ // k, céu (alto → horizonte), luz ambiente, sol, cidade, luzes acesas, altura do sol
+    { k: 0.00, sky: ['#2a68cc', '#4f93e6', '#93c6f4', '#ffe9c0'], amb: [0.60, 0.65, 0.76], sun: [0.60, 0.50, 0.34], city: [1.00, 0.97, 0.90], on: 0.0, el: 66, cl: ['#8fa4d8', '#c8d8f6', '#ffffff', '#fff6da'] },
+    { k: 0.22, sky: ['#2f58b8', '#6f93dc', '#e8cdb8', '#ffd98a'], amb: [0.60, 0.60, 0.72], sun: [0.68, 0.50, 0.28], city: [1.02, 0.86, 0.70], on: 0.1, el: 48, cl: ['#8a86c4', '#d8b8cc', '#ffe6c8', '#fff4cc'] },
+    { k: 0.45, sky: ['#33348c', '#8a57ac', '#f0876c', '#ffbf5c'], amb: [0.58, 0.50, 0.66], sun: [0.74, 0.40, 0.22], city: [0.92, 0.60, 0.54], on: 0.45, el: 24, cl: ['#5c3f8c', '#b4588c', '#ff9a72', '#ffd890'] },
+    { k: 0.70, sky: ['#1b1d5c', '#54378e', '#c4557f', '#ff9c62'], amb: [0.53, 0.46, 0.70], sun: [0.50, 0.24, 0.26], city: [0.56, 0.40, 0.58], on: 0.8, el: 2, cl: ['#3a2c74', '#7a4090', '#d8688a', '#ffb08a'] },
+    { k: 1.00, sky: ['#0b0d32', '#221b5a', '#57307c', '#cc5f7c'], amb: [0.50, 0.47, 0.78], sun: [0.26, 0.13, 0.24], city: [0.32, 0.28, 0.50], on: 1.0, el: -22, cl: ['#231c58', '#4a2f78', '#8a4688', '#d8748c'] },
+  ].map(o => Object.assign(o, { sky: o.sky.map(hx), cl: o.cl.map(hx) }));
+  // mistura as paletas para a altura k
+  T.mood = k => {
+    k = U.clamp01(k); let i = 0; while (i < KEYS.length - 2 && k > KEYS[i + 1].k) i++; const a = KEYS[i], b = KEYS[i + 1], t = U.clamp01((k - a.k) / (b.k - a.k)), v = n => a[n].map((q, j) => q + (b[n][j] - q) * t), cc = n => a[n].map((q, j) => C.mix(q, b[n][j], t));
+    return { k, sky: cc('sky'), cl: cc('cl'), amb: v('amb'), sun: v('sun'), city: v('city'), on: U.lerp(a.on, b.on, t), el: U.lerp(a.el, b.el, t), hor: Math.round(U.lerp(118, 160, U.smooth(k * 1.05))) };
+  };
+  /* ---------- texturas do fundo ---------- */
+  // mapa da cidade visto de cima, 512x512, emendável. O alfa guarda a LUZ (0..255) que acende no crepúsculo
+  const CT = 512, CS = 6;                  // lado da textura e unidades de mundo por texel
+  const lum = (c, e) => ((c & 0xffffff) | (e << 24)) >>> 0;
+  const cityTex = new Bmp(CT, CT);
+  const CASA = ['#b8553c', '#c8703c', '#a84838', '#8a5a4a', '#d08a50', '#9a6a8a'].map(hx), LAJE = ['#a8a498', '#8e94a4', '#b8b0a0', '#78849a', '#c4bca8', '#9a8c94'].map(hx);
+  const BLD = [];                          // prédios em 3D perto da torre: { x0, y0, x1, y1, h, t }
+  function quadra(bx, by) {                // pinta uma quadra (64x64 texels) do mapa
+    const b = cityTex, r = U.rng(bx * 131 + by * 977 + 5), X = bx * 64, Y = by * 64, big = (bx % 4 === 0 ? 12 : 8), bigY = (by % 4 === 0 ? 12 : 8), px = (x, y, c, e = 0) => { b.px[((Y + y) & 511) * CT + ((X + x) & 511)] = lum(C.of(c), e); }, box = (x, y, w, h, c, e) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x + i, y + j, typeof c === 'function' ? c(i, j) : c, e); };
+    const asf = [hx('#4c4c5e'), hx('#54546a')];
+    box(0, 0, 64, 64, (i, j) => asf[(i * 7 + j * 3) & 1]);
+    // calçada e miolo
+    const x0 = big, y0 = bigY, w = 64 - big, h = 64 - bigY; box(x0, y0, w, h, '#a49c94');
+    // faixas da rua e postes acesos
+    for (let i = 0; i < 64; i += 6) { box(i, (bigY >> 1), 3, 1, big > 8 ? '#e8c860' : '#a8a8b4'); box((big >> 1), i, 1, 3, '#a8a8b4'); }
+    for (let i = 4; i < 64; i += 15) { box(i, bigY - 1, 2, 2, '#e8d8a0', 255); box(big - 1, i, 2, 2, '#e8d8a0', 255); }
+    const centro = (bx === 4 || bx === 3) && (by === 4 || by === 3), t = centro ? 'praca' : r.pick(['casas', 'casas', 'predios', 'predios', 'predios', 'parque', 'campo', 'patio']);
+    if (t === 'casas') for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const qx = x0 + 2 + i * 13, qy = y0 + 2 + j * 13, c = r.pick(CASA); box(qx, qy, 12, 12, r.chance(0.5) ? '#5c9448' : '#7aa858'); const a = 6 + r.int(3), d = 6 + r.int(3); box(qx + 1, qy + 1, a, d, (u, v) => (v < d / 2 ? C.light(c, 0.18) : C.dark(c, 0.2))); if (r.chance(0.3)) box(qx + a + 1, qy + d, 3, 2, '#58c8e8'); if (r.chance(0.6)) { box(qx + 9, qy + 1 + r.int(8), 3, 3, '#2f6a3a'); } if (r.chance(0.5)) px(qx + 3, qy + d + 1, '#ffe49a', 220); }
+    else if (t === 'predios' || t === 'praca') {
+      if (t === 'praca') { box(x0, y0, w, h, (i, j) => ((i >> 2) + (j >> 2)) & 1 ? '#c0b4a4' : '#b0a494'); for (let q = 0; q < 26; q++) { const a = x0 + 2 + r.int(w - 6), d = y0 + 2 + r.int(h - 6); box(a, d, 4, 4, '#3a7a44'); box(a + 1, d, 2, 2, '#6cb058'); } }
+      else for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const qx = x0 + 3 + i * 26, qy = y0 + 3 + j * 26, a = 17 + r.int(7), d = 17 + r.int(7), c = r.pick(LAJE); box(qx, qy, a, d, (u, v) => (u === 0 || v === 0 ? C.light(c, 0.35) : u === a - 1 || v === d - 1 ? C.dark(c, 0.35) : c)); for (let q = 0; q < 3; q++) box(qx + 3 + r.int(a - 8), qy + 3 + r.int(d - 8), 3, 2, '#d8d8e0'); if (r.chance(0.5)) box(qx + 2 + r.int(6), qy + 2 + r.int(6), 5, 5, r.pick(['#4878b8', '#b84848', '#58a068'])); for (let q = 0; q < 5; q++) px(qx + r.int(a), qy + r.int(d), '#ffd890', 200);
+        const wx = (X + qx) * CS, wy = (Y + qy) * CS, dx = wx + a * CS / 2 - CT * CS / 2, dy = wy + d * CS / 2 - CT * CS / 2, ds = Math.hypot(dx, dy); if (ds > 330 && ds < 1750) BLD.push({ x0: wx, y0: wy, x1: wx + a * CS, y1: wy + d * CS, h: 90 + r() * (ds < 700 ? 210 : 330), t: r.int(5), roof: C.of(c) }); }
+    }
+    else if (t === 'parque') { box(x0, y0, w, h, (i, j) => (U.noise(i / 7, j / 7, bx * 9 + by) > 0.5 ? '#5a9a4a' : '#4c8a44')); for (let i = 0; i < w; i++) { const q = Math.round(h / 2 + sin(i / 8) * 7); box(x0 + i, y0 + q, 1, 3, '#d8c494'); } for (let j = 0; j < 13; j++) for (let i = 0; i < 18; i++) if (((i - 9) / 9) ** 2 + ((j - 6) / 6) ** 2 < 1) px(x0 + 8 + i, y0 + 5 + j, j < 4 ? '#8ad0e8' : '#4a9ac8'); for (let q = 0; q < 34; q++) { const a = x0 + r.int(w - 5), d = y0 + r.int(h - 5); box(a, d + 1, 5, 4, '#2c6038'); box(a + 1, d, 3, 3, '#4a8a44'); px(a + 1, d, '#88c060'); } for (let q = 0; q < 4; q++) px(x0 + r.int(w), y0 + r.int(h), '#ffe49a', 255); }
+    else if (t === 'campo') { box(x0 + 3, y0 + 3, w - 6, h - 6, (i, j) => ((i >> 3) & 1 ? '#58a850' : '#4c9848')); const F2 = (a, d, u, v) => { for (let i = 0; i < u; i++) { px(a + i, d, '#ffffff'); px(a + i, d + v - 1, '#ffffff'); } for (let j = 0; j < v; j++) { px(a, d + j, '#ffffff'); px(a + u - 1, d + j, '#ffffff'); } }; F2(x0 + 6, y0 + 6, w - 12, h - 12); box(x0 + (w >> 1), y0 + 6, 1, h - 12, '#ffffff'); F2(x0 + 6, y0 + (h >> 1) - 6, 8, 12); F2(x0 + w - 14, y0 + (h >> 1) - 6, 8, 12); for (const [a, d] of [[3, 3], [w - 5, 3], [3, h - 5], [w - 5, h - 5]]) box(x0 + a, y0 + d, 2, 2, '#ffffff', 255); }
+    else { box(x0 + 2, y0 + 2, w - 4, h - 4, '#6a6a7c'); for (let j = 0; j < 4; j++) for (let i = 0; i < 9; i++) { const a = x0 + 4 + i * 5.6 | 0, d = y0 + 4 + j * 13; box(a, d, 1, 9, '#d8d8e4'); if (r.chance(0.7)) { const c = r.pick(['#d84848', '#4878d8', '#e8e8f0', '#e8b040', '#30343e', '#58a868']); box(a + 1, d + 1, 3, 6, c); box(a + 1, d + 3, 3, 1, '#20242e'); } } }
+  }
+  const t4 = b => { const L = [b]; while (L[L.length - 1].w > 8) { const s = L[L.length - 1], n = new Bmp(s.w >> 1, s.h >> 1), m = s.w; for (let y = 0; y < n.h; y++) for (let x = 0; x < n.w; x++) { const i = y * 2 * m + x * 2, a = s.px[i], c = s.px[i + 1], d = s.px[i + m], e = s.px[i + m + 1]; let v = 0; for (let k = 0; k < 32; k += 8) v |= ((((a >>> k) & 255) + ((c >>> k) & 255) + ((d >>> k) & 255) + ((e >>> k) & 255)) >> 2) << k; n.px[y * n.w + x] = v >>> 0; } L.push(n); } return L; };
+  let cityL = null, macro = null, facs = null, cloudT = null;
+  for (let i = 0; i < 8; i++) KA.art.def('f7:cidade' + i, () => { for (let j = 0; j < 8; j++) quadra(j, i); return true; });
+  // rio que atravessa o mapa + reduções; variação larga (tira a cara de ladrilho visto de longe); fachadas
+  KA.art.def('f7:cidade', () => {
+    const b = cityTex; for (let x = 0; x < CT; x++) { const m = 96 + sin((x / CT) * TAU) * 26 + sin((x / CT) * TAU * 3) * 8; for (let q = -13; q <= 13; q++) { const y = (Math.round(m) + q) & 511, e = abs(q) > 10; if ((x & 127) > 2 && (x & 127) < 11) { b.px[y * CT + x] = lum(hx(abs((x & 127) - 6) > 3 ? '#d8d0c0' : '#5c5c70'), (q & 7) === 0 ? 220 : 0); continue; } b.px[y * CT + x] = hx(e ? '#c8b888' : ((x + q * 3) % 13 < 2 ? '#7ac0e0' : '#3f86b8')) & 0xffffff; } }
+    cityL = t4(b); macro = new Uint8Array(64 * 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) macro[y * 64 + x] = min(255, 150 + U.fbm(x / 8, y / 8, 3, 71, 8) * 150);
+    facs = [0, 1, 2, 3, 4].map(k => { const f = new Bmp(32, 64), r = U.rng(300 + k), B = [['#c8b8a0', '#e8dcc4', '#8c7c6c'], ['#7a92b8', '#a8c0dc', '#4c6084'], ['#b87a64', '#d8a088', '#7c4a40'], ['#d8d4cc', '#f4f0e8', '#9c98a0'], ['#8c86a8', '#b4aecc', '#5c5678']][k].map(hx); f.fill((x, y) => { const X = x % 8, Y = y % 8, w = k === 1 ? X > 0 && Y > 1 : k === 4 ? X > 1 && X < 7 && Y > 2 && Y < 7 : X > 1 && X < 6 && Y > 1 && Y < 6; return lum(w ? hx(Y < 4 ? '#6a88b0' : '#4a5c84') : X === 0 ? B[2] : Y === 0 ? B[1] : B[0], 0); }); for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) if (r.chance(0.55)) { const c = r.pick(['#ffe09a', '#ffd070', '#fff0c0', '#a8d8ff']); for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) { const q = (j * 8 + y) * 32 + i * 8 + x; f.px[q] = (f.px[q] & 0xffffff) | (230 << 24); } f._l = c; } return f; });
+    return true;
+  });
+  // nuvens: bolas somadas com luz do alto. 4 tons (1..4), 0 = vazio. A cor vem da paleta do momento
+  function nuvens(w, h, seed, n, o) {
+    const a = new Uint8Array(w * h), zt = new Float32Array(w * h), r = U.rng(seed);
+    for (let i = 0; i < n; i++) { const big = o.base && r.chance(0.35) ? 1.25 : 0.5 + r() * 0.5, cx = r() * w, base = o.base ? h * o.base : h * (0.45 + r() * 0.45), L = o.len * (0.6 + r()) * big, q = 14 + r.int(10), pk = r() * 1.2 - 0.6; for (let j = 0; j < q; j++) { const core = j < 5, t = core ? (j / 2 - 1) * 0.8 : r() * 2 - 1, e = max(0, 1 - (t - pk) * (t - pk) * 0.9), R0 = o.r * big * (core ? 0.3 + 0.38 * e : 0.16 + 0.2 * e) * (0.75 + r() * 0.5), x0 = cx + t * L, y0 = max(R0 + 1, base - R0 * 0.35 - e * o.r * big * (core ? 0.5 : 0.35 + r() * 1.25)); for (let y = floor(y0 - R0); y <= min(base, y0 + R0); y++) { if (y < 0 || y >= h) continue; for (let x = floor(x0 - R0 * 1.25); x <= x0 + R0 * 1.25; x++) { const nx = (x - x0) / (R0 * 1.25), ny = (y - y0) / R0, d = nx * nx + ny * ny; if (d > 1) continue; const z = Math.sqrt(1 - d), I = y * w + U.mod(x, w); if (z * R0 < zt[I]) continue; zt[I] = z * R0; const l = 0.5 + (-nx * 0.45 - ny * 0.75 + z * 0.2) * 0.62 - (y > base - 3 ? 0.25 : 0); a[I] = 1 + U.clamp(floor(l * 4 + (B4[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.9), 0, 3); } } } }
+    return { w, h, a };
+  }
+  let sky1 = null, sky2 = null, linha = null;
+  KA.art.def('f7:ceu1', () => (sky1 = nuvens(1024, 74, 11, 17, { base: 0.96, len: 46, r: 25 })));
+  KA.art.def('f7:ceu2', () => (sky2 = nuvens(1024, 40, 23, 15, { len: 36, r: 11 })));
+  // linha do horizonte: serra e prédios distantes. 1 serra clara, 2 serra, 3 prédio, 4 prédio escuro, 5 janela que acende
+  KA.art.def('f7:linha', () => { const w = 1024, h = 44, a = new Uint8Array(w * h), r = U.rng(77); for (let x = 0; x < w; x++) { const q = x / w * TAU, m1 = 15 + sin(q * 3) * 6 + sin(q * 7 + 1) * 3 + sin(q * 17) * 1.4, m2 = 8 + sin(q * 4 + 2) * 4 + sin(q * 11) * 2; for (let y = 0; y < h; y++) { const f = h - y; if (f < m1) a[y * w + x] = 1; if (f < m2) a[y * w + x] = 2; } } for (let i = 0; i < 150; i++) { const x0 = r.int(w), bw = 4 + r.int(9), bh = 5 + floor(Math.pow(r(), 2) * 26), c = r.chance(0.5) ? 3 : 4; for (let y = h - bh; y < h; y++) for (let x = 0; x < bw; x++) a[y * w + ((x0 + x) & 1023)] = x && x < bw - 1 && (x & 1) && (y % 3 === 1) && r.chance(0.5) ? 5 : c; if (r.chance(0.3)) for (let y = 1; y < 5; y++) if (h - bh - y >= 0) a[(h - bh - y) * w + ((x0 + (bw >> 1)) & 1023)] = 4; } return (linha = { w, h, a }); });
+  // mar de nuvens visto de cima (Mode 7): tom no byte baixo, transparência no alto
+  KA.art.def('f7:mar', () => { const n = 256, a = new Uint16Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = U.fbm(x / 32, y / 32, 4, 5, 8), v2 = U.fbm((x + 5) / 32, (y + 7) / 32, 3, 5, 8), d = U.clamp01((v - 0.44) * 7), l = U.clamp01(0.42 + (v - v2) * 8 + (v - 0.5) * 2.4); a[y * n + x] = (floor(d * 255) << 8) | floor(l * 255); } return (cloudT = { n, a }); });
+  // brilho do sol (somado) e estrelas
+  let sunG = null; KA.art.def('f7:sol', () => { const n = 150, b = new Bmp(n, n, n >> 1, n >> 1); b.fill((x, y) => { const d = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2), v = Math.pow(max(0, 1 - d), 2.2) * 15, q = floor(v + B4[(y & 3) * 4 + (x & 3)] / 16); return q > 0 ? C.mk(q * 15, q * 9, q * 4) : 0; }); return (sunG = b); });
+  const STARS = (() => { const r = U.rng(91), a = []; for (let i = 0; i < 260; i++) a.push([r() * 2240, r() * 130, r.int(3), r() * 9]); return a; })();
+
+  /* ---------- desenho do fundo ----------
+     m = T.mood(k); o = { yaw (para onde a câmera olha), alt (altura sobre a cidade), t, sea: altura do mar de nuvens | null } */
+  let skyB = null, skyK = '';
+  const PXR = F;                           // pixels por radiano no horizonte
+  T.sunAz = 0.36;                          // direção do sol no céu
+  function faixa(s, scroll, y, pal, y1 = H) { // tira indexada que repete na horizontal
+    const px = s.a, w = s.w; for (let j = max(0, -y); j < s.h; j++) { const Y = y + j; if (Y >= y1) break; let u = U.mod(floor(scroll), w), di = Y * W; const r = j * w; for (let x = 0; x < W; x++, di++) { const c = px[r + u]; if (++u === w) u = 0; if (c) fb[di] = pal[c]; } }
+  }
+  T.sky = (m, o) => {
+    const hor = m.hor + (o.dy || 0), key = Math.round(m.k * 160) + '|' + hor, haze = m.sky[3], t = o.t || 0, yaw = o.yaw;
+    if (key !== skyK) { skyK = key; skyB = new Bmp(8, H); skyB.gradV(0, 0, 8, hor + 6, [[0, m.sky[0]], [0.42, m.sky[1]], [0.8, m.sky[2]], [1, m.sky[3]]], { steps: 26 }); skyB.rect(0, hor + 6, 8, H, haze); skyB.opaque = true; }
+    g.layer(skyB, 0, 0);
+    const pan = yaw * PXR;                 // rolagem do panorama
+    if (m.k > 0.5) { const a = (m.k - 0.5) * 2; for (const [x, y, c, f] of STARS) { const X = U.mod(x - pan, 2240); if (X >= W || y > hor - 12) continue; const w = 0.55 + 0.45 * sin(t * 0.05 + f); g.px(X, y, c ? '#ffffff' : '#ffd8f0', a * w * (1 - y / hor)); if (c === 2 && w > 0.9 && a > 0.6) { g.px(X + 1, y, '#ffffff', 0.4); g.px(X, y + 1, '#ffffff', 0.4); } } }
+    // sol: fica parado no céu; quem gira é a torre
+    const da = U.angDiff(yaw, T.sunAz), sx = CX + da * PXR, sy = hor - m.el; if (abs(da) < 1) { g.sprEx(sunG, sx, sy, { blend: 'add', alpha: 0.95, s: 1.5 }); const c = C.mix('#fff6d0', '#ff6a4a', U.clamp01(m.k * 1.5)); if (sy - 15 < hor) { g.disc(sx, sy, 15, c); g.disc(sx - 2, sy - 2, 12, C.mix(c, '#ffffff', 0.45)); } }
+    const cl = m.cl, f1 = [0, C.mix(cl[0], m.sky[2], 0.45), C.mix(cl[1], m.sky[2], 0.4), C.mix(cl[2], m.sky[2], 0.3), C.mix(cl[3], m.sky[3], 0.2)], f2 = [0, C.mix(cl[0], m.sky[1], 0.55), C.mix(cl[1], m.sky[1], 0.5), C.mix(cl[2], m.sky[1], 0.4), C.mix(cl[3], m.sky[1], 0.35)];
+    faixa(sky2, pan * 0.92 + t * 0.03, hor - 104, f2, hor); faixa(sky1, pan * 0.97 + t * 0.05, hor - 68, f1, hor);
+    const cy = q => C.mk(((q & 255) * m.city[0]), (((q >>> 8) & 255) * m.city[1]), (((q >>> 16) & 255) * m.city[2])), ln = [0, C.mix(haze, cy(hx('#7c88b8')), 0.34), C.mix(haze, cy(hx('#5c78a0')), 0.55), C.mix(haze, cy(hx('#8c94b4')), 0.62), C.mix(haze, cy(hx('#5c648c')), 0.68)]; ln[5] = C.mix(ln[4], '#ffe08a', m.on);
+    const sink = min(18, o.alt / 90) | 0; faixa(linha, pan, hor - 43 + sink, ln, hor + 1);
+    T.city(m, hor, o);
+  };
+  // chão em Mode 7 próprio: cor do momento, névoa, luzes que acendem; só as colunas fora da torre
+  T.city = (m, hor, o) => {
+    const z = o.alt, si = sin(o.yaw), co = cos(o.yaw), mid = CT * CS / 2, camx = mid - si * DC, camy = mid + co * DC, haze = m.sky[3], hr = haze & 255, hg = (haze >>> 8) & 255, hb = (haze >>> 16) & 255, [kr, kg, kb] = m.city, on = m.on, xa = tR.x0 + 2, xb = tR.x1 - 2;
+    for (let y = max(0, hor + 1); y < H; y++) {
+      const d = (z * F) / (y - hor + 0.5), st = d / F / CS; let lv = 0, q = st; while (q > 1.25 && lv < cityL.length - 2) { q /= 2; lv++; }
+      const L = cityL[lv], n = L.w - 1, px = L.px, mk = 1 / (1 << lv), dx = co * st * mk, dy = si * st * mk, fk = 0.9 * (1 - Math.exp(-max(0, d - 400) / (7000 + z * 8))), f1 = 1 - fk, R0 = kr * f1, G0 = kg * f1, B0 = kb * f1, hR = hr * fk, hG = hg * fk, hB = hb * fk, el = on * f1 * 1.5;
+      const bx = ((camx + si * d) / CS) * mk, by = ((camy - co * d) / CS) * mk, big = 1 / (1 << (max(0, 6 - lv)));
+      for (let s = 0; s < 2; s++) {
+        const x0 = s ? xb : 0, x1 = s ? W : xa; let u = bx + (x0 + 0.5 - CX) * dx, v = by + (x0 + 0.5 - CX) * dy, di = y * W + x0;
+        for (let x = x0; x < x1; x++, di++, u += dx, v += dy) { const a = floor(u), b = floor(v), c = px[(b & n) * L.w + (a & n)], mc = macro[((b * big) & 63) * 64 + ((a * big) & 63)] / 256, e = (c >>> 24) * el; let r = (c & 255) * R0 * mc + hR + e, gg = ((c >>> 8) & 255) * G0 * mc + hG + e * 0.78, l = ((c >>> 16) & 255) * B0 * mc + hB + e * 0.4; fb[di] = 0xff000000 | ((l > 255 ? 255 : l) << 16) | ((gg > 255 ? 255 : gg) << 8) | (r > 255 ? 255 : r); }
+      }
+    }
+    if (z < 1100) T.predios(m, hor, z, si, co, camx, camy, xa, xb);
+    if (o.sea !== undefined && o.sea !== null && z > o.sea) T.mar(m, hor, z - o.sea, si, co, o.t || 0, xa, xb);
+  };
+  // prédios em 3D: para cada coluna, onde o raio entra na caixa (igual a um jogo de tiro em primeira pessoa)
+  T.predios = (m, hor, z, si, co, camx, camy, xa, xb) => {
+    const vis = []; for (const b of BLD) { const dx = (b.x0 + b.x1) / 2 - camx, dy = (b.y0 + b.y1) / 2 - camy, d = dx * si - dy * co; if (d < 420) continue; const X = CX + ((dx * co + dy * si) / d) * F, w = (130 / d) * F; if (X + w < 0 || X - w > W || (X - w > xa && X + w < xb)) continue; b.d = d; vis.push(b); }
+    vis.sort((a, b) => b.d - a.d); const haze = m.sky[3], sa = T.sunAz, lx = max(0, sin(sa)), lxn = max(0, -sin(sa)), ly = max(0, cos(sa)), S = m.sun, A = m.amb, on = m.on, fade = U.clamp01((1100 - z) / 260);
+    const Lf = d => { const k = 0.62 + d * 0.62; return [m.city[0] * k, m.city[1] * k * 0.98, m.city[2] * k * (1.08 - d * 0.2)]; }, faces = [Lf(lxn), Lf(lx), Lf(ly * 0.8), Lf(0.05)];
+    for (const b of vis) {
+      const tx = facs[b.t], fk = U.clamp((b.d - 300) / 2600, 0, 0.8) * fade + (1 - fade), hr = (haze & 255) * fk, hg = ((haze >>> 8) & 255) * fk, hb = ((haze >>> 16) & 255) * fk, f1 = 1 - fk, X = CX + (((b.x0 + b.x1) / 2 - camx) * co + ((b.y0 + b.y1) / 2 - camy) * si) / b.d * F, w = (120 / b.d) * F, q = b.roof, rf = C.mk((q & 255) * m.city[0] * f1 + hr, ((q >>> 8) & 255) * m.city[1] * f1 + hg, ((q >>> 16) & 255) * m.city[2] * f1 + hb), rf2 = C.mix(rf, '#ffffff', 0.18);
+      for (let x = max(0, floor(X - w)); x <= min(W - 1, X + w); x++) {
+        if (x >= xa && x < xb) { x = xb - 1; continue; } const xf = (x + 0.5 - CX) / F, rx = si + xf * co, ry = -co + xf * si;
+        const a0 = (b.x0 - camx) / rx, a1 = (b.x1 - camx) / rx, b0 = (b.y0 - camy) / ry, b1 = (b.y1 - camy) / ry, ta = min(a0, a1), tb = min(b0, b1), n = max(ta, tb), f = min(max(a0, a1), max(b0, b1)); if (n >= f || n < 60) continue;
+        const s = F / n, yT = hor + (z - b.h) * s, yB = hor + z * s, side = ta > tb, uu = side ? camy + ry * n : camx + rx * n, fc = side ? (rx > 0 ? 0 : 1) : (ry > 0 ? 3 : 2), L = faces[fc], R0 = L[0] * f1, G0 = L[1] * f1, B0 = L[2] * f1, u = floor(uu / 5) & 31;
+        if (z > b.h) { const yF = hor + (z - b.h) * F / f; for (let y = max(hor + 1, Math.round(yF)); y < min(H, Math.round(yT)); y++) fb[y * W + x] = y === Math.round(yF) ? rf2 : rf; }
+        const y0 = max(0, Math.round(yT)), y1 = min(H, Math.round(yB)), dv = 1 / (s * 5); let v = (y0 + 0.5 - yT) * dv, di = y0 * W + x; for (let y = y0; y < y1; y++, di += W, v += dv) { const c = tx.px[((v | 0) & 63) * 32 + u], e = (c >>> 24) * on * f1; let r = (c & 255) * R0 + hr + e, gg = ((c >>> 8) & 255) * G0 + hg + e * 0.75, l = ((c >>> 16) & 255) * B0 + hb + e * 0.3; fb[di] = 0xff000000 | ((l > 255 ? 255 : l) << 16) | ((gg > 255 ? 255 : gg) << 8) | (r > 255 ? 255 : r); }
+      }
+    }
+  };
+  // mar de nuvens: segundo plano Mode 7, com buracos por onde se vê a cidade
+  T.mar = (m, hor, z, si, co, t, xa, xb) => {
+    const { n, a } = cloudT, c = m.cl, pal = []; for (let i = 0; i < 16; i++) { const q = i / 15 * 3, k = min(2, floor(q)); pal.push(C.mix(c[k], c[k + 1], q - k)); } const haze = m.sky[3], pr = new Uint32Array(16);
+    for (let y = max(0, hor + 1); y < H; y++) {
+      const d = (z * F) / (y - hor + 0.5), st = d / F / 7, fk = U.clamp01((d - 400) / 7000) * 0.7, aa = U.clamp01(1.05 - d / 16000), dx = co * st, dy = si * st, bx = (si * d - si * DC) / 7 + t * 0.05, by = (-co * d + co * DC) / 7; if (aa <= 0) continue; for (let i = 0; i < 16; i++) pr[i] = C.mix(pal[i], haze, fk);
+      for (let s = 0; s < 2; s++) { const x0 = s ? xb : 0, x1 = s ? W : xa; let u = bx + (x0 + 0.5 - CX) * dx, v = by + (x0 + 0.5 - CX) * dy, di = y * W + x0; for (let x = x0; x < x1; x++, di++, u += dx, v += dy) { const q = a[(floor(v) & (n - 1)) * n + (floor(u) & (n - 1))], al = ((q >> 8) * aa) | 0; if (al < 8) continue; const l = (q & 255) + B4[(y & 3) * 4 + (x & 3)]; fb[di] = g.mixPx(fb[di], pr[min(15, l >> 4)], al); } }
+    }
+  };
+  T.fundoArte = ['f7:cidade0', 'f7:cidade1', 'f7:cidade2', 'f7:cidade3', 'f7:cidade4', 'f7:cidade5', 'f7:cidade6', 'f7:cidade7', 'f7:cidade', 'f7:ceu1', 'f7:ceu2', 'f7:linha', 'f7:mar', 'f7:sol'];
+
+
+  /* =========================================================
+     3. PAREDES DOS CINCO TRECHOS
+     Cada trecho tem a textura de fora (com buracos/vidros) e a do
+     interior, que fica 14 unidades mais fundo e anda em paralaxe.
+     Um andar = 92 texels fora (AND unidades do mundo).
+     ========================================================= */
+  const AFORA = 92, AND = AFORA / KV; T.AND = AND;                  // altura de um andar
+  const A = (c, a) => ((C.of(c) & 0xffffff) | (a << 24)) >>> 0;     // cor com transparência (vidro)
+  const ACESO = b => { for (let i = 0; i < b.px.length; i++) if (b.px[i]) b.px[i] = ((b.px[i] & 0xffffff) | (254 << 24)) >>> 0; return b; }; // pixels que brilham com a luz da sala
+  const dg = (ramp, f) => (x, y) => D.pick(ramp, f(x, y), x, y);    // degradê pontilhado
+  const LX = s => C.list(s);
+  const R_ALU = LX(['#33425f', '#546888', '#7e92b2', '#a9bcd6', '#d3e1f0', '#f4faff']), R_CREME = LX(['#5e4a4c', '#93786a', '#c4a98c', '#e6d2ae', '#fbf0d2', '#fffdf0']);
+  // gente de verdade dentro das salas (bonecos 3D "fotografados")
+  const gente = (n, anim, yaw, s = 0.86, look) => { const a = KA.anim[anim]; return KA.human.sprite(look || KA.look.colega(n), a.fn(0.25), { w: 46, h: 48, s, yaw, oy: 44, pitch: 4 }); };
+  // sala: fundo, teto com luminária, chão. devolve o retângulo útil
+  function sala(b, x, y, w, h, o) {
+    const pr = C.ramp(o.par, 5, { dark: 0.22, light: 0.12 }), ch = C.ramp(o.chao || '#6a5a78', 4, { dark: 0.2, light: 0.1 });
+    b.rect(x, y, w, h, dg(pr, (i, j) => 0.86 - ((j - y) / h) * 0.5 - abs((i - x) / w - 0.5) * 0.36));
+    b.rect(x, y, w, 9, dg(LX(['#3a3648', '#5c566c', '#807a90']), (i, j) => (j - y) / 9)); b.rect(x + 9, y + 9, w - 18, 2, '#fff8dc'); b.rect(x + 11, y + 11, w - 22, 1, '#ffe9a8'); // luminária
+    b.rect(x, y + h - 13, w, 13, dg(ch, (i, j) => 0.3 + ((j - y - h + 13) / 13) * 0.6)); b.rect(x, y + h - 14, w, 1, pr[1]);
+  }
+  const movel = {
+    mesa(b, x, y, r) { const w = LX(['#5a3420', '#8a5530', '#b87c46', '#dca668']); b.bevel(x, y - 15, 30, 4, w, { base: 2 }); b.rect(x + 2, y - 11, 3, 11, w[1]); b.rect(x + 25, y - 11, 3, 11, w[1]); b.rect(x + 12, y - 30, 16, 12, '#2a2e40'); b.rect(x + 13, y - 29, 14, 10, r.pick(['#7fd0ff', '#a8e8c0', '#ffd890'])); for (let i = 0; i < 3; i++) b.rect(x + 14, y - 27 + i * 3, 5 + r.int(7), 1, '#ffffff'); b.rect(x + 18, y - 18, 4, 3, '#4c5268'); b.rect(x + 4, y - 18, 4, 3, '#e8e8f4'); },
+    planta(b, x, y, r) { b.rect(x - 4, y - 8, 9, 8, '#b8603c'); b.rect(x - 4, y - 8, 9, 2, '#e08a58'); for (let i = 0; i < 12; i++) { const a = -PI * (0.1 + 0.8 * r()), l = 8 + r() * 12; b.line(x, y - 8, x + cos(a) * l * 0.8, y - 8 + sin(a) * l, r.pick(['#2f7040', '#4c9c46', '#84c850']), 2); } },
+    estante(b, x, y, r) { b.rect(x, y - 44, 26, 44, '#6a4830'); for (let j = 0; j < 4; j++) { b.rect(x + 1, y - 43 + j * 11, 24, 9, '#3a2820'); let q = x + 2; while (q < x + 23) { const w = 2 + r.int(3), h = 6 + r.int(3); b.rect(q, y - 34 + j * 11 - h, min(w, x + 24 - q), h, r.pick(['#d84848', '#4878d8', '#e8c040', '#58a868', '#e8e0d0', '#a858b8'])); q += w; } } },
+    quadro(b, x, y, r) { b.rect(x, y - 46, 34, 24, '#8a92b0'); b.rect(x + 1, y - 45, 32, 22, '#f8fbff'); if (r.chance(0.5)) { let v = 6; for (let i = 0; i < 9; i++) { const n = 4 + r.int(14); b.line(x + 3 + i * 3, y - 26 - v, x + 6 + i * 3, y - 26 - n, '#e23040'); v = n; } } else { for (let i = 0; i < 5; i++) { const n = 4 + i * 2 + r.int(5); b.rect(x + 5 + i * 5, y - 25 - n, 4, n, ['#3a8aee', '#48c058', '#ffbf30', '#ff8130', '#e23040'][i]); } } },
+    bebedouro(b, x, y) { b.rect(x, y - 26, 11, 26, '#dfe6f4'); b.rect(x, y - 26, 3, 26, '#ffffff'); b.rect(x + 1, y - 40, 9, 14, '#5ab0e8'); b.rect(x + 2, y - 39, 2, 11, '#c0ecff'); b.rect(x + 4, y - 20, 3, 3, '#3a4060'); },
+    copiadora(b, x, y) { b.rect(x, y - 24, 26, 24, '#b4bccc'); b.rect(x, y - 24, 26, 3, '#eef2fa'); b.rect(x + 3, y - 18, 20, 3, '#4c5670'); b.rect(x + 6, y - 20, 14, 6, '#ffffff'); b.rect(x + 18, y - 28, 6, 4, '#58d080'); },
+    sofa(b, x, y) { const c = LX(['#5a2a4a', '#8c4470', '#bc6c98']); b.roundRect(x, y - 18, 34, 14, 4, c[1]); b.roundRect(x + 1, y - 18, 32, 4, 2, c[2]); b.roundRect(x, y - 11, 34, 9, 3, c[2]); b.rect(x + 2, y - 3, 3, 3, c[0]); b.rect(x + 29, y - 3, 3, 3, c[0]); },
+    persiana(b, x, y, w, h) { for (let j = 0; j < h; j += 3) { b.rect(x, y + j, w, 2, '#e8dcc0'); b.rect(x, y + j + 1, w, 1, '#c0ac90'); } },
+  };
+  const cola = (b, s, x, y) => b.paste(s, x - s.ox, y - s.oy);
+
+  /* ---------- 1. VIDRAÇAS: alumínio azul e escritórios acesos ---------- */
+  KA.art.def('f7:in1a', () => { // interior: 7 salas x 3 andares
+    const b = new Bmp(392, 266), r = U.rng(41), PC = ['#e8cf9c', '#b8d4c4', '#e0b8a4', '#c8c0e0', '#e8dca8', '#a8c8e0'];
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) {
+      const y = Math.round(j * 88.67), h = Math.round((j + 1) * 88.67) - y, x = i * 56, q = new Bmp(56, h), k = (i * 5 + j * 3) % 8; sala(q, 0, 0, 56, h, { par: PC[(i + j * 2) % 6], chao: ['#5c6488', '#7a5a50', '#4c6a60'][j] }); const f = h - 7;
+      if (k === 0) { movel.quadro(q, 4, f - 8, r); movel.mesa(q, 22, f, r); } else if (k === 1) { movel.estante(q, 3, f, r); movel.planta(q, 42, f, r); } else if (k === 2) { movel.bebedouro(q, 6, f); movel.quadro(q, 20, f - 4, r); } else if (k === 3) { movel.sofa(q, 10, f); movel.planta(q, 49, f, r); } else if (k === 4) { movel.copiadora(q, 6, f); movel.estante(q, 30, f, r); } else if (k === 5) { movel.mesa(q, 4, f, r); movel.planta(q, 45, f, r); } else if (k === 6) { movel.estante(q, 28, f, r); movel.bebedouro(q, 8, f); } else { movel.quadro(q, 12, f - 6, r); movel.sofa(q, 14, f); }
+      const apagada = (i * 3 + j) % 7 === 5; if (!apagada) ACESO(q); else q.paint((a, c, v) => C.mix(v, '#1a1c3a', 0.55)); b.paste(q, x, y);
+    }
+    return b;
+  });
+  KA.art.def('f7:in1', () => { // coloca as pessoas (um quadro só; as que se mexem são desenhadas à parte)
+    const b = KA.art.get('f7:in1a'), L = [[0, 0, 'type', -70, 3], [2, 0, 'drink', 40, 9], [4, 0, 'talk', -40, 12], [5, 1, 'type', 70, 5], [1, 1, 'idle', 180, 20], [3, 2, 'sleep', 60, 14], [6, 2, 'talk', 20, 27], [0, 2, 'idle', -30, 31]];
+    for (const [i, j, an, yaw, n] of L) { const s = gente(n, an, yaw, 1.0), sit = an === 'type' || an === 'drink' || an === 'sleep'; if (sit) { ACESO(s); const x = i * 56 + 20, y = Math.round(j * 88.67) + 81; b.rect(x - 6, y - 8, 12, 3, A('#38406a', 254)); b.rect(x - 1, y - 6, 2, 6, A('#20243c', 254)); cola(b, s, x, y + 1); } else cola(b, ACESO(s), i * 56 + 28, Math.round(j * 88.67) + 82); }
+    return b;
+  });
+  KA.art.def('f7:out1', () => { // esquadrias, parapeitos e vidro com reflexo
+    const b = new Bmp(448, AFORA * 3), r = U.rng(8), M = [0, 2, 4, 5, 4, 3, 1].map(i => R_ALU[i]);
+    b.fill((x, y) => { const j = y % AFORA, i = x % 64, d = (x * 0.9 + (y % AFORA) * 1.0 + floor(x / 64) * 23) % 96, t = (j - 24) / 68; if (j < 24) return 0; const st = d < 13 || (d > 19 && d < 23); return A(D.pick(LX(['#256a9a', '#3a8cba', '#6cbada', '#b0e4f4']), 0.95 - t * 0.8 + (st ? 0.35 : 0), x, y), st ? 132 : 64 + (1 - t) * 34); });
+    for (let j = 0; j < 3; j++) { const y = j * AFORA;
+      b.rect(0, y, 448, 20, dg([R_ALU[1], R_ALU[2], R_ALU[3], R_ALU[4]], (x, q) => 0.9 - ((q - y) / 20) * 0.62)); b.rect(0, y, 448, 1, R_ALU[5]); b.rect(0, y + 1, 448, 1, R_ALU[4]);
+      for (let x = 0; x < 448; x += 32) { b.rect(x + 6, y + 3, 1, 14, R_ALU[1]); b.rect(x + 7, y + 3, 1, 14, R_ALU[5]); } for (let x = 10; x < 448; x += 32) for (const q of [4, 15]) { b.set(x, y + q, R_ALU[0]); b.set(x, y + q - 1, R_ALU[5]); }
+      b.rect(0, y + 17, 448, 1, R_ALU[1]); b.rect(0, y + 18, 448, 3, R_ALU[4]); b.rect(0, y + 18, 448, 1, R_ALU[5]); b.rect(0, y + 21, 448, 2, R_ALU[0]); for (let x = 0; x < 448; x++) for (let q = 23; q < 29; q++) if ((29 - q) * 3 > B4[(q & 3) * 4 + (x & 3)]) b.px[(y + q) * 448 + x] = A('#0c1a38', 170);
+      b.rect(0, y + 46, 448, 3, R_ALU[3]); b.rect(0, y + 46, 448, 1, R_ALU[5]); b.rect(0, y + 49, 448, 1, R_ALU[0]);
+    }
+    for (let i = 0; i < 7; i++) { for (let k = 0; k < 7; k++) b.rect(i * 64 + k, 0, 1, b.h, M[k]); for (let y = 0; y < b.h; y++) { if (y % AFORA > 21) { b.px[y * 448 + i * 64 + 7] = A('#0c1a38', 190); if (y & 1) b.px[y * 448 + i * 64 + 8] = A('#0c1a38', 150); } } for (let j = 0; j < 3; j++) { b.rect(i * 64 + 1, j * AFORA + 19, 5, 2, R_ALU[1]); b.set(i * 64 + 3, j * AFORA + 10, R_ALU[0]); } }
+    // limo e escorridos
+    for (let i = 0; i < 26; i++) { const x = r.int(448), y = r.int(3) * AFORA + 19, h = 3 + r.int(9); for (let q = 0; q < h; q++) if (r.chance(0.7)) { const c = b.get(x, y - q); if (c >>> 24 === 255) b.set(x, y - q, C.mix(c, '#3c5a6a', 0.4)); } }
+    return T.mips(b);
+  });
+
+  /* =========================================================
+     4. PLATAFORMAS: T.plat(tipo, largura) → { front, top, side, under, h, fy, fh }
+     A frente fica no raio de fora: 1 unidade = 1,2 px de largura.
+     'tipo!' = versão rachada, que desmorona.
+     ========================================================= */
+  const KF = (RO * F) / (DC - RO) / RH, platC = new Map(), FW = w => max(4, Math.round(w * KF));
+  const racha = (b, seed, y1) => { const r = U.rng(seed), n = max(2, floor(b.w / 18)); for (let i = 0; i < n; i++) { let x = r.int(b.w), y = 0; while (y < y1) { const c = b.get(x, y); if (c) { b.set(x, y, C.mix(c, '#1c1014', 0.75)); const e = b.get(x + 1, y); if (e) b.set(x + 1, y, C.mix(e, '#ffffff', 0.3)); } y++; if (r.chance(0.6)) x += r.chance(0.5) ? 1 : -1; } } return b; };
+  const TIPOS = {
+    // jardineira de pedra com samambaia pendurada (vidraças)
+    pedra: { h: 13, fh: 27, mk(w, fw, r) {
+      const f = new Bmp(fw, 27), P0 = R_CREME; f.rect(0, 0, fw, 13, dg(P0, (x, y) => 0.92 - (y / 13) * 0.55 + (U.hash2(x >> 1, y >> 1, 3) - 0.5) * 0.12)); f.rect(0, 0, fw, 2, P0[5]); f.rect(0, 11, fw, 2, P0[1]); f.rect(0, 3, fw, 1, P0[3]);
+      for (let x = 14; x < fw - 6; x += 22) { f.rect(x, 4, 1, 7, P0[1]); f.rect(x + 1, 4, 1, 7, P0[5]); }
+      const G = PAL.grass; for (let x = 2; x < fw - 2; x += 3 + r.int(3)) { const n = 3 + r.int(11), k = r.int(3); for (let q = 0; q < n; q++) { const xx = x + Math.round(sin(q * 0.7 + k) * 1.2), c = G[q < 2 ? 1 : 2 + ((q + k) % 3 > 1 ? 1 : 0)]; f.set(xx, 11 + q, c); if (q % 2) { f.set(xx - 1, 11 + q, G[2]); f.set(xx + 1, 11 + q, G[3]); } else f.set(xx + 1, 11 + q, G[1]); } if (r.chance(0.35)) { f.set(x, 11 + n, r.pick(['#ff7aa8', '#ffe070', '#ffffff'])); f.set(x + 1, 11 + n, '#ffb0c8'); } }
+      const t = new Bmp(w, 18); t.fill(dg(P0, (x, y) => 0.55 + (y / 18) * 0.4 + (U.hash2(x >> 2, y >> 1, 9) - 0.5) * 0.1)); t.rect(0, 0, w, 3, G[1]); for (let x = 0; x < w; x++) if (U.hash2(x, 1, 4) > 0.4) t.set(x, 3, G[2]); t.rect(0, 16, w, 2, P0[5]); for (let x = 20; x < w; x += 24) t.rect(x, 4, 1, 14, P0[2]);
+      const s = new Bmp(16, 13); s.rect(0, 0, 16, 13, dg(P0, (x, y) => 0.7 - (y / 13) * 0.5)); s.rect(0, 0, 16, 2, P0[4]); return { front: f, top: t, side: s, under: C.of('#5a4850') };
+    } },
+  };
+  T.plat = (tipo, w) => {
+    const k = tipo + '|' + w; let p = platC.get(k); if (p) return p; const br = tipo.endsWith('!'), D0 = TIPOS[br ? tipo.slice(0, -1) : tipo], r = U.rng(w * 31 + tipo.length * 7);
+    p = Object.assign({ h: D0.h, fy: D0.fy || 0, fh: D0.fh || D0.h, lit: D0.lit || 0, r1: D0.r1, w }, D0.mk(w, FW(w), r)); if (br) { racha(p.front, w * 7 + 1, D0.h); if (p.top.px) racha(p.top, w * 3 + 2, p.top.h); }
+    platC.set(k, p); return p;
+  };
+//FIM
+})(typeof window !== 'undefined' ? window : globalThis);

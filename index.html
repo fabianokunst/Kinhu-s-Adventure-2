@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Kinhu's Adventure 2: De Volta ao Presencial</title>
+<meta name="description" content="O home office acabou! Ajude o Kinhu a chegar ao trabalho em 8 fases no estilo Super Nintendo: plataforma, corrida, primeira pessoa, voo e muito mais.">
+<meta name="theme-color" content="#00153b">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="wrap">
+  <div id="stage"><canvas id="screen" width="384" height="216" aria-label="Tela do jogo Kinhu's Adventure 2"></canvas><div id="tube" aria-hidden="true"></div></div>
+  <nav id="bar" aria-label="Opções">
+    <button id="btnSave" type="button" title="Baixa um arquivo .json com o seu progresso">Baixar save</button>
+    <button id="btnLoad" type="button" title="Carrega um arquivo .json de progresso">Carregar save</button>
+    <button id="btnMute" type="button" title="Liga/desliga o som (tecla M)">Som</button>
+    <button id="btnFull" type="button" title="Tela cheia (tecla F)">Tela cheia</button>
+  </nav>
+</main>
+
+<div id="touch" aria-hidden="true">
+  <div id="pad"><i class="up">▲</i><i class="left">◀</i><i class="right">▶</i><i class="down">▼</i></div>
+  <div class="mid"><button data-act="l">L</button><button data-act="start">START</button><button data-act="r">R</button></div>
+  <div class="abc">
+    <button class="c" data-act="c">C</button>
+    <button class="b" data-act="b,back">B</button>
+    <button class="a" data-act="a,confirm">A</button>
+  </div>
+</div>
+
+<input type="file" id="loadFile" accept=".json,application/json" hidden>
+
+<!-- motor -->
+<script src="js/core/util.js"></script>
+<script src="js/core/bmp.js"></script>
+<script src="js/core/gfx.js"></script>
+<script src="js/core/font.js"></script>
+<script src="js/core/model.js"></script>
+<script src="js/core/poly3d.js"></script>
+<script src="js/core/input.js"></script>
+<script src="js/core/audio.js"></script>
+<script src="js/core/save.js"></script>
+<script src="js/core/fx.js"></script>
+<!-- personagens e itens -->
+<script src="js/art/human.js"></script>
+<script src="js/art/anim.js"></script>
+<script src="js/art/cast.js"></script>
+<script src="js/art/items.js"></script>
+<!-- interface e regras -->
+<script src="js/core/ui.js"></script>
+<script src="js/phases.js"></script>
+<script src="js/core/game.js"></script>
+<script src="js/core/plat.js"></script>
+<!-- som -->
+<script src="js/audio/synth.js"></script>
+<script src="js/audio/sfx.js"></script>
+<script src="js/audio/songs.js"></script>
+<!-- cenas -->
+<script src="js/scenes/intro-arte.js"></script>
+<script src="js/scenes/cine.js"></script>
+<script src="js/scenes/boot.js"></script>
+<script src="js/scenes/intro.js"></script>
+<script src="js/scenes/title.js"></script>
+<script src="js/scenes/menus.js"></script>
+<script src="js/scenes/palco.js"></script>
+<script src="js/scenes/cuts-arte.js"></script>
+<script src="js/scenes/cuts.js"></script>
+<script src="js/scenes/fase1-arte.js"></script>
+<script src="js/scenes/fase1.js"></script>
+<script src="js/scenes/fase2-arte.js"></script>
+<script src="js/scenes/fase2.js"></script>
+<script src="js/scenes/fase3-arte.js"></script>
+<script src="js/scenes/fase3.js"></script>
+<script src="js/scenes/fase4-arte.js"></script>
+<script src="js/scenes/fase4.js"></script>
+<script src="js/scenes/fase5-arte.js"></script>
+<script src="js/scenes/fase5.js"></script>
+<script src="js/scenes/fase6-arte.js"></script>
+<script src="js/scenes/fase6.js"></script>
+<script src="js/scenes/fase7-arte.js"></script>
+<script src="js/scenes/fase7.js"></script>
+<script src="js/scenes/fase8-arte.js"></script>
+<script src="js/scenes/fase8.js"></script>
+<script src="js/scenes/ending-arte.js"></script>
+<script src="js/scenes/ending.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
