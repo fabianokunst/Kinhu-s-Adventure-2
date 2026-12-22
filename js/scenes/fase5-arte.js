@@ -15,6 +15,9 @@
   const KA = root.KA, U = KA.U, C = KA.C, D = KA.D, PAL = KA.PAL, Bmp = KA.Bmp, mat = KA.mat;
   const F5 = KA.f5 = {};
   const R = (...c) => C.list(c), B4 = D.B4;
+  // arte demorada sai em partes: dá para montar uma por quadro sem engasgar o jogo
+  const PARTES = {};
+  const defPartes = (nome, fns, junta) => { PARTES[nome] = fns.map((f, i) => { KA.art.def('f5:' + nome + '#' + i, f); return nome + '#' + i; }); KA.art.def('f5:' + nome, () => { const L = PARTES[nome].map(q => KA.art.get('f5:' + q)); return junta ? junta(L) : L; }); };
 
   /* =========================================================
      1. FERRAMENTAS
@@ -69,7 +72,7 @@
      função (cor, x, y) => 0..1 ou número. Pixel 0 = furo (mostra a cidade / o que está atrás). */
   const NL = F5.NL = 16, NOR = F5.NOR = 11, TEX = F5.TEX = [], ID = F5.ID = {};
   const deftex = F5.deftex = (nome, fn, o = {}) => { ID[nome] = TEX.length; TEX.push({ nome, fn, o }); };
-  F5.id = n => { const i = ID[n]; if (i === undefined) throw new Error('textura não existe: ' + n); return i; };
+  F5.id = n => { const i = ID[n]; if (i === undefined) throw new Error('textura não existe: ' + n); F5.montaTex(i); return i; }; // monta na hora se ainda não estiver pronta
   const FOG = F5.FOG = [15, 11, 38];
   const KS = F5.KS = new Float32Array(NL); for (let i = 0; i < NL; i++) KS[i] = i <= NOR ? 0.05 + 0.95 * Math.pow(i / NOR, 1.12) : 1;
   // cor c no nível de luz s (0 = breu, 11 = normal, 15 = sol batendo)
@@ -314,7 +317,7 @@
   const seta = (nome, txt, ramp, dir) => quadro(nome, 96, 26, (b, w, h) => { b.rect(0, 0, w, h, PAL.out); painel(b, 1, 1, w - 2, h - 2, ramp, 0.6, 0.4); b.text(txt, dir < 0 ? 54 : dir > 0 ? 42 : 48, 9, '#ffffff', { align: 'center' }); if (dir) { const x = dir < 0 ? 12 : 84, k = dir < 0 ? -1 : 1; b.poly([[x - 5 * k, 6], [x + 5 * k, 13], [x - 5 * k, 20]], C.of('#ffe49a')); } }, { mold: null });
   seta('pElev', 'ELEVADOR', X.azul, 0); seta('pBaias', 'BAIAS', X.teal, 0); seta('pXerox', 'XEROX', X.roxo, 0); seta('pCPD', 'CPD', X.teal, 0); seta('pCopa', 'COPA', X.mad, 0); seta('pVigia', 'VIGILÂNCIA', X.azul, 0); seta('pReuniao', 'REUNIÃO', X.roxo, 0); seta('pAudit', 'AUDITÓRIO', CTN, 0); seta('pSoneca', 'SONECÁRIO', X.noite, 0);
   // slides do Coordenador: azul de projetor, com um vão transparente para passar
-  const SLIDES = [['SINERGIA', '400% MAIS', 'QUE ANTES DO ZERO'], ['ALINHAMENTO', 'DO ALINHAMENTO', '(PARTE 1 DE 40)'], ['PRÓXIMOS PASSOS', '1. FECHAR O OLHO', '2. VER ITEM 1'], ['DÚVIDAS?', 'NÃO.', 'PRÓXIMO SLIDE']], slidesB = [];
+  const SLIDES = [['SINERGIA', '400% MAIS', 'QUE ANTES DO ZERO'], ['ALINHAMENTO', 'DO ALINHAMENTO', '(PARTE 1 DE 40)'], ['PRÓXIMOS PASSOS', '1. FECHAR O OLHO', '2. VER ITEM 1'], ['DÚVIDAS?', 'NÃO.', 'PRÓXIMO SLIDE']], slidesB = []; F5.SLIDES = SLIDES;
   F5.slide = i => slidesB[i] || (slidesB[i] = (() => { const b = new Bmp(148, 58), rp = [X.azul, X.verde, X.verm, X.roxo][i]; b.rect(0, 0, 148, 58, '#0c1430'); b.gradV(2, 2, 144, 54, ['#f4f8ff', '#d4e2fc', '#a8c0f0']); b.rect(2, 2, 144, 13, (x, y) => D.pick(rp, 0.7 - (y - 2) * 0.03, x, y)); b.text(SLIDES[i][0], 74, 5, '#ffffff', { align: 'center' }); b.text(SLIDES[i][1], 74, 21, '#1c2c60', { align: 'center' }); b.text(SLIDES[i][2], 74, 34, '#3a5090', { align: 'center' }); b.rect(12, 47, 124, 1, '#7a90c8'); b.rect(12, 49, 20 + i * 26, 3, rp[3]); b.rect(3, 3, 142, 1, '#ffffff'); return b; })());
   // telão do auditório
   quadro('telao', 176, 100, (b) => { b.rect(0, 0, 176, 100, PAL.out); painel(b, 1, 1, 174, 98, X.preto, 0.8, 0.3); b.gradV(6, 6, 164, 88, ['#dce8ff', '#b8ccf4', '#98b0e4']); b.text('RESULTADOS DO TRIMESTRE', 88, 13, '#24346a', { align: 'center' }); for (let i = 0; i < 6; i++) { const h = [38, 32, 27, 18, 9, 3][i]; b.rect(24 + i * 22, 78 - h, 15, h, (x, y) => D.pick(X.verm, 0.8 - (y - 78 + h) / h * 0.4, x, y)); b.rect(24 + i * 22, 78 - h, 15, 1, '#ffffff'); } b.line(18, 78, 158, 78, '#24346a', 2); b.text('ZZZ', 146, 62, '#7a4ab0', { align: 'center', scale: 1 }); b.text('FONTE: SONHO MEU', 88, 84, '#4a5a90', { align: 'center' }); }, { mold: null });
@@ -323,7 +326,7 @@
      ========================================================= */
   const PW = 930, PH = 200, HY = 120;
   // pinta dando a volta na emenda
-  const pt = (b, x, y, c) => { x = U.mod(Math.round(x), PW); if (y >= 0 && y < PH) b.px[(y | 0) * PW + x] = C.of(c); };
+  const pt = (b, x, y, c) => { if (y < 0 || y >= PH) return; x = Math.round(x) % PW; b.px[(y | 0) * PW + (x < 0 ? x + PW : x)] = typeof c === 'number' ? c : C.of(c); };
   const nuvemP = (b, cx, cy, w, h, R4, seed, k = 1) => { // nuvem fofa de base reta
     const r = U.rng(seed), L = []; for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9 - 0.5, q = 1 - Math.abs(t) * 1.5; L.push([cx + t * w, cy - h * 0.2 * q - r() * 2, w * (0.09 + 0.09 * q) + r() * 3, h * (0.3 + 0.6 * q) * (0.75 + r() * 0.4)]); }
     for (let y = Math.floor(cy - h * 1.4); y <= cy; y++) for (let x = Math.floor(cx - w * 0.7); x < cx + w * 0.7; x++) { let best = -1; for (const [a, d, p, q] of L) { const nx = (x + 0.5 - a) / p, ny = (y + 0.5 - d) / q, m = nx * nx + ny * ny; if (m < 1) { const z = Math.sqrt(1 - m), l = 0.42 + (-nx * 0.42 - ny * 0.72 + z * 0.4) * 0.6 - Math.max(0, (y - cy + h * 0.32) / h) * 0.8; if (l > best) best = l; } } if (best > -1 && (k >= 1 || D.on(x, y, k))) pt(b, x, y, D.pick(R4, best, x, y, 1)); }
@@ -333,7 +336,8 @@
     const b = new Bmp(PW, PH), r = U.rng(1404); b.gradV(0, 0, PW, HY + 6, ['#2c62c8', '#4c8ee8', '#84c0fc', '#c0e6ff', '#fdeccc'], { steps: 22 });
     const NB = R('#8ab0e0', '#b4d2f4', '#dceeff', '#ffffff'); for (const [x, y, w, h, s] of [[90, 58, 130, 34, 1], [270, 30, 90, 22, 2], [420, 66, 150, 36, 3], [610, 40, 100, 26, 4], [770, 72, 140, 32, 5], [880, 26, 80, 18, 6]]) nuvemP(b, x, y, w, h, NB, s);
     // morros e antena
-    for (let x = 0; x < PW; x++) { const a = (x / PW) * U.TAU, h = 17 + Math.sin(a * 2 + 1) * 8 + Math.sin(a * 5) * 4 + Math.sin(a * 11 + 2) * 1.6, h2 = 9 + Math.sin(a * 3 + 4) * 5 + Math.sin(a * 8) * 2; for (let y = HY - h; y < HY + 8; y++) pt(b, x, y, D.pick(R('#7c98cc', '#98b4e0', '#b4cef0'), 0.95 - (y - HY + h) * 0.03, x, y | 0, 1)); for (let y = HY - h2; y < HY + 8; y++) pt(b, x, y, D.pick(R('#5a86a8', '#6ea0b0', '#8cbcb8'), 0.95 - (y - HY + h2) * 0.05, x, y | 0, 1)); }
+    const MO1 = R('#7c98cc', '#98b4e0', '#b4cef0'), MO2 = R('#5a86a8', '#6ea0b0', '#8cbcb8'), PQ = R('#2c5a48', '#3a7a50', '#58a058'), TE = R('#7a2c24', '#a84a34', '#d8744c', '#f4a070');
+    for (let x = 0; x < PW; x++) { const a = (x / PW) * U.TAU, h = 17 + Math.sin(a * 2 + 1) * 8 + Math.sin(a * 5) * 4 + Math.sin(a * 11 + 2) * 1.6, h2 = 9 + Math.sin(a * 3 + 4) * 5 + Math.sin(a * 8) * 2; for (let y = HY - h; y < HY + 8; y++) pt(b, x, y, D.pick(MO1, 0.95 - (y - HY + h) * 0.03, x, y | 0, 1)); for (let y = HY - h2; y < HY + 8; y++) pt(b, x, y, D.pick(MO2, 0.95 - (y - HY + h2) * 0.05, x, y | 0, 1)); }
     for (const x of [212, 676]) { for (let y = 78; y < 102; y++) pt(b, x, y, y % 6 < 3 ? '#e8705a' : '#f4f0f0'); for (let k = -2; k <= 2; k++) pt(b, x + k, 88, '#c8d0e8'); }
     // prédios em três distâncias
     const predio = (x, w, top, base, rp, o) => { const lado = Math.max(2, w >> 2); for (let y = top; y < base; y++) for (let i = 0; i < w; i++) { const s = i >= w - lado; let t = (s ? 0.3 : 0.74) - (y - top) * 0.0022; pt(b, x + i, y, D.pick(rp, t, x + i, y, 0.5)); } for (let i = 0; i < w; i++) pt(b, x + i, top, rp[rp.length - 1]);
@@ -346,29 +350,35 @@
       else if (q < 0.86 && w > 22) { for (let i = 0; i < w - 8; i++) pt(b, x + 4 + i, top - 7, '#6a6078'); for (let i = 0; i < 3; i++) { const c = ['#f8f4f0', '#e8605a', '#ffd050', '#58a0e0'][r.int(4)]; for (let j = 0; j < 5; j++) for (let k = 0; k < 4; k++) pt(b, x + 6 + i * 6 + k, top - 6 + j, c); } } // varal
       x += w + (r.chance(0.25) ? 6 : 0); }
     // árvores do parque e telhados perto
-    for (let i = 0; i < PW; i++) { const h = 6 + Math.sin(i * U.TAU / PW * 6) * 4; for (let y = HY + h + 14; y < PH; y++) pt(b, i, y, D.pick(R('#2c5a48', '#3a7a50', '#58a058'), 0.7 - (y - HY) * 0.006, i, y, 1)); }
+    for (let i = 0; i < PW; i++) { const h = 6 + Math.sin(i * U.TAU / PW * 6) * 4; for (let y = HY + h + 14; y < PH; y++) pt(b, i, y, D.pick(PQ, 0.7 - (y - HY) * 0.006, i, y, 1)); }
     for (let i = 0; i < 84; i++) { const cx = r() * PW, cy = HY + 14 + r() * 14, q = 5 + r() * 6, rp = r.chance(0.12) ? R('#8a3a70', '#c060a0', '#f0a0d0') : r.pick([R('#1c4a40', '#2c7048', '#4c9c4c', '#8cc85c'), R('#1c5038', '#38803c', '#68ac44', '#b0dc64')]); for (let y = -q; y <= q; y++) for (let k = -q; k <= q; k++) { const m = (k * k + y * y) / (q * q); if (m < 1) pt(b, cx + k, Math.round(cy + y), D.pick(rp, 0.55 - (k + y * 1.4) / q * 0.32, Math.round(cx + k), Math.round(cy + y), 1)); } }
-    x = 4; while (x < PW - 30) { const w = 26 + r.int(26); if (r.chance(0.5)) { const top = HY + 24 + r.int(10); predio(x, w, top, PH, r.pick(CR), { jan: [6, 8], vid: ['#30507c', '#70a8d8'] }); for (let j = 0; j < 7; j++) for (let i = -2 + j; i < w + 2 - j; i++) pt(b, x + i, top - j, D.pick(R('#7a2c24', '#a84a34', '#d8744c', '#f4a070'), 0.7 - (i / w) * 0.4 + ((i & 3) === 0 ? -0.2 : 0), x + i, top - j)); } x += w + 4; }
+    x = 4; while (x < PW - 30) { const w = 26 + r.int(26); if (r.chance(0.5)) { const top = HY + 24 + r.int(10); predio(x, w, top, PH, r.pick(CR), { jan: [6, 8], vid: ['#30507c', '#70a8d8'] }); for (let j = 0; j < 7; j++) for (let i = -2 + j; i < w + 2 - j; i++) pt(b, x + i, top - j, D.pick(TE, 0.7 - (i / w) * 0.4 + ((i & 3) === 0 ? -0.2 : 0), x + i, top - j)); } x += w + 4; }
     // dirigível da firma: até o céu faz propaganda
     const dx = 520, dy = 44; for (let y = -13; y <= 13; y++) for (let i = -42; i <= 42; i++) { const m = (i * i) / 1764 + (y * y) / 169; if (m < 1) pt(b, dx + i, dy + y, D.pick(X.verm, 0.72 - y * 0.034 + (Math.abs(y) < 1 ? 0.1 : 0), i + 60, y + 20, 0.8)); } for (let j = -10; j <= 10; j++) for (let i = 0; i < 12 - Math.abs(j); i++) pt(b, dx + 34 + i, dy + j, i > 9 - Math.abs(j) ? X.verm[1] : X.verm[2]); for (let j = 0; j < 5; j++) for (let i = -9; i < 9; i++) pt(b, dx + i, dy + 14 + j, j === 0 ? '#4a3a40' : i % 4 === 0 ? '#ffe9a0' : '#7a5a50'); b.text('VOLTE JÁ', dx - 4, dy - 4, '#fff4d8', { align: 'center' });
     return Object.assign(b, { hy: HY, volta: Math.PI });
   });
   // o sonho do Coordenador: noite violeta, lua de touca e mar de nuvens
-  KA.art.def('f5:sonho', () => {
-    const b = new Bmp(PW, PH), r = U.rng(77); b.gradV(0, 0, PW, HY + 10, ['#0c0630', '#1c1058', '#3a1e86', '#6a34a8', '#b05ac0', '#f49ac8'], { steps: 26 });
+  let b2 = null, r2 = null; // tela e sorteio que passam de uma etapa para a outra
+  const N1 = R('#5a3aa0', '#8a58c4', '#bc80dc', '#eab0ec', '#ffd8f4'), N2 = R('#3a2a90', '#6448bc', '#9474dc', '#c8a8f8', '#f4e4ff');
+  const longe = (de, ate) => () => { const b = b2, r = r2; for (let i = de; i < ate; i++) nuvemP(b, i * 104 + r() * 30, HY + 2 + r() * 6, 120 + r() * 40, 22 + r() * 14, N1, 40 + i); return b; };
+  const perto = (de, ate) => () => { const b = b2, r = r2; for (let i = de; i < ate; i++) nuvemP(b, i * 118 + 40 + r() * 30, HY + 24 + r() * 6, 150, 26 + r() * 8, N2, 60 + i); return b; };
+  const mar = (de, ate) => () => { const b = b2; for (let i = de; i < ate; i++) { const a = (i * U.TAU) / PW, on = Math.sin(a * 9) * 4, nx = Math.cos(a) * 14, ny = Math.sin(a) * 14; for (let y = HY + 14; y < PH; y++) { const k = y - HY - 14 - on; if (k > 6) pt(b, i, y, D.pick(N2, 0.75 - k * 0.006 + U.noise(nx, ny + y / 9, 3) * 0.2, i, y, 1)); } } return b; };
+  defPartes('sonho', [() => { // céu, estrelas e ZZZ de constelação
+    const b = b2 = new Bmp(PW, PH), r = r2 = U.rng(77); b.gradV(0, 0, PW, HY + 10, ['#0c0630', '#1c1058', '#3a1e86', '#6a34a8', '#b05ac0', '#f49ac8'], { steps: 26 });
     for (let i = 0; i < 260; i++) { const x = r() * PW, y = Math.floor(r() * r() * 108), q = r(); pt(b, x, y, q < 0.6 ? '#8a7ad8' : '#ffffff'); if (q > 0.93) { for (const [p, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) pt(b, x + p, y + z, '#b4a8f8'); } }
     for (const [zx, zy, s] of [[190, 34, 15], [770, 22, 12], [120, 74, 8]]) { const L = [[0, 0], [1, 0], [0, 1], [1, 1]]; for (let k = 0; k <= 12; k++) { if (k % 2 === 0) { pt(b, zx + s * k / 12, zy, '#8a7ad8'); pt(b, zx + s * k / 12, zy + s, '#8a7ad8'); pt(b, zx + s - s * k / 12, zy + s * k / 12, '#8a7ad8'); } } for (const [p, q] of L) { pt(b, zx + p * s, zy + q * s, '#ffffff'); pt(b, zx + p * s + 1, zy + q * s, '#ffe9a0'); pt(b, zx + p * s, zy + q * s + 1, '#ffe9a0'); } }
-    // lua dorminhoca
+    return b;
+  }, () => { // lua dorminhoca
+    const b = b2;
     const mx = 465, my = 58, mr = 34, LU = R('#c08a4a', '#e8b860', '#ffdc88', '#fff2c0', '#ffffff'); for (let y = -mr - 10; y <= mr + 10; y++) for (let x = -mr - 10; x <= mr + 10; x++) { const d = Math.hypot(x, y); if (d < mr) pt(b, mx + x, my + y, D.pick(LU, 0.62 - (x + y * 1.3) / mr * 0.26 - U.fbm((x + 60) / 9, (y + 60) / 9, 2, 5) * 0.22 + 0.08, x + 60, y + 60, 1)); else if (d < mr + 9 && D.on(x + 60, y + 60, 0.5 - (d - mr) / 18)) pt(b, mx + x, my + y, C.mix(b.get(mx + x, my + y), '#ffd890', 0.4)); }
     for (const s of [-1, 1]) for (let k = -6; k <= 6; k++) { const y = 3 - Math.round((k * k) / 14); pt(b, mx + s * 12 + k, my + 2 + y, '#7a4a28'); pt(b, mx + s * 12 + k, my + 3 + y, '#7a4a28'); } for (let k = -4; k <= 4; k++) { pt(b, mx + k, my + 15 + Math.round((k * k) / 9), '#a04a50'); } for (const s of [-1, 1]) for (let y = -2; y <= 2; y++) for (let x = -4; x <= 4; x++) if (x * x / 16 + y * y / 4 < 1 && D.chk(x + 9, y + 9)) pt(b, mx + s * 20 + x, my + 11 + y, '#f0908a');
     for (let j = 0; j < 30; j++) { const w = 30 - j * 0.86, cx = mx - 6 + j * j * 0.045; for (let i = -w * 0.8; i < w * 0.8; i++) pt(b, cx + i, my - 22 - j, D.pick(X.azul, 0.62 - (i / w) * 0.3 + ((j >> 3) & 1 ? 0.2 : 0), Math.round(cx + i), j, 0.8)); } for (let i = -27; i <= 27; i++) for (let j = 0; j < 7; j++) pt(b, mx + i, my - 24 + j + Math.round(i * i * 0.008), D.pick(X.papel, 0.95 - j * 0.1 - Math.abs(i) * 0.006, i + 40, j)); for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y < 36) pt(b, mx + 38 + x, my - 50 + y, D.pick(X.papel, 0.7 - (x + y) * 0.05, x + 9, y + 9));
-    // camadas de nuvens
-    const N1 = R('#5a3aa0', '#8a58c4', '#bc80dc', '#eab0ec', '#ffd8f4'), N2 = R('#3a2a90', '#6448bc', '#9474dc', '#c8a8f8', '#f4e4ff'); for (let i = 0; i < 9; i++) nuvemP(b, i * 104 + r() * 30, HY + 2 + r() * 6, 120 + r() * 40, 22 + r() * 14, N1, 40 + i); for (let i = 0; i < 8; i++) nuvemP(b, i * 118 + 40 + r() * 30, HY + 24 + r() * 6, 150, 26 + r() * 8, N2, 60 + i);
-    for (let i = 0; i < PW; i++) for (let y = HY + 14; y < PH; y++) { const k = y - HY - 14 - Math.sin(i * U.TAU / PW * 9) * 4; if (k > 6) pt(b, i, y, D.pick(N2, 0.75 - k * 0.006 + U.noise(Math.cos(i * U.TAU / PW) * 14, Math.sin(i * U.TAU / PW) * 14 + y / 9, 3) * 0.2, i, y, 1)); }
-    // travesseiros passeando
+    return b;
+  }, longe(0, 2), longe(2, 4), longe(4, 6), longe(6, 9), perto(0, 2), perto(2, 4), perto(4, 6), perto(6, 8), mar(0, 232), mar(232, 465), mar(465, 698), mar(698, PW), () => { // travesseiros passeando
+    const b = b2; b2 = r2 = null;
     for (const [x, y, s] of [[300, 70, 1], [640, 84, 0.8], [30, 50, 0.9], [850, 62, 1]]) for (let j = -6; j <= 6; j++) for (let i = -11; i <= 11; i++) { const q = Math.pow(Math.abs(i / 11), 3) + Math.pow(Math.abs(j / 6), 3); if (q < 1) pt(b, x + i * s, Math.round(y + j * s + i * 0.25), D.pick(X.papel, 0.75 - (i + j * 2) * 0.02, i + 20, j + 20)); }
     return Object.assign(b, { hy: HY, volta: Math.PI });
-  });
+  }], L => L[0]);
   /* =========================================================
      6. GENTE: dorme em pé, de olheira e pele de alface; com café, volta ao normal
      ========================================================= */
@@ -446,13 +456,14 @@
   G5.eu = ator(LK.kinhu);
   // quem precisa de quais quadros (só o que aparece no jogo)
   const T5 = [0, 1, 2, 3, 4], ACORDA = [['festa', [0]], ['oi', [0]], ['parado', [1, 2, 3, 4]]];
-  F5.gente = () => [
-    ...G5.za.tarefas([['anda', T5], ['boceja', [0]], ['agarra', [0]], ['leva', [0]], ['cochila', [0, 1]]]), ...G5.zb.tarefas([['anda2', T5], ['boceja', [0]], ['agarra', [0]], ['leva', [0]]]),
-    ...G5.zt.tarefas([['anda', [0, 1]], ['mira', [0]], ['arremessa', [0]], ['leva', [0]]]), ...G5.zf.tarefas([['anda', [0, 1]], ['mira', [0]], ['arremessa', [0]], ['leva', [0]]]), ...G5.zj.tarefas([['cochila', T5], ['leva', [0]]]),
-    ...G5.zc.tarefas([['cad', T5], ['cadMira', [0]], ['cadVai', [0, 1, 2]], ['tonto', [0]]]), ...G5.zv.tarefas([['vigia', [0, 1, 2]]]), ...G5.zg.tarefas([['corre', [0, 1, 2]], ['boceja', [0]], ['agarra', [0]], ['leva', [0]]]),
-    ...G5.zs.tarefas([['mesa', T5]]), ...G5.ks.tarefas([['digita', T5]]), ...G5.zr.tarefas([['mesa', T5]]), ...G5.kr.tarefas([['digita', T5]]),
-    ...['ka', 'kb', 'kt', 'kf', 'kc', 'kg', 'kj'].flatMap(k => G5[k].tarefas(ACORDA)), ...G5.eu.tarefas([['espelho', [0, 1, 2]], ['careta', [0]]]),
-  ];
+  const GT = {
+    a: () => [...G5.za.tarefas([['anda', T5], ['boceja', [0]], ['agarra', [0]], ['leva', [0]], ['cochila', [0, 1]]]), ...G5.ka.tarefas(ACORDA)], b: () => [...G5.zb.tarefas([['anda2', T5], ['boceja', [0]], ['agarra', [0]], ['leva', [0]]]), ...G5.kb.tarefas(ACORDA)],
+    t: () => [...G5.zt.tarefas([['anda', [0, 1]], ['mira', [0]], ['arremessa', [0]], ['leva', [0]]]), ...G5.kt.tarefas(ACORDA)], f: () => [...G5.zf.tarefas([['anda', [0, 1]], ['mira', [0]], ['arremessa', [0]], ['leva', [0]]]), ...G5.kf.tarefas(ACORDA)],
+    j: () => [...G5.zj.tarefas([['cochila', T5], ['leva', [0]]]), ...G5.kj.tarefas(ACORDA)], c: () => [...G5.zc.tarefas([['cad', T5], ['cadMira', [0]], ['cadVai', [0, 1, 2]], ['tonto', [0]]]), ...G5.kc.tarefas(ACORDA)],
+    g: () => [...G5.zv.tarefas([['vigia', [0, 1, 2]]]), ...G5.zg.tarefas([['corre', [0, 1, 2]], ['boceja', [0]], ['agarra', [0]], ['leva', [0]]]), ...G5.kg.tarefas(ACORDA)],
+    m: () => [...G5.zs.tarefas([['mesa', T5]]), ...G5.ks.tarefas([['digita', T5]]), ...G5.zr.tarefas([['mesa', T5]]), ...G5.kr.tarefas([['digita', T5]])], e: () => G5.eu.tarefas([['espelho', [0, 1, 2]], ['careta', [0]]]),
+  };
+  F5.gente = s => [...(s || 'abtfjcgme')].flatMap(k => GT[k]());
   // o financeiro sacode um cofrinho em vez do mouse
   G5.zf = (() => { const o = Object.assign({}, AN, { mira: { n: 4, fps: 12, fn: t => ({ y: 0.2 + Math.abs(S(t * TAU)) * 0.6, lean: -6, aR: [150, 6 + S(t * TAU) * 10, 0], aL: [150, 6 - S(t * TAU) * 10, 0], lR: [2, 9, 6], lL: [2, 9, 6], head: [0, -8, S(t * TAU) * 8], face: { eyes: 'half', mouth: 'grit', brow: -0.8 }, propR: porquinho }) } }); return ator(zumb(FC.f), { anims: o }); })();
 
@@ -475,7 +486,7 @@
     feliz: { n: 4, fps: 8, fn: t => A0.cheer.fn(t) },
   };
   const chefeA = KA.actor(LCH, { s: 3.2, w: 150, h: 168, oy: 150, ss: 2, trim: true, anims: CHA });
-  F5.chefe = (an, t) => { const b = chefeA.get(an, t, 0); b.un = 0.0272 / 3.2; return b; }; F5.chefeN = an => CHA[an].n; F5.chefeF = an => CHA[an].fps || 6;
+  F5.chefe = (an, t) => { const b = chefeA.get(an, t, 0); b.un = 0.0355 / 3.2; return b; }; F5.chefeN = an => CHA[an].n; F5.chefeF = an => CHA[an].fps || 6;
   F5.chefeTarefas = () => Object.keys(CHA).flatMap(a => Array.from({ length: CHA[a].n }, (_, i) => () => F5.chefe(a, i / CHA[a].n)));
 
   /* ---------- carneirinhos corporativos ---------- */
@@ -486,7 +497,7 @@
     m.part(); m.limb(0, 0.4, 6.6, 0, -4.2, 7.4, 0.8, 1.5, mat(['#8a1c28', '#d8303a', '#ff7a60'], { gloss: 0.2 })); m.pop(); return m;
   }
   const CNP = [{ y: -0.6, f: 10, t: -10, cab: 8 }, { y: 0, pitch: -14, f: 62, t: -58, cab: -8 }, { y: 0.4, pitch: 8, f: 46, t: -30, cab: 0 }];
-  KA.art.def('f5:carneiro', () => CNP.map(P => [0, 45, 90].map(yaw => { const m = new KA.Model(); carneiro(m, P); const b = m.render({ w: 60, h: 60, oy: 52, s: 2, ss: 2, yaw, pitch: 4, trim: true }); b.un = 0.0186 / 2; return b; })));
+  defPartes('carneiro', CNP.map(P => () => [0, 45, 90].map(yaw => { const m = new KA.Model(); carneiro(m, P); const b = m.render({ w: 60, h: 60, oy: 52, s: 2, ss: 2, yaw, pitch: 4, trim: true }); b.un = 0.0186 / 2; return b; })));
   /* =========================================================
      7. OBJETOS, ITENS E PROJÉTEIS (b.un = células do mundo por pixel)
      ========================================================= */
@@ -507,10 +518,10 @@
   for (const st of [0, 1, 2]) gira('copiadora' + st, 3, [0, 45, 90], copiaM(st), { w: 84, h: 76, oy: 68 });
   // relógio de ponto (checkpoint) em tamanho de gente
   const pontoM = ok => i => m => { const P = mat(PAL.metal, { gloss: 0.4 }), B = mat(ok ? ['#0a3a24', '#187848', '#30b068', '#90f0a8'] : ['#4a1018', '#8a1c28', '#d03a40', '#ff8a70']), W2 = mat(['#c8c8d8', '#f4f4ff', '#ffffff'], { amb: 0.2 }), K = mat(['#141824'], { flat: true, prio: 2, noLine: true }); m.limb(0, 1, 0, 0, 24, 0, 1.6, 1.6, P); m.part(); m.ball(0, 0.6, 0, [7, 1.8, 6], P); m.part(); m.box(0, 32, 0, 18, 19, 8, B); m.part(); m.box(0, 42.4, 0, 19.4, 2.4, 9, P); m.part(); m.cyl(0, 35, 4.2, 5.6, 1.2, 'z', P, W2, { seg: 20 }); m.part(); const a = (i / 4) * TAU; m.limb(0, 35, 5.2, S(a) * 3.8, 35 + CO(a) * 3.8, 5.2, 0.55, 0.5, K, { id: m.pid }); m.limb(0, 35, 5.2, 0, 37.4, 5.2, 0.6, 0.6, K, { id: m.pid }); m.part(); m.box(0, 25.6, 4.2, 11, 2, 0.8, K); if (ok) { m.part(); m.box(0, 21.4, 4.4, 8, 8, 0.6, W2, { paint: (x, y) => (Math.abs((y * 2) % 3) < 0.7 ? mat(['#8aa0c8'], { flat: true, noLine: true }) : null) }); } };
-  def('ponto', () => [com(KA.photo(pontoM(false)(0), { w: 56, h: 100, oy: 94, s: 2, ss: 2, yaw: 12, pitch: 5, trim: true }), 0.0185 / 2)]); def('pontoOk', () => [0, 1, 2, 3].map(i => com(KA.photo(pontoM(true)(i), { w: 56, h: 100, oy: 94, s: 2, ss: 2, yaw: 12, pitch: 5, trim: true }), 0.0185 / 2)));
+  def('ponto', () => [com(KA.photo(pontoM(false)(0), { w: 56, h: 100, oy: 94, s: 2, ss: 2, yaw: 12, pitch: 5, trim: true }), 0.0185 / 2)]); defPartes('pontoOk', [0, 1, 2, 3].map(i => () => com(KA.photo(pontoM(true)(i), { w: 56, h: 100, oy: 94, s: 2, ss: 2, yaw: 12, pitch: 5, trim: true }), 0.0185 / 2)));
   // cafeteira industrial: caldeira de cobre com manômetro (0 = reabastecendo, 1 = pronta)
   const COB = mat(R('#4a1c14', '#8a3c20', '#c8683a', '#f0a060', '#ffd8a0', '#fff4dc'), { gloss: 0.55, shine: 14 });
-  def('caldeira', () => [0, 1].map(ok => com(KA.photo(m => {
+  defPartes('caldeira', [0, 1].map(ok => () => com(KA.photo(m => {
     m.part(); m.cyl(0, 2, 0, 12, 4, 'y', PRT, MT, { seg: 22 }); m.part(); m.cyl(0, 17, 0, 9.4, 27, 'y', COB, COB, { seg: 24 }); for (const y of [5.6, 12, 28]) { m.part(); m.cyl(0, y, 0, 10, 1.7, 'y', OU, OU, { seg: 24 }); } m.part(); m.ball(0, 30, 0, [9.2, 6.4, 9.2], COB); m.part(); m.cyl(0, 37, 0, 3, 3, 'y', OU); m.ball(0, 40, 0, 2.6, ok ? SC(['#28c850', '#b0ffc0'], 0.6) : SC(['#d02020', '#ff9080'], 0.5));
     m.part(); m.cyl(0, 22, 9.4, 4.4, 1.6, 'z', OU, SC(['#d8d0c0', '#ffffff'], 0.6), { seg: 18 }); m.part(); const a = ok ? 0.9 : -1; m.limb(0, 22, 10.6, S(a) * 3, 22 + CO(a) * 3, 10.6, 0.5, 0.4, SC(['#d02020']), { id: m.pid });
     for (const s of [-1, 0, 1]) { const q = s * 0.86, x = S(q) * 9.6, z = CO(q) * 9.6; m.part(); m.limb(x, 9, z, x * 1.42, 9, z * 1.42, 0.9, 0.9, MT, { id: m.pid }); m.limb(x * 1.42, 9, z * 1.42, x * 1.42, 6.6, z * 1.42, 0.9, 0.7, MT, { id: m.pid }); m.ball(x * 1.36, 11, z * 1.36, 1.2, VS); } m.part(); m.limb(-8, 33, 0, -14, 30, 0, 1.3, 1.3, OU, { id: m.pid }); m.limb(-14, 30, 0, -14, 4, 0, 1.3, 1.3, OU, { id: m.pid });
@@ -524,9 +535,9 @@
   const fuma = (b, i, xs) => { for (const [x, p] of xs) for (let y = 0; y < 9; y++) { const q = x + Math.round(S((y + i * 2 + p) * 0.9) * 1.6); if ((y + p + i) % 5 !== 4 && !b.get(q, y + 1)) b.set(q, y + 1, y & 1 ? '#ffffff' : '#d8e0f0'); } return b; };
   const xic = (m, cor, foam, R2 = 1) => { m.part(); m.limb(0, 3.4, 0, 0, 7, 0, 3.4 * R2, 4.8 * R2, cor, { paint: (h, x, y) => (h >= 1 && y > 0.1 ? false : null) }); m.part(); m.cyl(0, 7.4, 0, 4.9 * R2, 0.9, 'y', OU, OU, { seg: 18 }); m.cyl(0, 7.8, 0, 4.2 * R2, 0.6, 'y', foam, foam, { seg: 18 }); m.part(); for (let k = 0; k < 7; k++) { const a = -1.4 + k * 0.42, b = a + 0.42; m.limb(4.6 * R2 + CO(a) * 2.6, 5 + S(a) * 2.6, 0, 4.6 * R2 + CO(b) * 2.6, 5 + S(b) * 2.6, 0, 0.8, 0.8, cor, { id: m.pid }); } m.part(); m.ball(0, 1.2, 0, [8 * R2, 1.1, 7 * R2], cor); };
   const CF = mat(R('#1e0c08', '#3e1c10', '#6a3418'), { prio: 1.2 }), ESPU = mat(R('#c89a70', '#f0d8b0', '#fff8ec', '#ffffff'), { dither: 0.8 }), PXI = mat(R('#1a0c1c', '#3c1830', '#6a2440', '#a83a4c', '#f07a68'), { gloss: 0.5 }), AZL = mat(X.azul, { gloss: 0.5 });
-  def('expresso', () => [0, 1, 2, 3].map(i => com(fuma(KA.photo(m => xic(m, PXI, CF), { w: 42, h: 42, ox: 19, oy: 38, s: 2, ss: 2, pitch: 24 }), i, [[14, 0], [22, 2]]), 0.0125)));
-  def('cappuccino', () => [0, 1, 2, 3].map(i => com(fuma(KA.photo(m => { xic(m, AZL, ESPU, 1.25); m.part(); m.ball(0, 8.6, 0, [5, 2.4, 5], ESPU); m.ball(1.4, 10, 1, [2.4, 1.6, 2.4], ESPU); for (let k = 0; k < 6; k++) m.ball(CO(k * 2) * 2.6, 10.4 - (k % 3) * 0.4, S(k * 2) * 2.6 + 0.6, 0.5, SC(['#8a4a20'], 0.4)); }, { w: 54, h: 50, ox: 24, oy: 46, s: 2, ss: 2, pitch: 24 }), i, [[17, 0], [27, 2]]), 0.0125)));
-  def('garrafao', () => [0, 1, 2, 3].map(i => com(fuma(KA.photo(m => { xic(m, mat(PAL.white, { gloss: 0.3 }), CF); }, { w: 42, h: 42, ox: 19, oy: 38, s: 2, ss: 2, pitch: 24 }), i, [[14, 0], [22, 2]]), 0.0125)));
+  defPartes('expresso', [0, 1, 2, 3].map(i => () => com(fuma(KA.photo(m => xic(m, PXI, CF), { w: 42, h: 42, ox: 19, oy: 38, s: 2, ss: 2, pitch: 24 }), i, [[14, 0], [22, 2]]), 0.0125)));
+  defPartes('cappuccino', [0, 1, 2, 3].map(i => () => com(fuma(KA.photo(m => { xic(m, AZL, ESPU, 1.25); m.part(); m.ball(0, 8.6, 0, [5, 2.4, 5], ESPU); m.ball(1.4, 10, 1, [2.4, 1.6, 2.4], ESPU); for (let k = 0; k < 6; k++) m.ball(CO(k * 2) * 2.6, 10.4 - (k % 3) * 0.4, S(k * 2) * 2.6 + 0.6, 0.5, SC(['#8a4a20'], 0.4)); }, { w: 54, h: 50, ox: 24, oy: 46, s: 2, ss: 2, pitch: 24 }), i, [[17, 0], [27, 2]]), 0.0125)));
+  defPartes('garrafao', [0, 1, 2, 3].map(i => () => com(fuma(KA.photo(m => { xic(m, mat(PAL.white, { gloss: 0.3 }), CF); }, { w: 42, h: 42, ox: 19, oy: 38, s: 2, ss: 2, pitch: 24 }), i, [[14, 0], [22, 2]]), 0.0125)));
   def('figura', () => { const L = KA.item.frames('figurinha'); return L.map(q => { const b = q.scale(2); b.un = 0.0092; return b; }); });
   // projéteis: café, espuma e o que jogam na gente (com contorno quente: é perigo)
   def('gota', () => [0, 1, 2, 3].map(i => { const b = new Bmp(22, 22, 11, 11), r = R('#2a100a', '#5a2814', '#94501f', '#d08a3c', '#ffe0a0'); for (let k = 0; k < 5; k++) { const a = i * 1.57 + k * 1.3, q = 5 + (k % 3) * 1.8; b.ball(11 + CO(a) * q, 11 + S(a) * q, 1.6, 1.6, r); } b.ball(11, 11, 5.4 + (i & 1), 6 - (i & 1), r); b.ellipse(9, 8.4, 1.4, 1, '#fff4d8'); b.outline('#1a0808'); return com(b, 0.0095); }));
@@ -535,7 +546,7 @@
   def('rato', () => [0, 1, 2, 3].map(i => com(brasa(KA.photo(m => { m.push().rx(24); m.part(); m.ball(0, 0, 0, [3.2, 2.2, 4.6], mat(R('#8a8aa8', '#c8c8e0', '#ffffff'), { gloss: 0.4 }), { paint: (x, y, z) => (Math.abs(x) < 0.09 && z > 0.1 ? PRT : z < -0.2 && Math.abs(z + 0.3) < 0.08 ? PRT : null) }); m.ball(0, 2, 2, 0.8, vm); m.part(); m.limb(0, 0, -4.6, 1.5, 0.6, -8, 0.5, 0.5, PRT, { id: m.pid }); m.limb(1.5, 0.6, -8, -1.4, 0, -11, 0.5, 0.4, PRT, { id: m.pid }); m.pop(); }, { w: 40, h: 40, ox: 20, oy: 20, s: 2, ss: 2, yaw: i * 90 + 20 })), 0.0098)));
   def('centavo', () => [0, 1, 2, 3].map(i => com(brasa(KA.photo(m => { const K = mat(R('#4a1810', '#8a3c1c', '#c8703a', '#ffb070', '#ffe8c0'), { gloss: 0.5 }); m.cyl(0, 0, 0, 5.4, 2, 'z', K, K, { seg: 20, capPaint: (x, y) => (Math.hypot(x, y) > 4 && Math.hypot(x, y) < 4.7 ? PRT : Math.abs(x) < 0.7 && Math.abs(y) < 2.6 ? PRT : null) }); }, { w: 30, h: 30, ox: 15, oy: 15, s: 2, ss: 2, yaw: [0, 45, 80, 135][i], lines: false })), 0.0088)));
   def('folha', () => [0, 1, 2, 3].map(i => com(brasa(KA.photo(m => { m.part(); m.box(0, 0, 0, 8.4, 11, 0.6, br, { paint: (x, y) => (Math.abs(((y + 9) % 2.4) - 1.2) < 0.4 && Math.abs(x) < 3 ? SC(['#7a86a8'], 0.4) : null) }); }, { w: 44, h: 44, ox: 22, oy: 22, s: 2, ss: 2, yaw: [30, -40, 20, -60][i], pitch: [30, 60, -30, 10][i], roll: i * 80 })), 0.0105)));
-  def('letraZ', () => [0, 1, 2].map(i => { const b = KA.big('Z', { h: 34, th: 0.3, lw: 2, fill: [['#ffffff', '#e8d8ff', '#b088f8', '#7a4ae0'], ['#ffffff', '#ffe0ff', '#e890f0', '#a84ac8'], ['#ffffff', '#ffe0e0', '#ff9a90', '#e04a60']][i], ext: ['#4a2a98', '#2a1460'], line: '#1a0a3a' }); return com(b, 0.0115); }));
+  defPartes('letraZ', [0, 1, 2].map(i => () => { const b = KA.big('Z', { h: 34, th: 0.3, lw: 2, fill: [['#ffffff', '#e8d8ff', '#b088f8', '#7a4ae0'], ['#ffffff', '#ffe0ff', '#e890f0', '#a84ac8'], ['#ffffff', '#ffe0e0', '#ff9a90', '#e04a60']][i], ext: ['#4a2a98', '#2a1460'], line: '#1a0a3a' }); return com(b, 0.0115); }));
   def('zinho', () => com(KA.big('Z', { h: 9, th: 0.24, lw: 1, fill: ['#ffffff', '#c8b0ff', '#8a68e8'], line: '#1a0a3a' }), 0.0105));
   // respingo de café e de espuma, mancha, halo de luz, vapor e bolha do nariz
   const resp = (rp, sd) => () => [0, 1, 2, 3, 4].map(i => { const b = new Bmp(56, 56, 28, 28), r = U.rng(sd), k = i / 4; for (let q = 0; q < 16; q++) { const a = r() * TAU, l = 0.4 + r() * 0.6, d = 24 * Math.pow(k, 0.6) * l, s = (5.6 - k * 4.4) * (0.6 + r() * 0.6); if (s > 0.5) b.ball(28 + CO(a) * d, 28 + S(a) * d + k * k * 10, s, s, rp); } if (i < 2) b.ball(28, 28, 11 - i * 4, 10 - i * 4, rp); b.outline(C.mix(rp[0], PAL.out, 0.5)); return com(b, 0.0125); });
@@ -556,7 +567,6 @@
   /* =========================================================
      8. MÃOS DO KINHU E PAINEL
      ========================================================= */
-  const PEL = mat(R('#8a5234', '#a8683e', '#c4814c'), { noLine: true, amb: 0.12 }), pelo = (h, x, y, z) => { const a = Math.floor(Math.atan2(y, z) * 11), k = U.hash2(a, 3, 5); return h > 0.12 && h < 0.8 && U.hash2(a, Math.floor(h * 15 + k * 7), 8) > 0.8 && (h * 15 + k * 7) % 1 < 0.6 ? PEL : null; };
   const UNH = mat(R('#d89a80', '#ffd8c4', '#fff0e8'), { prio: 1.5, noLine: true, amb: 0.1 }), LRJ = HM.shirt, RLG = mat(R('#12121c', '#2a2a3c', '#4a4a64', '#7878a0'), { gloss: 0.4 });
   // dedo que passa por uma lista de pontos
   const dedo = (m, P, r0, r1, unha) => { m.part(); const id = m.pid; for (let i = 0; i + 1 < P.length; i++) { const a = r0 + ((r1 - r0) * i) / (P.length - 1), b = r0 + ((r1 - r0) * (i + 1)) / (P.length - 1); m.limb(...P[i], ...P[i + 1], a, b, HM.skin, { id }); } if (unha) { const e = P[P.length - 1]; m.ball(e[0] + unha[0], e[1] + unha[1], e[2] + unha[2], [r1 * 0.72, r1 * 0.6, r1 * 0.4], UNH, { id }); } };
@@ -565,9 +575,9 @@
   const maoGarrafa = tilt => m => {
     const [wx, wy] = rot2(14.5, 9, tilt), dx = tilt * 0.03, dy = tilt * 0.13; m.push().tr(dx, dy, 0).rz(tilt); termicaM(m, tilt > 0);
     m.part(); m.ball(12.4, 12.4, 1.6, [3.7, 5.4, 3.7], HM.skin); for (let i = 0; i < 4; i++) { const y = 16.4 - i * 2.55; dedo(m, [[12.6, y, -1.4], [9, y + 0.2, -3.3], [6.2, y, -1.6], [6.1, y, 1.2]], 1.55, 1.25); } dedo(m, [[12.8, 15, 4], [10.2, 18, 3.8], [7.4, 18.8, 2.4]], 1.9, 1.5, [0, 0.5, 1.1]); m.pop();
-    m.part(); m.limb(wx + dx, wy + dy, 3.4, 31, -16, 14, 3.5, 5, HM.skin, { paint: pelo }); m.part(); m.limb(27.5, -12, 12.4, 44, -32, 20, 6.6, 8.4, LRJ); m.part(); m.limb(26.6, -10.8, 12, 28.6, -13.4, 13, 7.1, 7.1, mat(R('#6a2408', '#a84c0c', '#e07818', '#ffa038'), { dither: 0.4 }));
+    m.part(); m.limb(wx + dx, wy + dy, 3.4, 31, -16, 14, 3.5, 5, HM.skin); m.part(); m.limb(27.5, -12, 12.4, 44, -32, 20, 6.6, 8.4, LRJ); m.part(); m.limb(26.6, -10.8, 12, 28.6, -13.4, 13, 7.1, 7.1, mat(R('#6a2408', '#a84c0c', '#e07818', '#ffa038'), { dither: 0.4 }));
   };
-  def('garrafa', () => [0, 34, 74].map(t => KA.photo(maoGarrafa(t), { w: 236, h: 190, ox: 122, oy: 128, s: 3.6, ss: 2, yaw: -8, pitch: 8, trim: true })));
+  defPartes('garrafa', [[0, 160, 46], [34, 190, 76], [74, 236, 122]].map(([t, w, ox]) => () => KA.photo(maoGarrafa(t), { w, h: 190, ox, oy: 128, s: 3.6, ss: 2, yaw: -8, pitch: 8, trim: true })));
   // tronco de cone (copos): y0 embaixo, y1 em cima
   const cone = (m, y0, r0, y1, r1, ma, o = {}) => { const q = o.seg || 22, dr = (r0 - r1) / (y1 - y0); for (let i = 0; i < q; i++) { const a = (i / q) * TAU, b = ((i + 1) / q) * TAU, P = (t, y, r) => [CO(t) * r, y, S(t) * r], N = t => [CO(t), dr, S(t)]; m.quad(P(a, y0, r0), P(a, y1, r1), P(b, y1, r1), P(b, y0, r0), ma, { n: [N(a), N(a), N(b), N(b)], two: true, paint: o.paint }); } };
   const PPL = mat(R('#9aa0c0', '#ccd2e6', '#f0f2fc', '#ffffff'), { gloss: 0.15, dither: 0.4 }), FXV = mat(R('#7a0c18', '#c01c2c', '#f04848', '#ff9088'), { dither: 0.3 }), CFL = mat(R('#1e0c08', '#4a2010', '#8a4a20', '#d89a50'), { gloss: 0.5, shine: 8, dither: 0.6 }), DNT = mat(R('#8a90b0', '#c8cee0', '#f0f2fc'), { amb: -0.1 });
@@ -583,10 +593,10 @@
     m.push().tr(0, pose ? 5 : 0, 0).rx(tx); VASO[tipo](m, cheio); m.part(); m.ball(-6.4 * rr - 0.4, 4.8, 1.6, [3.2, 5, 3.6], HM.skin);
     for (let i = 0; i < 4; i++) { const y = 9.2 - i * 2.35; if (tipo === 'expresso' && i === 3) { dedo(m, [[-7, y, 0], [-5.4, y - 1, 5], [-1, y + 0.6, 8.6]], 1.4, 1.1, [0.3, 0, 0.9]); continue; } dedo(m, [[-6.6 * rr, y, -2], [-2.6 * rr, y, -5.4 * rr], [3 * rr, y - 0.2, -4.6 * rr], [5.4 * rr, y - 0.3, -1], [5.2 * rr, y - 0.3, 1.6]], 1.5, 1.2, [0.7, 0.1, 0.9]); }
     dedo(m, [[-6.6 * rr, 6.4, 4], [-3.4 * rr, 7.6, 5.6 * rr], [0.6 * rr, 7.4, 5.9 * rr]], 1.9, 1.45, [0.2, 0.3, 1.2]); m.pop();
-    m.part(); m.limb(-8.6 * rr, wy, wz, -25, -22, 15, 3.4, 5, HM.skin, { paint: pelo }); m.part(); m.limb(-12.6, -5.6, 6.8, -15.2, -8.6, 8.2, 4.35, 4.5, RLG); m.part(); m.box(-12.6, -5.2, 11.4, 4.6, 3.8, 1.4, RLG); m.box(-12.6, -5.2, 12.2, 3.4, 2.4, 0.4, SC(['#ff6a50', '#ffb0a0'], 0.5));
+    m.part(); m.limb(-8.6 * rr, wy, wz, -25, -22, 15, 3.4, 5, HM.skin); m.part(); m.limb(-12.6, -5.6, 6.8, -15.2, -8.6, 8.2, 4.35, 4.5, RLG); m.part(); m.box(-12.6, -5.2, 11.4, 4.6, 3.8, 1.4, RLG); m.box(-12.6, -5.2, 12.2, 3.4, 2.4, 0.4, SC(['#ff6a50', '#ffb0a0'], 0.5));
     m.part(); m.limb(-22, -18.4, 13, -38, -36, 20, 6.6, 8.4, LRJ); m.part(); m.limb(-21, -17.2, 12.4, -23, -19.6, 13.4, 7.1, 7.1, mat(R('#6a2408', '#a84c0c', '#e07818', '#ffa038'), { dither: 0.4 }));
   };
-  for (const t of ['cafe', 'expresso', 'cappuccino']) def('copo:' + t, () => [KA.photo(maoCopo(t, 0, true), { w: 190, h: 190, ox: 130, oy: 100, s: 3.6, ss: 2, yaw: 6, pitch: 20, trim: true }), KA.photo(maoCopo(t, 1, false), { w: 190, h: 190, ox: 130, oy: 110, s: 3.6, ss: 2, yaw: 6, pitch: 8, trim: true })]);
+  for (const t of ['cafe', 'expresso', 'cappuccino']) defPartes('copo:' + t, [() => KA.photo(maoCopo(t, 0, true), { w: 190, h: 190, ox: 130, oy: 100, s: 3.6, ss: 2, yaw: 6, pitch: 20, trim: true }), () => KA.photo(maoCopo(t, 1, false), { w: 190, h: 190, ox: 130, oy: 110, s: 3.6, ss: 2, yaw: 6, pitch: 8, trim: true })]);
   def('copoVazio', () => KA.photo(maoCopo('cafe', 0, false), { w: 190, h: 190, ox: 130, oy: 100, s: 3.6, ss: 2, yaw: 6, pitch: 20, trim: true }));
   // jato de café visto de trás (o clarão da "arma"): 4 quadros
   def('jato', () => [0, 1, 2, 3].map(i => { const b = new Bmp(110, 90, 55, 80), r = U.rng(3 + i), rp = R('#3a180c', '#74381a', '#b46c2c', '#eab264', '#fff0c8'), k = i / 3; for (let q = 0; q < 22; q++) { const t = r(), a = (r() - 0.5) * (1 - t * 0.5), y = 78 - (18 + t * 62) * (0.45 + k * 0.62), x = 55 + a * 60 * (0.4 + k * 0.7), s = (1 - k * 0.62) * (9 - t * 6.4) * (0.6 + r() * 0.5); if (s > 0.8) b.ball(x, y, s * 0.9, s, rp); } b.outline('#1a0808'); return b; }));
@@ -595,7 +605,7 @@
   const RF = { n0: [0, { mouth: 'smile' }], n1: [-26, { mouth: 'smile', look: [-0.9, 0] }], n2: [26, { mouth: 'smile', look: [0.9, 0] }], c0: [0, { mouth: 'sad', eyes: 'half', brow: 0.9 }], c1: [-20, { mouth: 'o', eyes: 'half', brow: 0.9 }], c2: [20, { mouth: 'sad', eyes: 'half', brow: 0.9 }], dor: [10, { mouth: 'scream', eyes: 'x' }], feliz: [0, { mouth: 'grin', eyes: 'happy' }], grito: [0, { mouth: 'scream', eyes: 'wide', brow: 0.8 }], sono: [8, { mouth: 'o', eyes: 'closed' }], raiva: [0, { mouth: 'grit', eyes: 'angry', brow: -1 }], susto: [0, { mouth: 'o', eyes: 'wide', brow: 0.7 }] };
   for (const k in RF) def('rosto:' + k, () => KA.human.head(LK.kinhu, RF[k][1], { w: 42, h: 32, s: 1.55, ox: 21, oy: 16, yaw: RF[k][0], ss: 3 }));
   F5.rostos = Object.keys(RF);
-  def('digitos', () => { const L = []; for (let i = 0; i < 10; i++) L.push(KA.big(String(i), { h: 15, th: 0.23, lw: 1, fill: ['#fffbe0', '#ffe070', '#ffb020', '#e87010'], ext: ['#7a3008'] })); return L; });
+  def('digitos', () => { const L = []; for (let i = 0; i < 10; i++) L.push(KA.big(String(i), { h: 13, th: 0.24, lw: 1, fill: ['#fffbe0', '#ffe070', '#ffb020', '#e87010'], ext: ['#7a3008'] }).trim().anchor(0, 0)); return L; });
   // barra de baixo, 384x36
   def('barra', () => {
     const b = new Bmp(384, 36), rp = R('#14122e', '#221f4a', '#353168', '#4d4888', '#6e68ac', '#9c98d0'); face(b, 0, 0, 384, 36, rp, 0.62, 0.3, { rx: 0, tex: (x, y) => (U.noise(x / 24, y * 0.9, 4) - 0.5) * 0.16 }); b.rect(0, 0, 384, 1, PAL.out); b.rect(0, 1, 384, 1, X.ouro[4]); b.rect(0, 2, 384, 1, X.ouro[2]); b.rect(0, 3, 384, 1, X.ouro[0]); b.rect(0, 35, 384, 1, rp[0]);
@@ -614,7 +624,11 @@
 
   KA.phases[4].figs = [{ nome: 'GARRAFA TÉRMICA', desc: 'Café de verdade. Proibido pela diretoria.' }, { nome: 'CADEIRA TURBINADA', desc: 'De zero ao bebedouro em três segundos.' }, { nome: 'CARNEIRINHO Nº 3', desc: 'O 1 e o 2 pediram demissão.' }];
 
-  // tarefas de pré-carga
-  F5.artes = ['cidade', 'sonho', 'carneiro', 'planta', 'bebedouro', 'lixeira', 'cuidado', 'cadeira', 'monitor', 'copiadora0', 'copiadora1', 'copiadora2', 'ponto', 'pontoOk', 'caldeira', 'cerca', 'cartaoA', 'cartaoY', 'expresso', 'cappuccino', 'garrafao', 'figura', 'gota', 'espuma', 'rato', 'centavo', 'folha', 'letraZ', 'zinho', 'respingo', 'respEspuma', 'respZ', 'respLa', 'mancha', 'halo', 'haloV', 'haloR', 'haloG', 'haloA', 'vapor', 'bolha', 'pena', 'garrafa', 'copo:cafe', 'copo:expresso', 'copo:cappuccino', 'copoVazio', 'jato', ...F5.rostos.map(k => 'rosto:' + k), 'digitos', 'barra', 'icoCafe', 'cracha', 'mira', 'icoAzul', 'icoAmar', 'icoExp', 'icoCap'].map(n => 'f5:' + n);
-  F5.tarefas = () => [...TEX.map((t, i) => () => F5.montaTex(i)), ...Object.keys(PL).map(n => () => F5.placa(n)), ...KA.art.preload(F5.artes), ...F5.gente(), ...F5.chefeTarefas()];
+  // carga: o básico na tela de carregamento, uma parte (lotes 5 e 6) enquanto Kinhu abre os olhos, o fim da luta (lote 7) durante a apresentação do chefe e o resto durante a viagem de elevador
+  const BASICO = ['planta', 'cadeira', 'ponto', 'figura', 'gota', 'zinho', 'respingo', 'mancha', 'halo', 'haloV', 'haloR', 'haloG', 'haloA', 'vapor', 'garrafa', 'copo:cafe', 'copoVazio', 'jato', ...F5.rostos.map(k => 'rosto:' + k), 'digitos', 'barra', 'icoCafe', 'mira', 'icoAzul', 'icoAmar'];
+  const LOTE = { 1: ['cidade', 'bebedouro', 'lixeira', 'monitor', 'cartaoA'], 2: ['cidade', 'bebedouro', 'cartaoY', 'rato'], 3: ['copiadora0', 'copiadora1', 'copiadora2', 'folha', 'centavo', 'rato'], 6: [], 5: ['copo:cappuccino', 'copo:expresso', 'pontoOk', 'expresso', 'cappuccino', 'garrafao', 'espuma', 'respEspuma', 'icoExp', 'icoCap'], 4: ['sonho', 'caldeira', 'respLa', 'bolha', 'pena'], 7: ['carneiro', 'cerca', 'letraZ', 'respZ', 'cracha'] }, POVO = { 1: 'je', 6: 'abm', 2: 'abtcgme', 3: 'abtcf', 4: 'm' };
+  const emPartes = L => KA.art.preload(L.flatMap(q => [...(PARTES[q] || []), q]).map(q => 'f5:' + q));
+  F5.artes = [...new Set([...BASICO, ...Object.values(LOTE).flat()])].map(n => 'f5:' + n); F5.pronto = new Set();
+  F5.lote = n => (F5.pronto.has(n) ? [] : [...emPartes(LOTE[n]), ...(POVO[n] ? F5.gente(POVO[n]) : []), ...(n === 4 ? [...F5.chefeTarefas(), ...F5.SLIDES.map((_, i) => () => F5.slide(i))] : []), () => F5.pronto.add(n)]);
+  F5.tarefas = (n, resto, texs) => [...texs.map(t => () => F5.id(t)), ...Object.keys(PL).map(q => () => F5.placa(q)), ...emPartes(BASICO), ...F5.lote(n), ...(n === 1 && resto ? F5.lote(6) : []), ...(n > 1 || resto ? F5.lote(5) : [])];
 })(typeof window !== 'undefined' ? window : globalThis);

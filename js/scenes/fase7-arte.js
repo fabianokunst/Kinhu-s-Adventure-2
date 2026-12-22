@@ -31,7 +31,7 @@
   // cada coluna da tela: em que ângulo o raio encosta no cilindro de raio r (perto e longe) e com que escala
   const tabs = new Map();
   function tab(r) {
-    let t = tabs.get(r); if (t) return t;
+    r = Math.round(r * 2) / 2; let t = tabs.get(r); if (t) return t; // de meio em meio: as letras usam muitos raios e a memória não pode crescer
     t = { r, n: new Float32Array(W), sn: new Float32Array(W), f: new Float32Array(W), sf: new Float32Array(W), x0: W, x1: -1 };
     for (let x = 0; x < W; x++) {
       const X = x + 0.5 - CX, ph = Math.atan(X / F), p = (DC * sin(ph)) / r; if (abs(p) >= 1) continue;
@@ -64,6 +64,11 @@
     c = sh(c, r, gg, b); for (let y = y0, di = y0 * W + x; y < y1; y++, di += W) fb[di] = c;
   }
 
+  // Na curva a tela pula colunas da textura, e uma haste de letra sumia inteira. T.meio guarda cada coluna
+  // misturada com a vizinha; ela só entra nas colunas da tela em que haveria pulo (o resto continua nítido).
+  const mistura = (a, c) => (a >>> 24 === 255 && c >>> 24 === 255 ? (0xff000000 | ((((a & 0xfe00fe) >>> 1) + ((c & 0xfe00fe) >>> 1)) & 0xff00ff) | ((((a & 0xfe00) >>> 1) + ((c & 0xfe00) >>> 1)) & 0xff00)) >>> 0 : a);
+  const meio = b => { if (b._meio) return b._meio; const n = new Bmp(b.w, b.h), w = b.w; for (let y = 0; y < b.h; y++) { const r = y * w; for (let x = 0; x < w; x++) n.px[r + x] = mistura(b.px[r + x], b.px[r + (x + 1 === w ? 0 : x + 1)]); } return (b._meio = n); };
+
   const T = KA.torre = {
     P, RH, R, RO, RI, DC, F, EYE, CX, TW, TWI, KV, KVI, ZT, tab, li, sh, LR, LG, LB,
     cx: 0, cy: 0, ew: 0,                    // câmera: x desenrolado no centro, y do mundo no topo da tela, y do mundo na altura do olho
@@ -89,11 +94,11 @@
       const base = o.base === undefined ? 1e9 : o.base, ew = T.ew, rot = T.cx / P; let gr = o.glintC || 0xffa0e0ff; const g0 = gr & 255, g1 = (gr >>> 8) & 255, g2 = (gr >>> 16) & 255;
       for (let x = tR.x0; x <= tR.x1; x++) {
         const s = tR.sn[x], is = 1 / s, th = tR.n[x], uf = U.mod(rot + th / TAU, 1), si = tI.sn[x] || s, isi = 1 / si, ui = U.mod(rot + (tI.sn[x] ? tI.n[x] : th * 1.1) / TAU, 1);
-        const at = abs(th), mip = at > 1.06 ? 2 : at > 0.74 ? 1 : 0, gl = GL[li(th)], kx = x * 4;
+        const at = abs(th), mip = at > 1.06 ? 2 : at > 0.74 ? 1 : 0, pula = !mip && x < tR.x1 && floor((rot + tR.n[x + 1] / TAU) * TW) - floor((rot + th / TAU) * TW) > 1, gl = GL[li(th)], kx = x * 4;
         for (const S of secs) {
           let ya = EYE + (S.y0 - ew) * s, yb = EYE + (min(S.y1, base) - ew) * s; if (yb <= 0 || ya >= H) continue;
           const y0 = ya < 0 ? 0 : Math.ceil(ya - 0.5), y1 = yb > H ? H : Math.ceil(yb - 0.5); if (y0 >= y1) continue;
-          const t = S.out.mips[mip], tw = t.w, thh = t.h, px = t.px, u = floor((uf * (TW / S.out.w) % 1) * tw), I = S.inn, dv = is * KV; let v = U.mod((y0 + 0.5 - ya) * dv + (S.v0 || 0), thh), di = y0 * W + x;
+          const t = pula ? S.out._meio : S.out.mips[mip], tw = t.w, thh = t.h, px = t.px, u = floor((uf * (TW / S.out.w) % 1) * tw), I = S.inn, dv = is * KV; let v = U.mod((y0 + 0.5 - ya) * dv + (S.v0 || 0), thh), di = y0 * W + x;
           if (!I) { for (let y = y0; y < y1; y++, di += W) { const c = px[(v | 0) * tw + u], q = kx + (y & 3); if (c) fb[di] = sh(c, kR[q], kG[q], kB[q]); v += dv; if (v >= thh) v -= thh; } continue; }
           const iw = I.w, ih = I.h, ip = I.px, u2 = floor((ui * (TWI / iw) % 1) * iw), dvi = isi * KVI, on = S.glow === undefined ? 1 : S.glow, ek = (150 + 130 * on) | 0; let vi = U.mod(((y0 + 0.5 - EYE) * isi + ew - S.y0) * KVI, ih);
           const ed = max(0.35, 1 - at * 0.5), ir = (kR[kx] * 0.62 * ed) | 0, ig = (kG[kx] * 0.62 * ed) | 0, ib = (kB[kx] * 0.7 * ed) | 0, ee = (ek * ed) | 0;
@@ -114,7 +119,7 @@
     shadow(x, w, y, h, k = 0.45, skew = 0) {
       const a0 = T.ang(x) - w / 2 / RH, a1 = a0 + w / RH; if (a1 < -1.3 || a0 > 1.3) return;
       for (let i = tR.x0; i <= tR.x1; i++) {
-        const th = tR.n[i], s = tR.sn[i], yy = EYE + (y - T.ew) * s, hh = h * s; if (yy > H || yy + hh < 0) continue;
+        const th = tR.n[i], s = tR.sn[i], yy = EYE + (y - T.ew) * s, hh = h * s; if (yy > H || yy + hh < 0 || (!skew && (th < a0 || th > a1))) continue;
         for (let j = max(0, floor(yy)); j < min(H, yy + hh); j++) { const t = (j - yy) / hh, q = th - skew * t; if (q < a0 || q > a1) continue; if ((1 - t) * 16 * k * 2 > B4[(j & 3) * 4 + (i & 3)]) { const di = j * W + i; fb[di] = g.mulPx(fb[di], 150); } }
       }
     },
@@ -146,7 +151,7 @@
           // face da frente (curva) ou lateral (reta)
           if (front) {
             const kr = lit ? max(LR[i] * m, 256 * lit) : LR[i] * m, kg = lit ? max(LG[i] * m, 256 * lit) : LG[i] * m, kb = lit ? max(LB[i] * m, 256 * lit) : LB[i] * m;
-            if (fr && fr.px) { const uu = full ? U.mod((th * RH + T.cx) / (fr.uw || fr.w), 1) : (U.angDiff(c, th) + hw) / wu; vspan(x, EYE + (yT + fy) * sA, EYE + (yT + fy + fh) * sA, fr.px, fr.w, fr.h, uu * fr.w, 0, fr.h, kr, kg, kb); } else if (fr) cspan(x, tA, bA, fr, kr, kg, kb);
+            if (fr && fr.px) { const uu = full ? U.mod((th * RH + T.cx) / (fr.uw || fr.w), 1) : (U.angDiff(c, th) + hw) / wu; const uw = uu * fr.w, du = x < t1.x1 ? ((t1.n[x + 1] - t1.n[x]) * RH * fr.w) / (full ? fr.uw || fr.w : o.w) : 0; vspan(x, EYE + (yT + fy) * sA, EYE + (yT + fy + fh) * sA, floor(uw + du) - floor(uw) > 1 ? meio(fr).px : fr.px, fr.w, fr.h, uw, 0, fr.h, kr, kg, kb); } else if (fr) cspan(x, tA, bA, fr, kr, kg, kb);
           } else if (sd !== null) {
             const j = li(pos ? th - PI / 2 : th + PI / 2), q = lit ? 200 : 0, kr = max(q, LR[j] * m * 0.86), kg = max(q, LG[j] * m * 0.86), kb = max(q, LB[j] * m * 0.9);
             if (sd && sd.px) vspan(x, EYE + (yT + (o.sy || 0)) * sA, EYE + (yT + (o.sy || 0) + (o.shh || o.h)) * sA, sd.px, sd.w, sd.h, ((rA - r0) / (r1 - r0)) * sd.w, 0, sd.h, kr, kg, kb); else if (sd) cspan(x, tA, bA, sd, kr, kg, kb);
@@ -158,11 +163,12 @@
        x = centro, y = topo no mundo, w,h = tamanho no mundo. o = { lit, k (escurece), alpha, add, mono, back: true (lado de trás) } */
     shell(b, x, y, w, h, r = R, o = {}) {
       const t = r === R ? tR : tab(r), c = T.ang(x), hw = w / 2 / RH, px = b.px, bw = b.w, bh = b.h, lit = o.lit || 0, K = o.k === undefined ? 1 : o.k, far = !!o.back, N = far ? t.f : t.n, SC = far ? t.sf : t.sn, al = o.alpha === undefined ? 256 : (o.alpha * 256) | 0, add = o.add, mono = o.mono ? C.of(o.mono) : 0;
-      if (!far && abs(c) - hw > 1.75) return;
-      for (let i = t.x0; i <= t.x1; i++) {
+      if (!far && abs(c) - hw > 1.75) return; let i0 = t.x0, i1 = t.x1;
+      if (!far) { let a = i0, b = i1 + 1; while (a < b) { const m = (a + b) >> 1; if (N[m] < c - hw) a = m + 1; else b = m; } i0 = a; b = i1 + 1; while (a < b) { const m = (a + b) >> 1; if (N[m] < c + hw) a = m + 1; else b = m; } i1 = a - 1; } // só as colunas da figura
+      for (let i = i0; i <= i1; i++) {
         if (r > R && far && tR.sn[i] > 0) continue; const d = U.angDiff(c, N[i]); if (d < -hw || d >= hw) continue; const s = SC[i], ya = EYE + (y - T.ew) * s, yb = ya + h * s; if (yb < 0 || ya > H) continue;
-        const u = min(bw - 1, floor(((d + hw) / (2 * hw)) * bw)), y0 = ya < 0 ? 0 : Math.ceil(ya - 0.5), y1 = yb > H ? H : Math.ceil(yb - 0.5), dv = bh / (yb - ya); let v = (y0 + 0.5 - ya) * dv, di = y0 * W + i; const q = li(N[i]), m = K * (far ? 1 - T.back : 1), kr = max(LR[q] * m, 256 * lit) | 0, kg = max(LG[q] * m, 256 * lit) | 0, kb = max(LB[q] * m, 256 * lit) | 0;
-        for (let j = y0; j < y1; j++, di += W, v += dv) { let e = px[(v >= bh ? bh - 1 : v | 0) * bw + u]; if (!e) continue; if (mono) e = mono; const a = (e >>> 24 === 255 ? al : ((e >>> 24) * al) >> 8); e = sh(e, kr, kg, kb); fb[di] = add ? g.addPx(fb[di], e, a) : a >= 255 ? e : g.mixPx(fb[di], e, a); }
+        const u = min(bw - 1, floor(((d + hw) / (2 * hw)) * bw)), pula = !mono && u + 1 < bw && i < i1 && floor(((d + N[i + 1] - N[i] + hw) / (2 * hw)) * bw) - u > 1, y0 = ya < 0 ? 0 : Math.ceil(ya - 0.5), y1 = yb > H ? H : Math.ceil(yb - 0.5), dv = bh / (yb - ya); let v = (y0 + 0.5 - ya) * dv, di = y0 * W + i; const q = li(N[i]), m = K * (far ? 1 - T.back : 1), kr = max(LR[q] * m, 256 * lit) | 0, kg = max(LG[q] * m, 256 * lit) | 0, kb = max(LB[q] * m, 256 * lit) | 0;
+        for (let j = y0; j < y1; j++, di += W, v += dv) { const ie = (v >= bh ? bh - 1 : v | 0) * bw + u; let e = px[ie]; if (!e) continue; if (mono) e = mono; else if (pula) e = mistura(e, px[ie + 1]); const a = (e >>> 24 === 255 ? al : ((e >>> 24) * al) >> 8); e = sh(e, kr, kg, kb); fb[di] = add ? g.addPx(fb[di], e, a) : a >= 255 ? e : g.mixPx(fb[di], e, a); }
       }
     },
     /* ---------- sprite de pé na torre (bicho, item, molas) ----------
@@ -175,7 +181,7 @@
     },
   };
   // versões mais estreitas da textura para as bordas (tira o chiado onde a parede "deita")
-  T.mips = b => { b.mips = [b]; for (let k = 0; k < 2; k++) { const s = b.mips[k], n = new Bmp(s.w >> 1, s.h); for (let y = 0; y < n.h; y++) for (let x = 0; x < n.w; x++) { const i = y * s.w + x * 2, a = s.px[i], c = s.px[i + 1]; n.px[y * n.w + x] = a >>> 24 === 255 && c >>> 24 === 255 ? (0xff000000 | ((((a & 0xfe00fe) >>> 1) + ((c & 0xfe00fe) >>> 1)) & 0xff00ff) | ((((a & 0xfe00) >>> 1) + ((c & 0xfe00) >>> 1)) & 0xff00)) >>> 0 : a; } b.mips.push(n); } return b; };
+  T.mips = b => { b.mips = [b]; meio(b); for (let k = 0; k < 2; k++) { const s = b.mips[k], n = new Bmp(s.w >> 1, s.h); for (let y = 0; y < n.h; y++) for (let x = 0; x < n.w; x++) { const i = y * s.w + x * 2, a = s.px[i], c = s.px[i + 1]; n.px[y * n.w + x] = a >>> 24 === 255 && c >>> 24 === 255 ? (0xff000000 | ((((a & 0xfe00fe) >>> 1) + ((c & 0xfe00fe) >>> 1)) & 0xff00ff) | ((((a & 0xfe00) >>> 1) + ((c & 0xfe00) >>> 1)) & 0xff00)) >>> 0 : a; } b.mips.push(n); } return b; };
 
   /* =========================================================
      2. CÉU, SOL, CIDADE EM MODE 7 E NUVENS
@@ -259,7 +265,7 @@
   T.sky = (m, o) => {
     const hor = m.hor + (o.dy || 0), key = Math.round(m.k * 160) + '|' + hor, haze = m.sky[3], t = o.t || 0, yaw = o.yaw;
     if (key !== skyK) { skyK = key; skyB = new Bmp(8, H); skyB.gradV(0, 0, 8, hor + 6, [[0, m.sky[0]], [0.42, m.sky[1]], [0.8, m.sky[2]], [1, m.sky[3]]], { steps: 26 }); skyB.rect(0, hor + 6, 8, H, haze); skyB.opaque = true; }
-    g.layer(skyB, 0, 0);
+    { const px = skyB.px; for (let y = 0, i = 0; y < H; y++) { const r = y * 8; for (let x = 0; x < W; x++, i++) fb[i] = px[r + (x & 7)]; } } // (mais rápido que g.layer)
     const pan = yaw * PXR;                 // rolagem do panorama
     if (m.k > 0.5) { const a = (m.k - 0.5) * 2; for (const [x, y, c, f] of STARS) { const X = U.mod(x - pan, 2240); if (X >= W || y > hor - 12) continue; const w = 0.55 + 0.45 * sin(t * 0.05 + f); g.px(X, y, c ? '#ffffff' : '#ffd8f0', a * w * (1 - y / hor)); if (c === 2 && w > 0.9 && a > 0.6) { g.px(X + 1, y, '#ffffff', 0.4); g.px(X, y + 1, '#ffffff', 0.4); } } }
     // sol: fica parado no céu; quem gira é a torre
@@ -355,11 +361,14 @@
     }
     return b;
   });
-  KA.art.def('f7:in1', () => { // coloca as pessoas (um quadro só; as que se mexem são desenhadas à parte)
-    const b = KA.art.get('f7:in1a'), L = [[0, 0, 'type', -70, 3], [2, 0, 'drink', 40, 9], [4, 0, 'talk', -40, 12], [5, 1, 'type', 70, 5], [1, 1, 'idle', 180, 20], [3, 2, 'sleep', 60, 14], [6, 2, 'talk', 20, 27], [0, 2, 'idle', -30, 31]];
+  const LIN1 = [[0, 0, 'type', -70, 3], [2, 0, 'drink', 40, 9], [4, 0, 'talk', -40, 12], [5, 1, 'type', 70, 5], [1, 1, 'idle', 180, 20], [3, 2, 'sleep', 60, 14], [6, 2, 'talk', 20, 27], [0, 2, 'idle', -30, 31]];
+  const poeGente1 = L => { // coloca as pessoas (um quadro só), em fatias curtas de carga
+    const b = KA.art.get('f7:in1a');
     for (const [i, j, an, yaw, n] of L) { const s = gente(n, an, yaw, 1.0), sit = an === 'type' || an === 'drink' || an === 'sleep'; if (sit) { ACESO(s); const x = i * 56 + 20, y = Math.round(j * 88.67) + 81; b.rect(x - 6, y - 8, 12, 3, A('#38406a', 254)); b.rect(x - 1, y - 6, 2, 6, A('#20243c', 254)); cola(b, s, x, y + 1); } else cola(b, ACESO(s), i * 56 + 28, Math.round(j * 88.67) + 82); }
     return b;
-  });
+  };
+  KA.art.def('f7:in1b', () => poeGente1(LIN1.slice(0, 1))); KA.art.def('f7:in1c', () => poeGente1(LIN1.slice(1, 4)));
+  KA.art.def('f7:in1', () => { KA.art.get('f7:in1b'); KA.art.get('f7:in1c'); return poeGente1(LIN1.slice(4)); });
   KA.art.def('f7:out1', () => { // esquadrias, parapeitos e vidro com reflexo
     const b = new Bmp(448, AFORA * 3), r = U.rng(8), M = [0, 2, 4, 5, 4, 3, 1].map(i => R_ALU[i]);
     b.fill((x, y) => { const j = y % AFORA, i = x % 64, d = (x * 0.9 + (y % AFORA) * 1.0 + floor(x / 64) * 23) % 96, t = (j - 24) / 68; if (j < 24) return 0; const st = d < 13 || (d > 19 && d < 23); return A(D.pick(LX(['#256a9a', '#3a8cba', '#6cbada', '#b0e4f4']), 0.95 - t * 0.8 + (st ? 0.35 : 0), x, y), st ? 132 : 64 + (1 - t) * 34); });
@@ -394,7 +403,7 @@
   };
   T.plat = (tipo, w) => {
     const k = tipo + '|' + w; let p = platC.get(k); if (p) return p; const br = tipo.endsWith('!'), D0 = TIPOS[br ? tipo.slice(0, -1) : tipo], r = U.rng(w * 31 + tipo.length * 7);
-    p = Object.assign({ h: D0.h, fy: D0.fy || 0, fh: D0.fh || D0.h, lit: D0.lit || 0, r1: D0.r1, w }, D0.mk(w, FW(w), r)); if (br) { racha(p.front, w * 7 + 1, D0.h); if (p.top.px) racha(p.top, w * 3 + 2, p.top.h); }
+    p = Object.assign({ h: D0.h, fy: D0.fy || 0, fh: D0.fh || D0.h, lit: D0.lit || 0, r0: D0.r0, r1: D0.r1, w }, D0.mk(w, FW(w), r)); if (br) { racha(p.front, w * 7 + 1, D0.h); if (p.top.px) racha(p.top, w * 3 + 2, p.top.h); }
     platC.set(k, p); return p;
   };
 
@@ -475,13 +484,21 @@
     const k = ch + tom; let a = letC.get(k); if (a) return a; const Q = tom ? LX(['#0c3a5a', '#1a78b0', '#30b8e8', '#90ecff', '#f0ffff']) : LX(['#5a0c1c', '#a81c2c', '#ec3c38', '#ff8450', '#ffe0a0']), R0 = LET[ch], m = new Bmp(60, 64); for (const [x, y, w, h] of R0) m.rect(x, y, w, h, '#ffffff');
     for (const [x, y] of [[0, 0], [59, 0], [0, 63], [59, 63]]) for (const [i, j] of [[0, 0], [1, 0], [0, 1]]) m.set(x ? x - i : i, y ? y - j : j, 0); const dentro = (x, y, d) => m.get(x, y) && m.get(x - d, y) && m.get(x + d, y) && m.get(x, y - d) && m.get(x, y + d) && m.get(x - d, y - d) && m.get(x + d, y + d) && m.get(x + d, y - d) && m.get(x - d, y + d);
     const f = [0, 1].map(q => { const b = new Bmp(60, 64); b.fill((x, y) => { if (!m.get(x, y)) return 0; if (!dentro(x, y, 1)) return Q[4]; if (!dentro(x, y, 3)) return Q[0]; return D.pick([Q[1], Q[2], Q[3]], 0.95 - y / 70, x, y); }); let n = 0; for (let y = 7; y < 64; y += 8) for (let x = 7; x < 60; x += 8) if (dentro(x, y, 5) && dentro(x + 1, y + 1, 5)) { const on = ((x + y) >> 3) % 2 === q; b.rect(x - 1, y - 1, 4, 4, Q[0]); b.rect(x, y, 2, 2, on ? '#ffffff' : '#ffc860'); if (on) { b.set(x - 1, y, '#fff0b0'); b.set(x + 2, y + 1, '#fff0b0'); b.set(x, y - 1, '#fff0b0'); b.set(x + 1, y + 2, '#fff0b0'); } n++; } return b; });
-    const off = f[0].swap(c => C.mix(C.mix(c, '#2a2448', 0.62), '#000010', 0.12)), c = m.mono(Q[1]); a = { f, off, c, topo: C.of(Q[4]) }; letC.set(k, a); return a;
+    const off = f[0].swap(c => C.mix(C.mix(c, '#2a2448', 0.62), '#000010', 0.12)), c = m.mono(Q[1]), lados = [], seg = q => { const r = []; let i = -1; for (let y = 0; y <= 64; y++) { const v = y < 64 && q(y); if (v && i < 0) i = y; else if (!v && i >= 0) { r.push([i, y]); i = -1; } } return r; };
+    for (let e = 0; e < 60; e++) { const s0 = seg(y => m.get(e, y) && !(e && m.get(e - 1, y))), s1 = seg(y => m.get(e, y) && !(e < 59 && m.get(e + 1, y))); if (s0.length) lados.push({ e, lado: -1, s: s0 }); if (s1.length) lados.push({ e: e + 1, lado: 1, s: s1 }); }
+    a = { f, off, c, lados, cor: C.of(Q[1]), fio: C.of(Q[3]), topo: C.of(Q[4]) }; letC.set(k, a); return a;
   };
+  // lateral de uma haste: plano que vai da parede até a frente da letra, no ângulo A (só fatias deixariam frestas na silhueta)
+  function ladoLetra(a, q, A, y, r1, on) {
+    if ((q.lado < 0 ? A <= 0.01 : A >= -0.01) || abs(A) > 2) return; const sa = sin(A), ca = cos(A), xa = CX + (R * sa * F) / (DC - R * ca), xb = CX + (r1 * sa * F) / (DC - r1 * ca), i0 = max(0, Math.ceil(min(xa, xb) - 0.5)), i1 = min(W, Math.ceil(max(xa, xb) - 0.5)), n = li(A > 0 ? A - 0.9 : A + 0.9), lit = on ? 84 : 0;
+    for (let i = i0; i < i1; i++) { const X = i + 0.5 - CX, r = (X * DC) / (F * sa + X * ca), s = F / (DC - r * ca); if (tR.sn[i] > s + 0.002) continue; const u = (r - R) / (RO - R), k = (on ? 0.62 : 0.34) + u * 0.4, fio = r > r1 - 1.6; for (const [v0, v1] of q.s) cspan(i, EYE + (y + v0 - T.ew) * s, EYE + (y + v1 - T.ew) * s, fio && on ? a.fio : a.cor, max(LR[n] * k, lit), max(LG[n] * k, lit), max(LB[n] * k, lit)); }
+  }
   // desenha a letra com espessura. o = { on, q (quadro das lâmpadas), dy, rot }
   T.letra = (ch, x, y, w, o = {}) => {
     const a = T.letraArte(ch, o.tom || 0), h = 64, on = o.on !== false, an = abs(T.ang(x)); if (an > 1.75) return;
-    const r1 = R + (RO - R) * (o.k === undefined ? 1 : o.k), pas = U.clamp(1.1 / max(0.12, sin(an + 0.16)), 1.2, 8); // de lado as fatias ficam mais juntas
-    for (let r = R + 1; r < r1 - 1; r += pas) T.shell(a.c, x, y, w, h, r, { k: (on ? 0.5 : 0.28) + ((r - R) / (RO - R)) * 0.35, lit: on ? 0.32 : 0 });
+    const r1 = R + (RO - R) * (o.k === undefined ? 1 : o.k), pas = 5.6;
+    if (an < 1.02) for (let r = R + 1; r < r1 - 1; r += pas) T.shell(a.c, x, y, w, h, r, { k: (on ? 0.5 : 0.28) + ((r - R) / (RO - R)) * 0.35, lit: on ? 0.32 : 0 });
+    { const c = T.ang(x), hw = w / 2 / RH, L = a.lados, A = q => c - hw + (q.e / 60) * 2 * hw; for (let i = L.length - 1; i >= 0; i--) if (L[i].lado < 0) ladoLetra(a, L[i], A(L[i]), y, r1, on); for (let i = 0; i < L.length; i++) if (L[i].lado > 0) ladoLetra(a, L[i], A(L[i]), y, r1, on); } // da mais longe para a mais perto
     T.slab({ x, y, w, h: 3, r1, top: on ? a.topo : C.of('#5a5478'), front: null, side: null, under: null, lit: on ? 0.8 : 0, part: 'frente' }); T.shell(on ? a.f[o.q || 0] : a.off, x, y, w, h, r1, { lit: on ? 0.95 : 0 });
   };
 
@@ -509,15 +526,30 @@
     const dy = max(20, y - T.ew), px = papT.px, RM = 330, rot = T.cx / RH, tras = part === 'costas', y0 = max(0, Math.ceil(EYE + (dy * F) / (DC + RM)));
     for (let Y = y0; Y < H; Y++) {
       const d = (dy * F) / (Y + 0.5 - EYE), Z = DC - d; if (Z < 0 !== tras) continue; const k = d / F, Z2 = Z * Z, fk = U.clamp((d - 420) / 900, 0, 0.45) * 256 | 0;
+      let r1 = 0, a1 = 0, ok = -9; // raio e ângulo são contas caras: faz coluna sim, coluna não, e tira a média no meio
       for (let x = 0, di = Y * W; x < W; x++, di++) {
-        if (tR.sn[x] > 0 && (tras || d * tR.sn[x] > F)) continue; const X = (x + 0.5 - CX) * k, r = Math.sqrt(X * X + Z2); if (tras && r > RM + 14 * WS[(x * 9 + Y * 31) & 255]) continue;
-        const a = Math.atan2(X, Z) + rot, c = px[(((r * 0.92 - t * 0.25) & 255) << 8) | ((a * 163 + r * 0.35 + t * 0.7) & 255)], w = 1 + 0.15 * WS[(a * 244.5 + t * 2.1) & 255] * WS[(r * 1.4 - t * 1.6) & 255];
+        if (tR.sn[x] > 0 && (tras || d * tR.sn[x] > F)) continue; let r, at;
+        if (x & 1 && ok === x + 1) { const X = (x + 1.5 - CX) * k, rn = Math.sqrt(X * X + Z2), an = Math.atan2(X, Z); r = (r1 + rn) * 0.5; at = an - a1 > 3 || a1 - an > 3 ? an : (a1 + an) * 0.5; r1 = rn; a1 = an; ok = x + 2; } else if (!(x & 1) && ok === x + 1) { r = r1; at = a1; ok = x + 2; } else { const X = (x + 0.5 - CX) * k; r = r1 = Math.sqrt(X * X + Z2); at = a1 = Math.atan2(X, Z); ok = x & 1 ? -9 : x + 2; }
+        if (tras && r > RM + 14 * WS[(x * 9 + Y * 31) & 255]) continue;
+        const a = at + rot, c = px[(((r * 0.92 - t * 0.25) & 255) << 8) | ((a * 163 + r * 0.35 + t * 0.7) & 255)], w = 1 + 0.15 * WS[(a * 244.5 + t * 2.1) & 255] * WS[(r * 1.4 - t * 1.6) & 255];
         const q = sh(c, L[0] * w, L[1] * w, L[2] * w); fb[di] = fk ? g.mixPx(q, T.haze, fk) : q;
       }
     }
   };
-  T.onda = (x, t) => sin(x * 0.0184 + t * 0.045) * 5 + sin(x * 0.043 - t * 0.06) * 3.5; // altura da onda (a colisão usa a mesma)
-  T.crista = (y, t, r, L, v = 0.6, k = 1) => { const q = tab(r), px = crT.px, n = crT.w, hh = crT.h; for (let x = q.x0; x <= q.x1; x++) { const s = q.sn[x]; if (!s) continue; const a = q.n[x] * RH + T.cx, ya = EYE + (y - 24 + T.onda(a + r, t) - T.ew) * s; if (ya > H) continue; vspan(x, ya, ya + hh * s, px, n, hh, U.mod(a + v * t, n), 0, hh, L[0] * k, L[1] * k, L[2] * k); } };
+  const marola = (x, t) => sin(x * 0.0184 + t * 0.045) * 5 + sin(x * 0.043 - t * 0.06) * 3.5;
+  // ONDA GIGANTE (arrancada final): T.vaga = { x, a (altura), w (largura), dir }. A frente é íngreme e as costas descem devagar
+  T.vaga = null;
+  T.alto = x => { const v = T.vaga; if (!v || v.a < 1) return 0; let d = U.mod(x - v.x, P); if (d > P / 2) d -= P; const w = d * v.dir > 0 ? v.w * 0.62 : v.w * 1.3; return v.a * Math.exp(-(d * d) / (w * w)); };
+  T.onda = (x, t) => marola(x, t) - T.alto(x); // altura da onda (a colisão usa a mesma)
+  // fundo = true: o outro lado da torre, visto pelas laterais. A onda gigante é uma pilha de cristas, da mais alta para a mais baixa
+  T.crista = (y, t, r, L, v = 0.6, k = 1, fundo = false) => {
+    const q = tab(r), px = crT.px, n = crT.w, hh = crT.h, N = fundo ? q.f : q.n, SC = fundo ? q.sf : q.sn, ka = r < 200 ? 1 : r < 240 ? 0.86 : 0.64;
+    for (let x = q.x0; x <= q.x1; x++) {
+      const s = SC[x]; if (!s || (fundo && tR.sn[x] > 0)) continue; const a = N[x] * RH + T.cx, al = T.alto(a) * ka, ya = EYE + (y - 24 + marola(a + r, t) - T.ew) * s; if (fundo && al < 6) continue;
+      if (al > 3) for (let e = al, i = 0; e > 2; e -= 17, i++) { const yy = ya - e * s; if (yy > H) continue; const m = k * (1.16 - min(0.34, i * 0.09)); vspan(x, yy, yy + hh * s, px, n, hh, U.mod(a + v * t + i * 61 + (T.vaga ? T.vaga.dir * i * t * 0.5 : 0), n), 0, hh, L[0] * m, L[1] * m, L[2] * m); }
+      if (ya > H) continue; vspan(x, ya, ya + hh * s, px, n, hh, U.mod(a + v * t, n), 0, hh, L[0] * k, L[1] * k, L[2] * k);
+    }
+  };
 
   /* =========================================================
      6. BICHOS, MÁQUINAS E OBJETOS (modelos 3D fotografados)
@@ -555,10 +587,11 @@
     if (k) { for (const s of [-1, 1]) { m.part(); m.limb(s * 9, -5, 3, s * 13, -12, 6, 1.5, 1.3, CHUM); m.part(); if (s < 0) { m.box(-14, -16.5, 7, 9, 11, 1.4, cor(['#8a5a2a', '#c89050', '#f0c88c'])); m.box(-14, -16.8, 8, 7, 8.6, 0.6, PAPM); } else { m.box(14, -17.6, 7, 9, 3, 5, BORRA); m.box(14, -15, 7, 9, 2.6, 5, MADC); m.limb(14, -14, 7, 14, -11, 7, 1.3, 1.6, MADC); } } }
   };
   KA.art.def('f7:mini', () => [0, 0.8].map(q => KA.photo(drone(0, q), { w: 46, h: 34, s: 0.8, yaw: 0, pitch: 8, oy: 20 })));
-  KA.art.def('f7:drone', () => { const Y = [-64, -32, 0, 32, 64, 180], r = []; for (const y of Y) r.push([0, 0.8].map(q => KA.photo(drone(1, q), { w: 88, h: 78, s: 1.62, yaw: y, pitch: 8, oy: 40 }))); return r; });
+  [-64, -32, 0, 32, 64, 180].forEach((y, i) => KA.art.def('f7:drone' + i, () => [0, 0.8].map(q => KA.photo(drone(1, q), { w: 88, h: 78, s: 1.62, yaw: y, pitch: 8, oy: 40 })))); // um ângulo por vez, para a carga não engasgar
+  KA.art.def('f7:drone', () => [0, 1, 2, 3, 4, 5].map(i => KA.art.get('f7:drone' + i)));
   // porta de emergência que atravessa a torre
-  KA.art.def('f7:porta', () => { const f = new Bmp(40, 58), v = new Bmp(40, 58), Q = LX(['#0c3a24', '#187848', '#34b06c', '#80e8a4', '#d8ffe4']); for (const b of [f, v]) { b.rect(0, 8, 40, 50, dg(R_ALU, (x, y) => 0.8 - y / 90)); b.frame(0, 8, 40, 50, R_ALU[0]); b.roundRect(2, 0, 36, 10, 2, Q[0]); b.rect(4, 1, 32, 8, Q[1]); b.text('SAÍDA', 20, 1, '#e8fff0', { align: 'center', shadow: null }); } f.rect(4, 11, 32, 47, dg(Q, (x, y) => 0.62 - (y - 11) / 100 - (x - 4) / 160)); f.frame(4, 11, 32, 47, Q[0]); f.rect(5, 12, 30, 1, Q[3]); f.rect(5, 12, 1, 45, Q[3]); f.rect(9, 16, 22, 14, '#16304a'); f.rect(10, 17, 20, 12, dg(LX(['#2a6a9a', '#7cc4e4', '#e0faff']), (x, y) => ((x + y) % 9 < 3 ? 0.9 : 0.35))); f.rect(6, 36, 28, 3, R_ALU[4]); f.rect(6, 39, 28, 1, R_ALU[0]); f.rect(8, 44, 24, 9, dg(Q, () => 0.35)); v.rect(4, 11, 32, 47, dg(LX(['#1a1430', '#4a3a58', '#a87c5c', '#ffd88c', '#fff6d0']), (x, y) => 0.95 - abs(x - 20) / 26 - abs(y - 30) / 80)); v.rect(4, 50, 32, 8, dg(LX(['#3a2c40', '#6a5060', '#a88470']), (x, y) => (y - 48) / 9)); return { f, v }; });
-  KA.art.def('f7:cartaz', () => { const S1 = ['SORRIA!', 'VOCÊ ESTÁ', 'SENDO', 'AVALIADO'], b = new Bmp(58, 66); b.fill(dg(LX(['#c84888', '#ff8cb4', '#ffd0dc']), (x, y) => 0.9 - y / 90)); b.frame(0, 0, 58, 66, '#5e2050'); b.frame(1, 1, 56, 64, '#fff4f0'); b.ball(29, 20, 12, 12, LX(['#e08a10', '#ffcf40', '#fff0a0']), { amb: 0.5 }); b.rect(24, 15, 2, 4, '#3a2010'); b.rect(32, 15, 2, 4, '#3a2010'); for (let i = -6; i <= 6; i++) b.set(29 + i, 26 - Math.round((i * i) / 12), '#3a2010'); S1.forEach((s, i) => b.text(s, 29, 35 + i * 7, i ? '#ffffff' : '#fff070', { align: 'center', shadow: '#7a2458' })); return b; });
+  KA.art.def('f7:porta', () => { const f = new Bmp(40, 58), v = new Bmp(40, 58), Q = LX(['#0c3a24', '#187848', '#34b06c', '#80e8a4', '#d8ffe4']); for (const b of [f, v]) { b.rect(0, 8, 40, 50, dg(R_ALU, (x, y) => 0.8 - y / 90)); b.frame(0, 8, 40, 50, R_ALU[0]); b.roundRect(2, 0, 36, 10, 2, Q[0]); b.rect(4, 1, 32, 8, Q[1]); b.text('SAÍDA', 20, 1, '#e8fff0', { align: 'center', shadow: null }); } f.rect(4, 11, 32, 47, dg(Q, (x, y) => 0.62 - (y - 11) / 100 - (x - 4) / 160)); f.frame(4, 11, 32, 47, Q[0]); f.rect(5, 12, 30, 1, Q[3]); f.rect(5, 12, 1, 45, Q[3]); f.rect(9, 16, 22, 14, '#16304a'); f.rect(10, 17, 20, 12, dg(LX(['#2a6a9a', '#7cc4e4', '#e0faff']), (x, y) => ((x + y) % 9 < 3 ? 0.9 : 0.35))); f.rect(6, 36, 28, 3, R_ALU[4]); f.rect(6, 39, 28, 1, R_ALU[0]); f.rect(8, 44, 24, 9, dg(Q, () => 0.35)); v.rect(4, 11, 32, 47, dg(LX(['#1a1430', '#4a3a58', '#a87c5c', '#ffd88c', '#fff6d0']), (x, y) => 0.95 - abs(x - 20) / 26 - abs(y - 30) / 80)); v.rect(4, 50, 32, 8, dg(LX(['#3a2c40', '#6a5060', '#a88470']), (x, y) => (y - 48) / 9)); const alta = b => { const n = new Bmp(40, 60); n.paste(b, 0, 2); n.rect(0, 0, 40, 10, 0); n.roundRect(1, 0, 38, 12, 2, Q[0]); n.rect(3, 1, 34, 10, Q[1]); n.rect(3, 1, 34, 1, Q[2]); n.text('SAÍDA', 20, 3, '#ffffff', { align: 'center', shadow: null }); return n; }; return { f: alta(f), v: alta(v) }; }); // a placa tem lugar para o acento
+  KA.art.def('f7:cartaz', () => { const b = new Bmp(58, 66); b.fill(dg(LX(['#c84888', '#ff8cb4', '#ffd0dc']), (x, y) => 0.9 - y / 90)); b.frame(0, 0, 58, 66, '#5e2050'); b.frame(1, 1, 56, 64, '#fff4f0'); b.ball(29, 20, 12, 12, LX(['#e08a10', '#ffcf40', '#fff0a0']), { amb: 0.5 }); b.rect(24, 15, 2, 4, '#3a2010'); b.rect(32, 15, 2, 4, '#3a2010'); for (let i = -6; i <= 6; i++) b.set(29 + i, 26 - Math.round((i * i) / 12), '#3a2010'); b.rect(3, 37, 52, 25, '#6a1a48'); b.rect(3, 37, 52, 1, '#ffd0dc'); b.rect(3, 61, 52, 1, '#3e0c2c'); b.text('SORRIA!', 29, 40, '#fff070', { align: 'center', shadow: null }); b.text('É META.', 29, 51, '#ffffff', { align: 'center', shadow: null }); return b; });
   KA.art.def('f7:brilho', () => { const n = 64, b = new Bmp(n, n, n >> 1, n >> 1); b.fill((x, y) => { const d = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2), q = floor(Math.pow(max(0, 1 - d), 2) * 10 + B4[(y & 3) * 4 + (x & 3)] / 16); return q > 0 ? C.mk(q * 22, q * 17, q * 9) : 0; }); return b; });
 
   /* ---------- Kinhu de mochila (com a Farofa espiando) ---------- */
@@ -568,8 +601,19 @@
     for (const s of [-1, 1]) { m.part(); m.limb(s * 3.2, 3, -0.4, s * 5, -1, 0, 1.7, 1.2, EAR, { id: m.pid }); } m.pop();
   } }); delete KA.look.kinhu7._full;
 
+  /* ---------- quem trabalha perto da janela ----------
+     [sala 0..6, andar 0..2] da textura de dentro, por trecho; só entram pessoas que aparecem num vão de fora */
+  T.PESSOAS = { 0: [[0, 0], [2, 0], [4, 0], [5, 1], [1, 1], [3, 2], [6, 2], [0, 2]], 1: [[0, 0], [6, 2]], 2: [[0, 0], [1, 0], [3, 0], [5, 0], [2, 1], [3, 1], [6, 1], [0, 2]], 4: [[0, 0], [1, 1]], 5: [[1, 0], [3, 0], [0, 1], [2, 2], [6, 2]] };
+  // balão de gibi preso num ponto da tela. k 0..1 = abrindo
+  T.balao = (s, x, y, k) => {
+    const w = KA.font.width(s) + 12, h = 15, X = U.clamp(Math.round(x - w / 2), 20, W - w - 6), hh = Math.round(h * k), ww = Math.round(w * (0.6 + 0.4 * k)), x0 = X + ((w - ww) >> 1), y0 = Math.round(y - 7 - hh); if (hh < 3) return;
+    g.rect(x0 + 1, y0 - 1, ww - 2, hh + 2, '#2a2038'); g.rect(x0 - 1, y0 + 1, ww + 2, hh - 2, '#2a2038'); g.rect(x0, y0, ww, hh, '#2a2038'); g.rect(x0 + 1, y0, ww - 2, hh, '#ffffff'); g.rect(x0, y0 + 1, ww, hh - 2, '#ffffff'); g.rect(x0 + 1, y0 + hh - 2, ww - 2, 1, '#ccd4ea');
+    const px = U.clamp(Math.round(x), X + 7, X + w - 8); for (let i = 0; i < 6; i++) { const q = 5 - i; g.rect(px - (q >> 1) - 1, y0 + hh + i, q + 2, 1, '#2a2038'); if (q) g.rect(px - (q >> 1), y0 + hh + i - (i ? 0 : 1), q, 1, '#ffffff'); }
+    if (k >= 1) g.text(s, X + 6, y0 + 4, '#2a2038', { shadow: null });
+  };
+
   /* ---------- lista de carga ---------- */
-  T.arte = ['out1', 'in1a', 'in1', 'out2', 'out3', 'in3', 'out4', 'in4', 'out5', 'out6', 'in6', 'papel', 'crista', 'folhas', 'pombo', 'capacete', 'aviao', 'carimbo', 'chuva', 'clipe', 'mini', 'drone', 'porta', 'cartaz', 'brilho', 'band', 'balde', 'seta', 'ventil', 'neide', 'casa'].map(n => 'f7:' + n);
+  T.arte = ['out1', 'in1a', 'in1b', 'in1c', 'in1', 'out2', 'out3', 'in3', 'out4', 'in4', 'out5', 'out6', 'in6', 'papel', 'crista', 'folhas', 'pombo', 'capacete', 'aviao', 'carimbo', 'chuva', 'clipe', 'mini', 'drone0', 'drone1', 'drone2', 'drone3', 'drone4', 'drone5', 'drone', 'porta', 'cartaz', 'brilho', 'band', 'balde', 'seta', 'ventil', 'neide', 'casa'].map(n => 'f7:' + n);
 
   /* ---------- miudezas: bandeira, balde, avisos ---------- */
   // bandeira: [0] caída, [1..4] tremulando para a direita
@@ -606,7 +650,7 @@
           for (let n = 0; n < 26; n++) { const X = x + 15 + r.int(35), Y = y + 30 + Math.round(r() * r() * 34), R1 = 1 + r.int(3); for (let q = -R1; q <= R1; q++) for (let p = -R1; p <= R1; p++) if (q * q + p * p <= R1 * R1 && X + p < x + 53 && X + p > x + 12 && Y + q < y + 72) b.px[(Y + q) * LF + X + p] = A(p + q < 0 ? '#ffffff' : '#d4ecf8', 210); } if (k === 3) for (let q = 0; q < 40; q++) for (const X of [x + 13 + q, x + 52 - q]) for (let p = 0; p < 2; p++) b.px[(y + 30 + q + p) * LF + X] = C.of('#f0e0a0'); }
         else if (k === 1) { for (let q = 20; q < 88; q++) for (let p = 5; p < 59; p++) { const f = sin(p * 0.55 + sin(q * 0.06) * 1.4), v = 0.55 + f * 0.35; b.px[(y + q) * LF + x + p] = A(D.pick(CC, v + 0.1, p, q), f > 0.5 ? 236 : 178); } b.rect(x + 5, y + 19, 54, 2, CC[5]); for (const p of [8, 24, 40, 55]) b.rect(x + p, y + 17, 2, 5, '#ffbf30'); } // lona plástica
         else if (k === 2) { for (let q = 15; q < 92; q++) for (let p = 0; p < 64; p++) if ((p + q) % 4 === 0 || (p - q + 400) % 4 === 0) b.set(x + p, y + q, C.mix(b.get(x + p, y + q), '#3c9a78', 0.62)); b.rect(x, y + 50, 64, 1, '#7cd0a8'); } // tela de proteção
-        else if (k === 4) { b.rect(x + 2, y + 16, 60, 74, (X, Y) => { const w = floor((X - x) / 10), lim = 34 + ((w * 37) % 5) * 8; return Y - y > lim + 16 ? b.get(X, Y) : D.pick(LX(['#8a78b8', '#b0a0dc', '#d4c8f4', '#f0eaff']), 0.6 + ((X - x) % 10 < 2 ? 0.3 : 0) - (Y - y) / 260, X, Y); }); disco(b, x + 32, y + 42, 11, '#ffd860'); b.rect(x + 27, y + 38, 2, 4, '#4a3010'); b.rect(x + 35, y + 38, 2, 4, '#4a3010'); for (let p = -5; p < 6; p++) b.set(x + 32 + p, y + 49 - Math.round((p * p) / 9), '#4a3010'); } // pintura pela metade
+        else if (k === 4) { b.rect(x + 2, y + 16, 60, 74, (X, Y) => { const w = floor((X - x) / 10), lim = 34 + ((w * 37) % 5) * 8; return Y - y > lim + 16 ? b.get(X, Y) : D.pick(LX(['#8a78b8', '#b0a0dc', '#d4c8f4', '#f0eaff']), 0.6 + ((X - x) % 10 < 2 ? 0.3 : 0) - (Y - y) / 260, X, Y); }); if (j !== 1) { placa(b, ['TINTA FRESCA', '', 'DEMÃO 1 DE 9'][j], x + 32, y + 32, '#f8f4ff', '#5a4a8a', '#5a4a8a'); continue; } disco(b, x + 32, y + 42, 11, '#ffd860'); b.rect(x + 27, y + 38, 2, 4, '#4a3010'); b.rect(x + 35, y + 38, 2, 4, '#4a3010'); for (let p = -5; p < 6; p++) b.set(x + 32 + p, y + 49 - Math.round((p * p) / 9), '#4a3010'); } // pintura pela metade
         else { placa(b, 'EM OBRAS', x + 32, y + 34, '#ffbf30', '#2a2030', '#2a2030'); placa(b, 'HÁ 12 ANOS', x + 32, y + 50, '#fff6de', '#a8301c', '#2a2030'); for (let n = 0; n < 4; n++) { const X = x + 8 + r.int(44), Y = y + 70 + r.int(3) * 6; b.rect(X, Y, 12, 5, J[0]); } } } }
     // tubos do andaime
     for (let i = 0; i < 7; i++) { for (let p = 0; p < 4; p++) b.rect(i * 64 + p, 0, 1, b.h, [MT[4], MT[3], MT[1], MT[0]][p]); for (let j = 0; j < 3; j++) { const y = j * AFORA + 82; b.rect(i * 64 - 2 < 0 ? 0 : i * 64 - 2, y - 2, 8, 7, '#e08a20'); b.rect(i * 64, y - 2, 6, 1, '#ffd070'); b.rect(i * 64, y + 4, 6, 1, '#8a4a08'); } }
@@ -616,12 +660,12 @@
 
   /* ---------- 3. RH: lilás, cortinas e frases motivacionais ---------- */
   KA.art.def('f7:out3', () => {
-    const b = new Bmp(LF, AFORA * 3), Q = LX(['#4e3a7c', '#7258a4', '#9a80cc', '#bea8e6', '#dccff6', '#f8f2ff']), VR = LX(['#7a5ab0', '#b08cd8', '#e0c0f0', '#ffe8fc']), PK = LX(['#a83a78', '#e0689c', '#ff9cc0', '#ffd4e0']), FR = ['SOMOS UMA FAMÍLIA', 'VISTA A CAMISA', 'SEGUNDOU! ♥', 'FEEDBACK É PRESENTE', 'ABRACE A MUDANÇA', 'GRATIDÃO ♥'];
+    const b = new Bmp(LF, AFORA * 3), Q = LX(['#4e3a7c', '#7258a4', '#9a80cc', '#bea8e6', '#dccff6', '#f8f2ff']), VR = LX(['#7a5ab0', '#b08cd8', '#e0c0f0', '#ffe8fc']), PK = LX(['#a83a78', '#e0689c', '#ff9cc0', '#ffd4e0']), CO = LX(['#8470b4', '#ac9cd8', '#d8ccf4', '#fbf6ff']), FR = ['SOMOS UMA FAMÍLIA', 'VISTA A CAMISA', 'SEGUNDOU! ♥', 'FEEDBACK É PRESENTE', 'ABRACE A MUDANÇA', 'GRATIDÃO ♥'];
     b.fill((x, y) => { const X = x % 16, Y = (y + (floor(x / 16) & 1) * 8) % 16, hrt = Y > 3 && Y < 10 && ((Y < 6 && ((X > 3 && X < 7) || (X > 7 && X < 11))) || (Y >= 6 && abs(X - 7) <= 9 - Y)); return D.pick(Q, 0.5 + (hrt ? 0.12 : 0) + (U.hash2(x >> 2, y >> 2, 2) - 0.5) * 0.05, x, y); });
-    for (let j = 0; j < 3; j++) { const y = j * AFORA; b.rect(0, y, LF, 18, dg(Q, (x, q) => 1.02 - ((q - y) / 18) * 0.5)); b.rect(0, y, LF, 2, Q[5]); b.rect(0, y + 16, LF, 1, Q[1]); b.rect(0, y + 17, LF, 2, PK[1]); b.rect(0, y + 17, LF, 1, PK[3]); b.rect(0, y + 19, LF, 2, Q[0]);
+    for (let j = 0; j < 3; j++) { const y = j * AFORA; b.rect(0, y, LF, 18, dg(Q, (x, q) => 1.02 - ((q - y) / 18) * 0.5)); b.rect(0, y, LF, 2, Q[5]); b.rect(0, y + 16, LF, 1, Q[1]); b.rect(0, y + 17, LF, 2, Q[3]); b.rect(0, y + 17, LF, 1, Q[5]); b.rect(0, y + 19, LF, 2, Q[0]);
       for (let i = 0; i < 2; i++) b.text(FR[(j * 2 + i) % 6], i * 224 + 112 + j * 20, y + 5, '#a83a78', { align: 'center', shadow: '#ffffff' });
       for (let i = 0; i < 7; i++) { const x = i * 64 + 10, w = 44, h = 52, Y = y + 28; vao(b, x, Y, w, h, VR, 56, 120); // janela com cortina
-        for (let q = 0; q < h; q++) for (let p = 0; p < w; p++) { const a = min(p, w - 1 - p), lim = 13 - sin((q / h) * PI) * 6 + (q > h * 0.62 ? (q - h * 0.62) * 0.3 : 0); if (a < lim) b.px[(Y + q) * LF + x + p] = D.pick(PK, 0.55 + sin(a * 1.5) * 0.35 + (p < w / 2 ? 0.12 : -0.08), p, q); else if (q < 7 + sin((p / w) * PI * 4) * 3) b.px[(Y + q) * LF + x + p] = D.pick(PK, 0.5 + cos(p * 0.8) * 0.3, p, q); } for (const p of [9, w - 10]) b.rect(x + p - 2, Y + 32, 5, 2, '#ffe070');
+        for (let q = 0; q < h; q++) for (let p = 0; p < w; p++) { const a = min(p, w - 1 - p), k = q / h, lim = k < 0.6 ? 11 - k * 11 : 4.4 + (k - 0.6) * 9; if (a < lim) b.px[(Y + q) * LF + x + p] = D.pick(CO, 0.5 + sin(a * 1.7) * 0.36 + (p < w / 2 ? 0.12 : -0.1), p, q); else if (q < 6 + abs(sin((p / w) * PI * 4)) * 2) b.px[(Y + q) * LF + x + p] = D.pick(CO, 0.55 + cos(p * 0.8) * 0.3 - q / 30, p, q); } for (const p of [2, w - 7]) b.rect(x + p, Y + 31, 5, 2, '#ffe070');
         mold(b, x, Y, w, h, Q, 4); b.rect(x - 4, Y + h + 4, w + 8, 5, '#b8603c'); b.rect(x - 4, Y + h + 4, w + 8, 1, '#ffb088'); for (let p = 0; p < w + 6; p += 3) { const c = ['#ffe070', '#ff7aa8', '#ffffff'][(p + i) % 3]; b.rect(x - 3 + p, Y + h + 2 - (p % 2), 2, 2, c); b.set(x - 2 + p, Y + h + 3, '#4c9c46'); } } }
     return T.mips(b);
   });
@@ -692,14 +736,14 @@
   KA.art.def('f7:casa', () => [0, 1].map(k => {
     const w = 236, h = 142, b = new Bmp(w, h, w >> 1, h - 2), Q = LX(['#100c26', '#1e1840', '#342a64', '#54458c', '#8a7ac0', '#cabef0']), O = R_OURO, r = U.rng(4), G2 = LX(['#8a5a20', '#e0a040', '#ffdc88', '#fffbe0']);
     // caixa-d'água
-    for (const x of [18, 46]) { b.rect(x, 78, 4, 62, MT[1]); b.rect(x, 78, 1, 62, MT[3]); } b.line(20, 84, 48, 136, MT[1]); b.line(48, 84, 20, 136, MT[1]); b.rect(10, 42, 48, 38, dg(LX(['#2a3a5a', '#4a6a94', '#7ca0c4', '#c0dcf0']), (x, y) => 0.95 - abs(x - 24) / 34 - (y - 42) / 160)); b.ellipse(34, 42, 24, 6, '#8ab0d0'); b.ellipse(34, 41, 22, 4, '#c0dcf0'); b.poly && 0; b.text('H2O', 34, 57, '#ffffff', { align: 'center', shadow: '#2a3a5a' });
+    for (const x of [18, 46]) { b.rect(x, 78, 4, 62, MT[1]); b.rect(x, 78, 1, 62, MT[3]); } b.line(20, 84, 48, 136, MT[1]); b.line(48, 84, 20, 136, MT[1]); b.rect(10, 42, 48, 38, dg(LX(['#2a3a5a', '#4a6a94', '#7ca0c4', '#c0dcf0']), (x, y) => 0.95 - abs(x - 24) / 34 - (y - 42) / 160)); b.ellipse(34, 42, 24, 6, '#8ab0d0'); b.ellipse(34, 41, 22, 4, '#c0dcf0'); b.ellipse(34, 64, 6, 6, '#2a6ac0'); b.poly([[34, 50], [28.6, 62], [39.4, 62]], '#2a6ac0'); b.ellipse(34, 64, 4.4, 4.4, '#58b8f4'); b.poly([[34, 54], [30.4, 62], [37.6, 62]], '#58b8f4'); b.rect(31, 63, 2, 3, '#ffffff');
     // corpo
     b.rect(66, 56, 150, 84, dg(Q, (x, y) => 0.55 - (y - 56) / 260 + (abs(U.noise(x / 24, y / 14, 7) - 0.5) < 0.02 ? 0.3 : 0))); b.rect(58, 48, 166, 9, dg(O, (x, y) => 1 - (y - 48) / 11)); b.rect(58, 56, 166, 2, O[0]); b.rect(66, 134, 150, 6, dg(O, (x, y) => 0.8 - (y - 134) / 9)); for (const x of [66, 108, 168, 208]) for (let p = 0; p < 8; p++) b.rect(x + p, 58, 1, 76, O[[1, 3, 5, 4, 3, 2, 1, 0][p]]);
     for (const [x, ww] of [[80, 22], [180, 22]]) { b.rect(x, 74, ww, 46, dg(G2, (X, Y) => 1 - (Y - 74) / 70)); b.rect(x + (ww >> 1) - 1, 74, 2, 46, O[2]); b.rect(x, 96, ww, 2, O[2]); b.frame(x - 2, 72, ww + 4, 50, O[3]); b.rect(x + 2, 76, 5, 14, '#ffffff'); }
     // porta dupla com a sombra do Sr. Catraca
     b.rect(118, 74, 48, 60, dg(G2, (X, Y) => 1.05 - abs(X - 142) / 60 - (Y - 74) / 130)); const cs = '#3a1a3a'; b.rect(130, 92, 24, 22, cs); b.rect(136, 84, 12, 10, cs); b.rect(120, 98, 44, 3, cs); b.rect(133, 114, 6, 20, cs); b.rect(145, 114, 6, 20, cs); b.rect(137, 87, 3, 3, k ? '#ff5040' : '#ff9080'); b.rect(144, 87, 3, 3, k ? '#ff5040' : '#ff9080'); b.rect(141, 74, 2, 60, O[2]); b.frame(116, 72, 52, 63, O[3]); b.rect(116, 72, 52, 2, O[5]); b.rect(137, 104, 2, 7, O[1]); b.rect(145, 104, 2, 7, O[1]);
     // letreiro
-    b.rect(84, 28, 116, 18, Q[0]); b.frame(84, 28, 116, 18, O[3]); b.rect(84, 28, 116, 1, O[5]); b.text('D I R E T O R I A', 142, 34, k ? '#fff4c0' : '#ffd860', { align: 'center', shadow: '#8a2a12' }); for (let i = 0; i < 15; i++) for (const y of [26, 47]) b.rect(86 + i * 8, y, 2, 2, (i + k) & 1 ? '#fffbe0' : '#d08c1c'); for (const x of [92, 190]) b.rect(x, 45, 3, 5, O[1]);
+    b.rect(84, 28, 116, 18, Q[0]); b.frame(84, 28, 116, 18, O[3]); b.rect(84, 28, 116, 1, O[5]); for (let i = 0; i < 15; i++) for (const y of [26, 47]) b.rect(86 + i * 8, y, 2, 2, (i + k) & 1 ? '#fffbe0' : '#d08c1c'); for (const x of [92, 190]) b.rect(x, 45, 3, 5, O[1]);
     // antena
     b.line(212, 48, 212, 6, MT[2], 2); b.line(204, 48, 212, 20, MT[1]); b.line(221, 48, 212, 20, MT[1]); for (const y of [14, 22, 30]) b.rect(206, y, 14, 1, MT[3]); b.ellipse(212.5, 5, 3, 3, k ? '#ff5040' : '#7a1420'); if (k) b.rect(211, 3, 2, 2, '#ffd0c0'); return b.outline(PAL.out);
   }));

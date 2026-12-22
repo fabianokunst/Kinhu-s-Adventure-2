@@ -486,6 +486,8 @@
     levanta: { n: 2, fps: 3, fn: t => ({ y: t * 0.4, aR: [172, 10, 4], aL: [172, 10, 4], armK: 1.35, lR: [2, 7, 4], lL: [2, 7, 4], head: [0, -12, 0], face: { mouth: 'grin', eyes: 'happy' } }) },
     empurra: { n: 4, fps: 8, fn: t => AN.push.fn(t) },
     torre: { n: 6, fps: 15, fn: t => { const p = AN.run.fn(t); p.aR = [168, 16, 12]; p.aL = [168, 16, 12]; p.armK = 1.3; p.lean = 6; p.twist = 0; p.face = { mouth: 'grit', eyes: 'wide', brow: 0.5 }; return p; } },
+    // mãos nos joelhos, sem fôlego
+    cansa: { n: 2, fps: 3.4, fn: t => ({ y: -1.8 - t * 0.6, lean: 30 + t * 8, aR: [30, 16, 6], aL: [30, 16, 6], lR: [16, 12, 30], lL: [16, 12, 30], head: [0, 8 - t * 12, 0], face: { mouth: t ? 'open' : 'o', eyes: 'closed', brow: 0.8 } }) },
     medo: { n: 2, fps: 12, fn: t => ({ y: -1.4, lean: -10, side: t ? 2 : -2, aR: [86, 14, 96], aL: [86, 14, 96], lR: [18, 2, 34], lL: [18, 2, 34], head: [0, -2, t ? 4 : -4], face: { mouth: 'scream', eyes: 'wide', brow: 0.9 } }) },
   };
   const ARMA = { neide: rolo }, mkAt = (n, o) => KA.actor(GENTE[n], Object.assign({ s: 0.9, w: 46, h: 60, pitch: 30, ss: 2, oy: 48, anims: AC, mod(p) { if (p.arma) { p.propR = ARMA[n] || frigi; delete p.arma; } else if (n === 'neide' && !p.propR) p.propR = rolo; else if (n === 'nivaldo' && !p.propR) { p.propL = pranch; p.aL = [24, 4, 74]; } } }, o));
@@ -497,6 +499,8 @@
   // quadro escolhido na mão (t de 0 a 1)
   F.poseT = (at, an, t, ang) => at.get(an, t, F.foto5(ang));
   const Y5 = [0, 45, 90, 135, 180];
+  // poses que só aparecem na confusão: a cena desenha uma por vez, no tempo livre, para o primeiro susto não engasgar
+  F.resto = (quem = []) => quem.flatMap(n => (n === 'kinhu' ? [['assobio', 'pega'], ['hurt', 'tonto', 'medo']] : n === 'neide' ? [['corre', 'golpe', 'olha', 'joga', 'cansa'], ['susto', 'tonto', 'ri']] : [['corre', 'golpe', 'olha', 'cansa'], ['susto', 'tonto']]).flatMap((L, i) => F.at[n].tasks(L, i ? [0] : Y5)));
   F.gente = (quem = []) => quem.flatMap(n => F.at[n].tasks(n === 'kinhu' ? ['sneak', 'run', 'para'] : ['anda', 'para'], Y5)); // o resto nasce na hora (cerca de 1 ms cada)
 
   /* ---------------------------------------------------------
@@ -564,16 +568,18 @@
   /* ---------------------------------------------------------
      16. FUGA: trechos que emendam (512 x 224), rolo industrial, portão de enrolar
      --------------------------------------------------------- */
-  const trechoF = (id, tema, dec, o) => def('fuga:' + id, () => { const b = F.constroi(Object.assign({ w: 34, h: 14, tema, vazio: [[0, 5, 34, 8]], dec: dec.map(d => [d[0], d[1] + 16, d[2]]) }, o)).crop(16, 0, 512, 224); // soleira de metal onde um trecho encontra o outro
+  // móvel encostado na parede, já com sombra (mob: [[nome, x], ...]; a frente fica em y = 98)
+  const encosta = (b, L) => { for (const [n, x] of L) { const q = get('m:' + n), v = MV[n], cen = q.ox > 5; for (let j = 92; j < 102; j++) for (let i = x + 2; i < x + v.w + 6; i++) if ((j >= 98 || i >= x + v.w) && D.on(i, j, 0.9 - Math.max(0, j - 98) * 0.2)) { const c = b.get(i, j); if (c) b.px[j * b.w + i] = C.mix(c, '#1a0c28', 0.42); } b.paste(q, x + (cen ? v.w >> 1 : 0) - q.ox, (cen ? 99 - (v.d >> 1) : 98) - q.oy); } };
+  const trechoF = (id, tema, dec, o = {}) => def('fuga:' + id, () => { const b = F.constroi(Object.assign({ w: 34, h: 14, tema, vazio: [[0, 5, 34, 8]], dec: dec.map(d => [d[0], d[1] + 16, d[2]]) }, o)).crop(16, 0, 512, 224); encosta(b, o.mob || []); // soleira de metal onde um trecho encontra o outro
     b.rect(0, 80, 7, 128, (x, y) => D.pick(X.aco, 0.8 - x * 0.09 + ((y >> 2) & 1 ? 0.06 : 0), x, y)); b.rect(0, 28, 7, 52, (x, y) => D.pick(X.aco, 0.9 - x * 0.1, x, y)); b.rect(7, 28, 1, 180, PAL.out); b.opaque = true; return b; });
-  trechoF('vip', 'vip', [['luminaria', 60, 44], ['chefeMes', 130, 38], ['luminaria', 220, 44], ['prat', 300, 42], ['luminaria', 420, 44]], { luz: [[90, 120, 70, 40, '#ffc860', 0.3], [250, 120, 70, 40, '#ffc860', 0.3], [450, 120, 70, 40, '#ffc860', 0.3]] });
-  trechoF('cozinha', 'cozinha', [['coifa', 40, 32], ['panelas', 130, 38], ['facas', 220, 40], ['luzQ', 290, 40], ['toalhas', 340, 42], ['vapor', 420, 38], ['cano', 440, 44]]);
-  trechoF('cozinha2', 'cozinha', [['relogio', 30, 38], ['coifa', 90, 32], ['coifa', 170, 32], ['monta', 270, 40], ['alavanca', 312, 48], ['prat', 360, 42], ['extintor', 450, 46]]);
-  trechoF('deposito', 'deposito', [['zelo', 30, 44], ['prat', 120, 42], ['cano', 200, 44], ['avisos', 290, 36], ['extintor', 360, 46], ['chefeMes', 410, 36]]);
-  trechoF('fria', 'fria', [['termo', 40, 40], ['dutoW', 110, 42], ['casaco', 190, 44], ['dutoW', 300, 42], ['cano', 370, 40]]);
-  trechoF('corredor', 'corredor', [['janela', 30, 36], ['avisos', 110, 38], ['regra', 190, 44], ['janela', 300, 36], ['extintor', 370, 46], ['meta', 420, 38]], { sol: [[56, 84, 44, 74], [326, 84, 44, 74]] });
-  trechoF('corredor2', 'corredor', [['cardapio', 30, 33], ['janela', 130, 36], ['toalhas', 210, 42], ['relogio', 280, 38], ['janela', 330, 36], ['refeitorio', 410, 40]], { sol: [[156, 84, 44, 74], [356, 84, 44, 74]] });
-  def('fuga:saida', () => { const b = F.constroi({ w: 33, h: 14, tema: 'corredor', vazio: [[0, 5, 29, 8]], dec: [['regra', 66, 44], ['janela', 166, 36], ['toalhas', 236, 42], ['extintor', 446, 46]], sol: [[192, 84, 44, 74]], luz: [[406, 110, 70, 50, '#fff0b0', 0.35]] }).crop(16, 0, 512, 224); b.rect(0, 80, 7, 128, (x, y) => D.pick(X.aco, 0.8 - x * 0.09, x, y)); b.rect(7, 28, 1, 180, PAL.out); b.rect(268, 42, 70, 16, PAL.out); b.rect(269, 43, 68, 14, (x, y) => D.pick(X.verde, 0.8 - (y - 43) * 0.02, x, y)); b.text('SAÍDA  ►', 303, 46, '#ffffff', { align: 'center' }); b.opaque = true; return b; });
+  trechoF('vip', 'vip', [['luminaria', 60, 44], ['chefeMes', 130, 38], ['luminaria', 220, 44], ['luminaria', 420, 44]], { mob: [['vipVinho', 276], ['vipDoce', 340], ['vipBau', 180], ['vipQueijo', 444]], luz: [[90, 120, 70, 40, '#ffc860', 0.3], [250, 120, 70, 40, '#ffc860', 0.3], [450, 120, 70, 40, '#ffc860', 0.3]] });
+  trechoF('cozinha', 'cozinha', [['coifa', 40, 32], ['panelas', 126, 38], ['luzQ', 262, 40], ['toalhas', 300, 42], ['facas', 440, 40]], { mob: [['fogaoA', 44], ['geladeira', 208], ['bancB', 356], ['barril', 486]] });
+  trechoF('cozinha2', 'cozinha', [['relogio', 30, 38], ['coifa', 140, 32], ['coifa', 212, 32], ['monta', 300, 40], ['alavanca', 342, 48], ['prat', 424, 42], ['extintor', 492, 46]], { mob: [['forno', 68], ['fogaoB', 144], ['fogaoC', 216], ['pia', 368]] });
+  trechoF('deposito', 'deposito', [['zelo', 162, 44], ['avisos', 292, 36], ['extintor', 376, 46], ['chefeMes', 404, 36]], { mob: [['estA', 18], ['estB', 82], ['pilha', 236], ['barril', 350], ['palete', 456]] });
+  trechoF('fria', 'fria', [['termo', 36, 40], ['dutoW', 74, 42], ['casaco', 244, 44], ['dutoW', 322, 42], ['cano', 436, 40]], { mob: [['estGelo', 116], ['estGelo2', 180], ['freezer', 366]] });
+  trechoF('corredor', 'corredor', [['janela', 30, 36], ['avisos', 112, 38], ['regra', 178, 44], ['janela', 278, 36], ['extintor', 360, 46], ['meta', 384, 38]], { mob: [['vasoA', 88], ['banco', 200], ['bebedouro', 336], ['armario', 444], ['vasoB', 482]], sol: [[56, 84, 44, 74], [326, 84, 44, 74]] });
+  trechoF('corredor2', 'corredor', [['cardapio', 30, 33], ['janela', 130, 36], ['toalhas', 196, 42], ['relogio', 252, 38], ['janela', 284, 36], ['refeitorio', 420, 42]], { mob: [['vasoB', 106], ['lixeira', 210], ['estufa', 346], ['vasoA', 488]], sol: [[156, 84, 44, 74], [310, 84, 44, 74]] });
+  def('fuga:saida', () => { const b = F.constroi({ w: 33, h: 14, tema: 'corredor', vazio: [[0, 5, 29, 8]], dec: [['regra', 66, 44], ['janela', 166, 36], ['toalhas', 236, 42], ['extintor', 446, 46]], sol: [[192, 84, 44, 74]], luz: [[406, 110, 70, 50, '#fff0b0', 0.35]] }).crop(16, 0, 512, 224); encosta(b, [['vasoB', 150], ['vasoA', 222]]); b.rect(0, 80, 7, 128, (x, y) => D.pick(X.aco, 0.8 - x * 0.09, x, y)); b.rect(7, 28, 1, 180, PAL.out); b.rect(268, 42, 70, 16, PAL.out); b.rect(269, 43, 68, 14, (x, y) => D.pick(X.verde, 0.8 - (y - 43) * 0.02, x, y)); b.text('SAÍDA  ►', 303, 46, '#ffffff', { align: 'center' }); b.opaque = true; return b; });
   // portão largo de enrolar: moldura + lâminas (a cena desce a chapa)
   def('portao', () => { const b = new Bmp(84, 58, 42, 58); b.rect(0, 0, 84, 58, (x, y) => D.pick(X.verm, 0.7 - x * 0.002, x, y)); b.rect(0, 0, 84, 58, (x, y) => (x < 5 || x > 78 || y < 7 ? (((x + y) >> 3) & 1 ? X.ouro[3] : X.preto[1]) : PAL.out)); b.rect(6, 8, 72, 50, (x, y) => D.pick(R('#5a90d8', '#8ac0f0', '#c0e4ff', '#f4fcff'), 0.3 + (y - 8) * 0.014, x, y)); b.rect(6, 40, 72, 18, (x, y) => D.pick(X.verde, 0.5 + (y - 40) * 0.02, x, y)); return b; });
   def('chapaP', () => { const b = new Bmp(72, 50); return b.rect(0, 0, 72, 50, (x, y) => (y > 46 ? D.pick(X.ouro, 0.8, x, y) : D.pick(X.aco, 0.86 - (y % 6) * 0.13 - x * 0.002, x, y))); });

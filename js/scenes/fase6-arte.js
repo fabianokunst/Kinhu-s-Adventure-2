@@ -448,6 +448,10 @@
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) b.px[y * 256 + x] = x % 32 < 2 || y % 32 < 2 ? li : x < 32 ? h : (y >> 5) & 1 ? w : z;
     const tx = ['1.204', '37%', '=A1+?', '0,01', '9.999', 'OK', '???', 'R$ 2', '-8%', '#N/D', '404', '12/12', 'TBD', '3,14', 'SIM', 'N/A']; for (let j = 0; j < 8; j++) { b.text(String(j * 13 + 7), 17, j * 32 + 14, '#1c7a48', { align: 'center' }); for (let i = 1; i < 8; i++) { const s = r.pick(tx); b.text(s, i * 32 + 29, j * 32 + 14, s[0] === '#' ? '#d02848' : r() < 0.2 ? '#1c7a48' : '#4a6a58', { align: 'right' }); } } b.rect(130, 98, 30, 2, '#1c9a58'); b.frame(129, 97, 34, 34, '#1c9a58'); b.frame(130, 98, 32, 32, '#1c9a58'); T.celulas = g.tex(b);
     const e = new Bmp(256, 256), ca = [C.of('#0e5a40'), C.of('#0a4a36'), C.of('#083c2e'), C.of('#1c8a5a')]; for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) e.px[y * 256 + x] = x % 32 < 2 || y % 32 < 2 ? ca[3] : x < 32 ? ca[2] : (y >> 5) & 1 ? ca[0] : ca[1]; for (let j = 0; j < 8; j++) for (let i = 1; i < 8; i++) { const s = r.pick(tx); e.text(s, i * 32 + 29, j * 32 + 14, s[0] === '#' ? '#ff8a9a' : '#58c08c', { align: 'right' }); } T.celulasE = g.tex(e);
+    T.celPer = [0, 1].map(teto => ['#ERRO!', '#VALOR!', '#NOME?'].map((s, n) => { const w = 60, h = 120, q = new Bmp(w, h), Y = (y, a) => (teto ? h - y - a : y);
+      for (let y = 0; y < h; y++) { const p = teto ? h - 1 - y : y; for (let x = 0; x < w; x++) { let c = ((x + p) >> 3) & 1 ? '#f05a6c' : '#ea5066'; if (p > 74 && D.on(x, y, Math.min(1, (p - 74) / 60))) c = '#d83a58'; q.set(x, y, c); } for (let x = 0; x < w; x++) if (p < 9) q.set(x, y, ((x + p) >> 3) & 1 ? '#ffe040' : '#7a1238'); }
+      q.rect(0, Y(9, 1), w, 1, '#7a1238'); q.frame(0, 0, w, h, '#b02848'); q.rect(5, Y(17, 21), w - 10, 21, '#fff4f4'); q.frame(5, Y(17, 21), w - 10, 21, '#7a1238'); q.text(s, 30, Y(17, 21) + 7, '#c01840', { align: 'center' });
+      ['0,00', '404', '-37%', '???', '#REF!', '1/0'].forEach((z, i) => q.text(z, i & 1 ? 44 : 16, Y(48 + (i >> 1) * 20, 9), i + n & 1 ? '#c83050' : '#ffa0a8', { align: 'center', shadow: null })); for (let i = 0; i < 3; i++) q.rect(0, Y(43 + i * 20, 1), w, 1, '#c83050'); q.rect(30, Y(43, 60), 1, 60, '#c83050'); return q; }));
     T.celTxt = ['1.204', '=SOMA', '#N/D', '37%', 'TOTAL', '???', '0,01', 'OK?'].map(s => { const q = new Bmp(40, 16); q.text(s, 20, 5, s[0] === '#' ? '#c83050' : '#1c6a48', { align: 'center' }); return q; });
     T.formula = [['=SE(REUNIÃO; SOFRER; IR EMBORA)', 'resultado: SOFRER'], ['=CONT.SE(IDEIAS; BOAS)', 'resultado: 0'], ['=MÉDIA(PACIÊNCIA)', 'resultado: #DIV/0!']].map(([a, c]) => { const q = new Bmp(190, 40); q.rect(0, 0, 190, 40, '#ffffff'); q.rect(0, 0, 22, 40, '#1c9a58'); q.text('fx', 6, 16, '#ffffff'); q.text(a, 28, 8, '#1a4a34'); q.text(c, 28, 24, '#c83050'); q.frame(0, 0, 190, 40, '#1a4a34'); return q; });
   });
@@ -472,9 +476,13 @@
     poligono(b, 176, 44, 9, 5, C.of('#b4cff2'), C.of('#8ab0e6')); poligono(b, 186, 38, 13, 11, C.of('#d6c4ee'), C.of('#b498dc')); poligono(b, 192, 26, 17, 23, (x, y, d) => (D.on(x, y, 0.5 - d * 0.012) ? C.of('#ffd4c0') : C.of('#fbe4d4')), C.of('#f0a48c')); T.ceuVale = b;
   });
   lote(() => {
-    const b = new Bmp(512, 340), r = U.rng(31); b.gradV(0, 0, 512, 340, ['#0c0830', '#180f4c', '#2a1a70', '#4a2a90', '#2a1a70', '#160e48', '#0a0628'], { steps: 28 });
+    const b = new Bmp(512, 340); b.gradV(0, 0, 512, 340, ['#0c0830', '#180f4c', '#2a1a70', '#4a2a90', '#2a1a70', '#160e48', '#0a0628'], { steps: 28 });
     const lo = new Bmp(128, 85); for (let y = 0; y < 85; y++) for (let x = 0; x < 128; x++) lo.px[y * 128 + x] = (U.fbm(x / 32, y / 32, 3, 5, 4) * 255) | 0;
     for (let y = 0; y < 340; y++) for (let x = 0; x < 512; x++) { const n = lo.px[Math.min(84, y >> 2) * 128 + (x >> 2)] / 255, k = (n - 0.5) * 2.4 - Math.abs(y - 170) / 340; if (k > 0) { const i = y * 512 + x; if (D.on(x, y, k)) b.px[i] = C.mix(b.px[i], n > 0.66 ? '#e060c0' : '#7a50d8', 0.42); } }
+    T.ceuOrg = b;
+  });
+  lote(() => {
+    const b = T.ceuOrg, r = U.rng(31);
     for (let i = 0; i < 260; i++) { const x = r.int(512), y = r.int(340), c = r.pick(['#ffffff', '#c8d8ff', '#ffe0f4', '#8a9aff']); b.set(x, y, c); if (r() < 0.12) { b.set(x - 1, y, '#8a9aff'); b.set(x + 1, y, '#8a9aff'); b.set(x, y - 1, '#8a9aff'); b.set(x, y + 1, '#8a9aff'); } }
     // constelação de organograma e um planeta-rosquinha ao fundo
     const L = [[70, 40], [40, 76], [70, 76], [100, 76], [30, 108], [52, 108], [100, 108]], lg = (a, c) => { for (let t = 0; t <= 1; t += 0.06) b.set(L[a][0] + (L[c][0] - L[a][0]) * t, L[a][1] + (L[c][1] - L[a][1]) * t, '#6a78d8'); }; lg(0, 1); lg(0, 2); lg(0, 3); lg(1, 4); lg(1, 5); lg(3, 6); for (const [x, y] of L) { b.rect(x - 2, y - 1, 5, 3, '#ffffff'); }
@@ -485,7 +493,10 @@
     const b = new Bmp(512, 260); b.gradV(0, 0, 512, 260, ['#160c38', '#2a1a5e', '#48307e', '#7a4a9c', '#c878a8', '#7a4a9c', '#3a2470', '#1c1044'], { steps: 28 });
     const lo = new Bmp(128, 65); for (let y = 0; y < 65; y++) for (let x = 0; x < 128; x++) lo.px[y * 128 + x] = (U.fbm(x / 16, y / 9, 3, 15, 8) * 255) | 0; const R = C.list(['#1a1042', '#2c1c60', '#443084', '#6a50a8', '#a488cc']);
     for (let y = 0; y < 260; y++) { const f = 1 - Math.abs(y - 130) / 130; for (let x = 0; x < 512; x++) { const n = lo.px[Math.min(64, y >> 2) * 128 + (((x + (y >> 1)) >> 2) & 127)] / 255, k = (n - 0.34 - f * 0.22) * 3.4; if (k > 0.12) b.px[y * 512 + x] = D.pick(R, U.clamp01(k * 0.8 + f * 0.22), x, y, 0.9); } }
-    const F2 = C.list(['#6a3a88', '#8c5098', '#b06ca4', '#d88aac', '#ffb4a8', '#ffe0c0']); for (let y = 98; y < 162; y++) for (let x = 0; x < 512; x++) { const h = Math.abs(y - 130) / 32, n = U.fbm(x / 32, y / 6, 3, 71, 16), m = U.fbm(x / 64, y / 14, 2, 23, 8), sol = Math.exp(-Math.pow((((x + 256) % 512) - 256) / 90, 2)); const t = 0.78 - h * 0.46 + sol * 0.2 - (n > 0.5 ? (n - 0.5) * 2.6 : 0) - (m > 0.55 ? 0.16 : 0); if (D.on(x, y, Math.min(1, (1 - h) * 3.2))) b.px[y * 512 + x] = D.pick(F2, U.clamp01(t), x, y, 0.8); } T.ceuTemp = b;
+    T.ceuTemp = b;
+  });
+  lote(() => {
+    const b = T.ceuTemp, F2 = C.list(['#6a3a88', '#8c5098', '#b06ca4', '#d88aac', '#ffb4a8', '#ffe0c0']); for (let y = 98; y < 162; y++) for (let x = 0; x < 512; x++) { const h = Math.abs(y - 130) / 32, n = U.fbm(x / 32, y / 6, 3, 71, 16), m = U.fbm(x / 64, y / 14, 2, 23, 8), sol = Math.exp(-Math.pow((((x + 256) % 512) - 256) / 90, 2)); const t = 0.78 - h * 0.46 + sol * 0.2 - (n > 0.5 ? (n - 0.5) * 2.6 : 0) - (m > 0.55 ? 0.16 : 0); if (D.on(x, y, Math.min(1, (1 - h) * 3.2))) b.px[y * 512 + x] = D.pick(F2, U.clamp01(t), x, y, 0.8); } T.ceuTemp = b;
   });
   lote(() => {
     const b = new Bmp(512, 176); b.gradV(0, 0, 512, 150, ['#04241e', '#08402e', '#0f6a44', '#2a9a5c', '#7cd090', '#d4f6d8'], { steps: 24 }); b.rect(0, 150, 512, 26, '#d4f6d8'); const r = U.rng(4);
@@ -527,7 +538,7 @@
     T.fim = pop('ENCERRAR?', ['Só faltam 9.998', 'slides. Desiste?'], ['SIM', 'NÃO'], '#e8344a');
   });
   // plaquinha de cargo do organograma (88x46): foto genérica, nome e barra de cor
-  const crach = new Map(); F6.cargo = (nome, cor) => { const k = nome + cor; let b = crach.get(k); if (b) return b; b = new Bmp(88, 46); b.rect(0, 0, 88, 46, '#eef2ff'); b.rect(0, 0, 88, 5, cor); b.rect(5, 10, 22, 28, cla(cor, 0.6)); if (nome[0] !== '?') { b.ellipse(16, 20, 6, 6.5, esc(cor, 0.35)); b.ellipse(16, 36, 10, 8, esc(cor, 0.35)); b.rect(5, 38, 22, 8, '#eef2ff'); } else b.text('?', 12, 17, cor, { scale: 2 }); b.frame(4, 9, 24, 30, '#2a2c48'); const l = KA.font.wrap(nome.replace('?', ''), 54), y = 24 - l.length * 5.5; l.forEach((s, i) => b.text(s, 57, y + i * 11, '#2a2c48', { align: 'center' })); b.frame(0, 0, 88, 46, '#2a2c48'); crach.set(k, b); return b; };
+  const crach = new Map(); F6.cargo = (nome, cor) => { const k = nome + cor; let b = crach.get(k); if (b) return b; b = new Bmp(88, 46); b.rect(0, 0, 88, 46, '#eef2ff'); b.rect(0, 0, 88, 5, cor); const l = KA.font.wrap(nome.replace('?', ''), 54), y = 24 - l.length * 5.5, gr = Math.max(...l.map(s => KA.font.width(s))) > 52, fx = gr ? 11 : 16, fw = gr ? 7 : 11; b.rect(fx - fw, 10, fw * 2, 28, cla(cor, 0.6)); if (nome[0] !== '?') { b.ellipse(fx, 20, gr ? 4.5 : 6, gr ? 5.5 : 6.5, esc(cor, 0.35)); b.ellipse(fx, 36, fw - 1, 8, esc(cor, 0.35)); b.rect(fx - fw, 38, fw * 2, 8, '#eef2ff'); } else b.text('?', 12, 17, cor, { scale: 2 }); b.frame(fx - fw - 1, 9, fw * 2 + 2, 30, '#2a2c48'); l.forEach((s, i) => b.text(s, gr ? 53 : 57, y + i * 11, '#2a2c48', { align: 'center' })); b.frame(0, 0, 88, 46, '#2a2c48'); crach.set(k, b); return b; };
 
   /* ---------- efeitos em sprite: tiro inimigo, explosão, fumaça ---------- */
   lote(() => {
@@ -579,13 +590,31 @@
     M.sobra = obra(o => { o.caixa(0, 0, 0, 7.6, 2.0, 1.8, '#28381c'); o.caixa(0, 0.9, -0.2, 6.4, 0.6, 1.8, '#5a7a30'); });
     M.boca = [0, 1, 2].map(k => obra(o => { const h = [1.4, 4.2, 7.4][k], w = [9, 8.4, 7.6][k], l = []; for (let i = 0; i <= 8; i++) { const a = Math.PI + (i / 8) * Math.PI; l.push([Math.cos(a) * w, Math.sin(a) * h]); } o.prisma(l, 1.2, '#5a0c20', '#8a2a14'); for (let i = 0; i < 4; i++) o.prisma([[-w * 0.72 + i * w * 0.48 - 1.1, 0], [-w * 0.72 + i * w * 0.48 + 1.1, 0], [-w * 0.72 + i * w * 0.48, -Math.min(h * 0.62, 2.6)]], 1.0, '#ffffff', '#c8d2ee', 0, 0, -0.7); }));
     M.calabresa = obra(o => { o.cil(0, 0, 0, 2.7, 1.3, 9, '#e03a28', '#f8644a', 2.7, { pitch: Math.PI / 2 }); for (const [x, y] of [[-0.9, 0.8], [1, 0.3], [-0.1, -1.1]]) o.caixa(x, y, -0.7, 0.7, 0.7, 0.3, '!#ffd0a0'); });
-    M.legenda = obra(o => { o.caixa(0, 0, 0, 25, 34, 2.6, { all: '#4a5890', front: '#f6f8ff', top: '#aab8e8' }); }); M.lente = obra(o => { o.caixa(0, 0, 0, 5, 5, 3.6, { all: '#2a2c48' }); });
-    const b = new Bmp(75, 102); b.rect(0, 0, 75, 102, '#f6f8ff'); b.rect(0, 0, 75, 13, '#2a2c48'); b.text('LEGENDA', 37, 3, '#ffffff', { align: 'center' }); [['Reuniões', '61%', cs[2]], ['Atas', '27%', cs[1]], ['Cafezinho', '12%', cs[0]], ['Trabalho', '0%', cs[5]]].forEach(([s, p, c], i) => { const y = 20 + i * 21; b.rect(5, y, 14, 14, '#2a2c48'); b.rect(6, y + 1, 12, 12, c); b.text(s, 23, y - 1, '#2a2c48'); b.text(p, 23, y + 8, esc(c, 0.25)); }); b.frame(0, 0, 75, 102, '#2a2c48'); T.legenda = b; F6.CLEG = [cs[2], cs[1], cs[0], cs[5]];
+    // a imagem da legenda tem o tamanho exato que ocupa na tela (62x84), para as letras saírem inteiras
+    M.legenda = obra(o => { o.caixa(0, 0, 0, 33, 44, 2.6, { all: '#4a5890', front: '#f6f8ff', top: '#aab8e8' }); });
+    const b = new Bmp(62, 84); b.rect(0, 0, 62, 84, '#f6f8ff'); b.rect(0, 0, 62, 13, '#2a2c48'); b.text('LEGENDA', 31, 3, '#ffffff', { align: 'center' }); [['Reunião', '61%', cs[2]], ['Atas', '27%', cs[1]], ['Café', '12%', cs[0]], ['Trampo', '0%', cs[5]]].forEach(([s, p, c], i) => { const y = 16 + i * 17; b.rect(3, y, 13, 14, '#2a2c48'); b.rect(4, y + 1, 11, 12, c); b.rect(4, y + 1, 11, 3, cla(c, 0.4)); b.text(s, 19, y - 1, '#2a2c48'); b.text(p, 19, y + 7, esc(c, 0.42)); }); b.frame(0, 0, 62, 84, '#2a2c48'); T.legenda = b; F6.CLEG = [cs[2], cs[1], cs[0], cs[5]];
+  });
+  /* ---------- o elefante na sala (todo mundo vê, ninguém comenta) ---------- */
+  lote(() => {
+    const c = '#8c9ed8', d = '#a8b8ea', e = '#6474b4', marfim = '#fff4d8', disco = (o, cor, x, y, z, r, n) => { const l = []; for (let i = 0; i < n; i++) l.push([x + Math.cos((i / n) * TAU) * r, y + Math.sin((i / n) * TAU) * r, z]); o.face(cor, l, 0, 0, -1); }; M.elefante = obra(o => {
+      o.bola(0, 14, 5, 17, 14, c, c, { sy: 1.05, sz: 0.9 }); o.bola(0, 38, -5, 12, 14, c, c, { sy: 0.95 });
+      for (const l of [-1, 1]) { o.bola(l * 16.5, 40, 0, 10.5, 12, c, c, { sz: 0.22, yaw: l * -0.35 }); o.bola(l * 16.3, 39.4, -1.5, 7.4, 10, '#e88ab8', '#e88ab8', { sz: 0.2, yaw: l * -0.35 }); }
+      [[33, -16.4, 4.4, 0.5], [27.6, -19, 3.9, 0.28], [22, -20.4, 3.5, 0.16], [16.6, -21.4, 3.1, 0.2], [11.6, -23.2, 2.8, 0.6], [8.4, -27, 2.6, 1.25]].forEach(([y, z, r, p], i) => o.cil(0, y, z, r, 6.6, 9, i & 1 ? d : c, i & 1 ? d : c, r + 0.4, { pitch: p }));
+      for (const l of [-1, 1]) { o.cil(l * 5.6, 28.6, -17.6, 0.5, 8, 7, marfim, marfim, 1.5, { pitch: 0.75, roll: l * 0.18 }); o.cil(l * 13.6, 11, -11, 4.6, 16, 9, c, c, 4.2, { pitch: 0.75 }); o.cil(l * 13.6, 5.2, -17, 5, 3.4, 9, e, e, 4.8, { pitch: 0.75 }); o.bola(l * 5, 42, -15.2, 2.5, 9, '!#ffffff', '!#ffffff', { sz: 0.6 }); disco(o, '!#20141c', l * 4.6, 41.7, -16.9, 1.35, 8); disco(o, '!#ffffff', l * 4.6 - 0.5, 42.3, -17.05, 0.45, 5); o.caixa(l * 5.2, 45.6, -14.8, 5, 1.1, 1.2, e, { roll: l * -0.32 }); }
+      o.prisma([[-2.2, 26], [2.2, 26], [3.4, 13], [0, 8.6], [-3.4, 13]], 1.4, COR.vermelho, '#8a1428', 0, 0, -11.6, { pitch: -0.12 }); // gravata: está em horário comercial
+    });
+    M.chapeu = obra(o => { o.cil(0, 5, 0, 5.4, 10, 10, COR.magenta, COR.amarelo, 0.3); o.cil(0, 0.6, 0, 6, 1.4, 10, COR.amarelo, COR.amarelo, 5.8); o.bola(0, 10.4, 0, 1.7, 7, '#ffffff'); });
+  });
+  /* ---------- balões de festa da firma, puxando faixas sobre o vale ---------- */
+  lote(() => {
+    M.balao = [[COR.magenta, '#ffd0e8'], [COR.laranja, '#ffe8c0'], [COR.turquesa, '#d8fbff'], [COR.vermelho, '#ffd8d0']].map(([a, b]) => obra(o => { o.bola(0, 16, 0, 11, 12, a, b, { sy: 1.08 }); o.cil(0, 5, 0, 2.6, 4, 8, a, a, 6.2); for (const x of [-1, 1]) o.caixa(x * 2, 0.4, 0, 0.5, 6, 0.5, '#8a5c2c'); o.caixa(0, -3.6, 0, 6, 4, 5, { all: '#c08848', top: '#6a4018', front: '#d8a460' }); }));
+    T.faixa = [['CRESÇA!', COR.azul], ['CRESÇA MAIS!', COR.verde], ['MAIS UM POUQUINHO!', COR.laranja], ['ESTRANHO... CAIU.', COR.vermelho]].map(([s, c]) => { const w = KA.font.width(s) + 14, b = new Bmp(w, 17); b.rect(0, 0, w, 17, '#ffffff'); b.rect(0, 0, w, 3, c); b.rect(0, 14, w, 3, c); b.text(s, w / 2, 5, esc(c, 0.35), { align: 'center' }); b.frame(0, 0, w, 17, '#2a2c48'); return b; });
   });
   /* ---------- chefe 2: SLIDE 1 de 9.999 (telão) ----------
      a imagem da tela (168x96) é montada quadro a quadro em fase6.js */
   lote(() => {
-    M.telao = obra(o => { const c = '#4a4e78', d = '#2e3052'; o.caixa(0, 0, 2.4, 92, 56, 3, { all: d, front: '#0c0c1c' }); for (const [x, y, w, h] of [[0, 27, 92, 4], [0, -27, 92, 4], [-45, 0, 4, 58], [45, 0, 4, 58]]) o.caixa(x, y, 0, w, h, 5, { all: c, top: '#8a90c4', front: '#6a70a4' }); for (const x of [-36, 36]) { o.caixa(x, -36, 2, 4, 16, 4, d); o.caixa(x, -44, 2, 16, 3, 10, c); } o.cil(0, 32, 0, 5, 7, 8, d, '#6a70a4', 4); });
+    // telaoOco: a mesma moldura sem o fundo, para dar para passar por dentro no ataque TELA CHEIA
+    [M.telao, M.telaoOco] = [0, 1].map(oco => obra(o => { const c = '#4a4e78', d = '#2e3052'; if (!oco) o.caixa(0, 0, 2.4, 92, 56, 3, { all: d, front: '#0c0c1c' }); for (const [x, y, w, h] of [[0, 27, 92, 4], [0, -27, 92, 4], [-45, 0, 4, 58], [45, 0, 4, 58]]) o.caixa(x, y, 0, w, h, 5, { all: c, top: '#8a90c4', front: '#6a70a4' }); for (const x of [-36, 36]) { o.caixa(x, -36, 2, 4, 16, 4, d); o.caixa(x, -44, 2, 16, 3, 10, c); } o.cil(0, 32, 0, 5, 7, 8, d, '#6a70a4', 4); }));
     M.lampada = obra(o => { o.bola(0, 0, 0, 3.4, 10, '!#ff4058', '!#ff7a80'); });
     const w = 168, h = 96, base = (cor, fn) => { const b = new Bmp(w, h); b.rect(0, 0, w, h, '#fbfcff'); b.rect(0, 0, w, 16, cor); b.rect(0, 16, w, 2, esc(cor, 0.3)); fn(b); b.text('Slide 1 de 9.999', w - 5, h - 10, '#8a94b0', { align: 'right' }); return b; };
     T.tela = {
@@ -593,6 +622,7 @@
       grafico: base(COR.azul, b => { b.text('RESULTADOS DO TRIMESTRE', 6, 4, '#ffffff'); b.rect(10, 22, 2, 62, TI); b.rect(10, 83, 150, 2, TI); for (let i = 1; i < 4; i++) b.rect(12, 83 - i * 16, 148, 1, '#d4daf0'); }),
       duvidas: base(COR.laranja, b => { b.text('ALGUMA DÚVIDA?', 6, 4, '#ffffff'); for (let i = 0; i < 9; i++) b.text('?', 14 + ((i * 53) % 140), 24 + ((i * 29) % 50), ['#ffd8b0', '#ffe8d0'][i & 1], { scale: 2 }); }),
       cafe: base(COR.verde, b => { b.text('COFFEE BREAK', 6, 4, '#ffffff'); b.text('5 minutos', w / 2, 74, '#5a648a', { align: 'center' }); }),
+      cheia: (() => { const b = new Bmp(w, h); b.gradV(0, 0, w, h, ['#140a3a', '#2a1a78', '#4a3ac0'], { steps: 14 }); for (let i = 0; i < 9; i++) { const k = i / 9; b.frame(Math.round(k * 74), Math.round(14 + k * 32), Math.round(w - k * 148), Math.round(h - 28 - k * 62), hex(C.mix('#6a5ae0', '#2a1a78', k))); } b.rect(0, 0, w, 14, COR.vermelho); b.text('MODO TELA CHEIA', w / 2, 4, '#ffffff', { align: 'center' }); b.text('para sair, use o ESC', w / 2, 19, '#a8ffc8', { align: 'center' }); return b; })(),
       fim: (() => { const b = new Bmp(w, h); b.gradV(0, 0, w, h, ['#ffe070', '#ffb040', '#ff7a40'], { steps: 12 }); b.text('OBRIGADO!', w / 2, 14, '#ffffff', { align: 'center', scale: 2, shadow: '#a03a18' }); b.text('(palmas)', w / 2, 80, '#7a2a10', { align: 'center' }); return b; })(),
       erro: (() => { const b = new Bmp(w, h); b.rect(0, 0, w, h, '#1c2ad0'); b.text(':(', 14, 14, '#ffffff', { scale: 3 }); b.text('A reunião encontrou um', 14, 46, '#ffffff'); b.text('problema: *você*.', 14, 58, '#ffffff'); b.text('0% concluída', 14, 76, '#a8b4ff'); return b; })(),
     };
@@ -601,6 +631,7 @@
 
   /* ---------- Kinhu: todos os quadros de voo ---------- */
   F6.BK = [-40, -30, -20, -10, 0, 10, 20, 30, 40]; F6.PT = [-10, 10, 28]; T.voo = [[], [], []]; T.giro = []; T.susto = [];
+  lote(() => { F6.sentado({ w: 44, s: 0.6 }); }); // esquenta o modelo: a primeira foto de verdade fica leve
   F6.PT.forEach((p, j) => F6.BK.forEach((r, i) => lote(() => { T.voo[j][i] = F6.sentado({ yaw: 180 - r * 0.45, pitch: p, roll: r, pose: { head: [-r * 0.3, -5 + (p - 12) * 0.3, -r * 0.45] } }); })));
   for (let i = 0; i < 12; i++) lote(() => { T.giro[i] = F6.sentado({ yaw: 180 + i * 30, pitch: 10, roda: i * 0.5, pose: { aR: [10, 90, 4], aL: [10, 90, 4], face: { mouth: 'scream', eyes: 'wide', brow: 0.7 } } }); });
   for (let i = 0; i < 2; i++) lote(() => { T.susto[i] = F6.sentado({ yaw: 180 + (i ? 14 : -14), pitch: 10, roll: i ? 16 : -16, pose: { aR: [20, i ? 150 : 60, 20], aL: [20, i ? 60 : 150, 20], lR: [84, 26, i ? 20 : 80], lL: [84, 26, i ? 80 : 20] } }); });

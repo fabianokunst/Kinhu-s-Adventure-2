@@ -88,7 +88,7 @@
         // nível de detalhe
         const um = (uw + Up * (N - 1) * 0.5) * d, vm = (vw + Vp * (N - 1) * 0.5) * d;
         let q = Math.max(Math.abs((Up - um * Wp) * d) + Math.abs((Vp - vm * Wp) * d), (Math.abs((Us - um * Ws) * d) + Math.abs((Vs - vm * Ws) * d)) * 0.42), lv = 0;
-        while (q > 1.35 && lv < niveis.length - 1) { q *= 0.5; lv++; }
+        if (T3.unico && s > a0) lv = T3.nivel; else { while (q > 1.35 && lv < niveis.length - 1) { q *= 0.5; lv++; } T3.nivel = lv; }
         const L = niveis[lv], tp = L.px, tw = L.w, mu = T.mu >> lv, mv = T.mv < 0 ? -1 : T.mv >> lv, esc = 65536 / (1 << lv);
         // luz e neblina desta linha/coluna
         const fi = Math.min(255, (d * ne) | 0); let kq = nq[fi], kk = nk[fi]; if (luz !== 256) { kq = (kq * luz) >> 8; kk = (((imul(kk & 0xff00ff, luz) >>> 8) & 0xff00ff) | ((imul(kk & 0xff00, luz) >>> 8) & 0xff00)); }
@@ -215,7 +215,7 @@
      o = { u0, u1, v0, v1: pedaço da textura, luz } */
   F3.paredao = (P, T, z, xa, xb, y0, y1, o = {}) => {
     const nev = o.nev || P.anel[U.clamp(Math.floor(z / SEG), 0, P.n - 1)].t.nev, u0 = o.u0 || 0, u1 = o.u1 === undefined ? T.w : o.u1, v0 = o.v0 || 0, v1 = o.v1 === undefined ? T.h : o.v1;
-    P.pos(z, xa, y1, tp); camV(0, tp.x, tp.y, tp.z, u0, v0); P.pos(z, xb, y1, tp); camV(1, tp.x, tp.y, tp.z, u1, v0); P.pos(z, xb, y0, tp); camV(2, tp.x, tp.y, tp.z, u1, v1); P.pos(z, xa, y0, tp); camV(3, tp.x, tp.y, tp.z, u0, v1); T3.face(T, 4, true, nev, o.luz || 256);
+    P.pos(z, xa, y1, tp); camV(0, tp.x, tp.y, tp.z, u0, v0); P.pos(z, xb, y1, tp); camV(1, tp.x, tp.y, tp.z, u1, v0); P.pos(z, xb, y0, tp); camV(2, tp.x, tp.y, tp.z, u1, v1); P.pos(z, xa, y0, tp); camV(3, tp.x, tp.y, tp.z, u0, v1); T3.unico = true; T3.face(T, 4, true, nev, o.luz || 256); T3.unico = false;
   };
 
   // pedaço de parede ao longo do caminho (porta lateral)
@@ -444,11 +444,11 @@
     for (const s of [-1, 1]) { m.part(); const j = m.pid; m.limb(s * 3.9, 9.6, -4.6, s * 4.3, 12.0, -1.0, 0.95, 0.95, ALCA, { id: j }); m.limb(s * 4.3, 12.0, -1.0, s * 4.4, 11.0, 3.6, 0.95, 0.95, ALCA, { id: j }); m.limb(s * 4.4, 11.0, 3.6, s * 4.9, 5.4, 6.4, 0.95, 0.9, ALCA, { id: j }); m.limb(s * 4.9, 5.4, 6.4, s * 6.4, 2.6, 3.4, 0.9, 0.8, ALCA, { id: j }); }
   };
   // FAROFA de carona: de costas ela olha para trás (para a câmera); de frente, espia por cima do ombro
-  const DG = mat(PAL.dog, { dither: 0.6 }), DW = mat(['#b89878', '#e0c8a8', '#f8ecd8', '#ffffff'], { dither: 0.5 }), EAR = mat(['#4e2a14', '#7c481e', '#a86a30', '#cc9050'], { dither: 0.4 }), NZ = mat(['#120c10', '#2a2024', '#5a4a50'], { prio: 2, noLine: true });
+  const DG = mat(PAL.dog, { dither: 0.6 }), DW = mat(['#b89878', '#e0c8a8', '#f8ecd8', '#ffffff'], { dither: 0.5 }), EAR = mat(['#2c140c', '#4c2412', '#743a18', '#9a5626'], { dither: 0.4 }), NZ = mat(['#120c10', '#2a2024', '#5a4a50'], { prio: 2, noLine: true });
   const farofa = (m, P) => {
     const q = P.moc || 0; m.push(); if (P.frente) m.tr(9.4, 14.4 + q * 1.4, -4.6).ry(16).rz(-10); else m.tr(8.8, 12.6 + q * 1.8, -8.4).ry(152).rz(-12 + q * 9).rx(8);
     m.part(); const id = m.pid; m.ball(0, 0, 0, [4.2, 3.9, 4], DG, { id }); m.limb(0, -3, -0.6, 2.4, -6, -0.6, 3, 2.6, DG, { id }); m.limb(0, -1.2, 2.2, 0, -1.5, 5, 2.2, 1.7, DW, { id }); m.ball(0, -0.4, 6.6, [1.3, 1.1, 1], NZ); if (P.lat) { m.part(); m.ball(0, -3, 4.6, [1.4, 1, 1.4], mat(['#8a1c30', '#e05a6a'], { noLine: true })); }
-    for (const s of [-1, 1]) { m.ball(s * 1.9, 1, 3.3, [1, 1.2, 0.9], KA.human.M.pupil); m.part(); m.limb(s * 3, 2.8, -0.4, s * (5 - q * 1.6), -1.2 - q * 4.4, -0.4, 1.7, 1.2, EAR); } m.pop();
+    for (const s of [-1, 1]) { m.ball(s * 1.9, 1, 3.3, [1, 1.2, 0.9], KA.human.M.pupil); m.part(); m.limb(s * 3, 2.8, -0.4, s * (5 - q * 1.6), -1.2 - q * 3, -0.4, 1.7, 1.2, EAR); } m.pop();
   };
   const CABK = mat(['#5c3a26', '#855a3c', '#ac7c56', '#cc9e76'], { dither: 0.35 });
   const LOOK = F3.look = Object.assign({}, KA.look.kinhu, { torsoFn: (m, L, P) => { mochila(m, L, P); farofa(m, P); }, hair: 'f3', hairAt: KA.human.HAIR.kinhu, hairCol: CABK }); delete LOOK._full;
@@ -467,11 +467,12 @@
     // correndo de frente e olhando para trás
     espia: { n: 8, fps: 17, fn: t => { const p = AN.corre.fn(t); p.frente = 1; p.head = [-74, -4, 0]; p.face = { mouth: 'o', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
     pulaF: { n: 1, fn: () => { const p = AN.pula.fn(); p.frente = 1; p.aR = [20, 150, 10]; p.aL = [20, 126, 10]; p.armK = 1.5; p.face = { mouth: 'scream', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
+    // tombo final: de cara no chão, com a Farofa conferindo se ele respira
+    caido: { n: 2, fps: 4, fn: t => ({ y: -6.4, pitch: 74, aR: [150, 40, 24], aL: [140, 52, 30], lR: [4, 20, 10 + t * 30], lL: [2, 20, 24 - t * 20], head: [t * 10, -26, 0], moc: -0.6, face: { mouth: 'o', eyes: 'x' } }) },
     comemora: { n: 4, fps: 8, fn: t => { const p = KA.anim.cheer.fn(t); return p; } },
   };
   F3.anims = AN;
-  F3.ator = () => F3._at || (F3._at = KA.actor(LOOK, { s: 1.75, w: 92, h: 100, oy: 86, pitch: 15, anims: AN }));
-  F3.atorGiro = () => F3._ag || (F3._ag = KA.actor(LOOK, { s: 1.75, w: 92, h: 100, oy: 86, pitch: 15, ss: 2, anims: AN })); // quadros rápidos (câmera girando)
+  F3.ator = () => F3._at || (F3._at = KA.actor(LOOK, { s: 1.75, w: 92, h: 100, oy: 86, pitch: 15, ss: 2, anims: AN }));
 
   /* =======================================================
      5. OBSTÁCULOS E INIMIGOS (1 unidade = 1 pixel perto do Kinhu)
@@ -485,8 +486,8 @@
   };
   // caixa com cantos arredondados
   const rbox = F3.rbox = (m, x, y, z, w, h, d, r, mt, o = {}) => { const X = w / 2 - r, Y = h / 2 - r, Z = d / 2 - r, id = m.pid, q = Object.assign({ id }, o), l = (a, b) => m.limb(x + a[0], y + a[1], z + a[2], x + b[0], y + b[1], z + b[2], r, r, mt, { id }); m.box(x, y, z, w, h - 2 * r, d - 2 * r, mt, q); m.box(x, y, z, w - 2 * r, h, d - 2 * r, mt, q); m.box(x, y, z, w - 2 * r, h - 2 * r, d, mt, q); for (const a of [-1, 1]) for (const b of [-1, 1]) { l([a * X, b * Y, -Z], [a * X, b * Y, Z]); l([-X, a * Y, b * Z], [X, a * Y, b * Z]); l([a * X, -Y, b * Z], [a * X, Y, b * Z]); } return m; };
-  const foto = F3.foto = (n, fn, o) => def(n, () => KA.photo(fn, Object.assign({ pitch: 14, s: 1, ss: 2, outlineK: 0.88 }, o)));
-  const fotos = F3.fotos = (n, q, fn, o) => def(n, () => Array.from({ length: q }, (_, i) => KA.photo(m => fn(m, i, q), Object.assign({ pitch: 14, s: 1, ss: 2, outlineK: 0.88 }, typeof o === 'function' ? o(i, q) : o))));
+  const foto = F3.foto = (n, fn, o) => def(n, () => KA.photo(fn, Object.assign({ pitch: 14, s: 1, ss: 1, outlineK: 0.88 }, o)));   // ss 1: nestes tamanhos não muda nada na imagem e carrega bem mais rápido
+  const fotos = F3.fotos = (n, q, fn, o) => def(n, () => Array.from({ length: q }, (_, i) => KA.photo(m => fn(m, i, q), Object.assign({ pitch: 14, s: 1, ss: 1, outlineK: 0.88 }, typeof o === 'function' ? o(i, q) : o))));
 
   // placa de piso molhado: cavalete amarelo com o bonequinho escorregando
   const escorrega = (x, y) => { const d = (ax, ay, bx, by, r) => { const vx = bx - ax, vy = by - ay, t = U.clamp01(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)); return Math.hypot(x - ax - vx * t, y - ay - vy * t) < r; }; return Math.hypot(x + 5, y - 11) < 3 || d(-3, 7, 3, 1, 2.1) || d(3, 1, 9, 5, 1.6) || d(3, 1, 8, -3, 1.6) || d(-3, 7, -9, 4, 1.3) || d(-2, 7, 3, 9, 1.3) || (Math.abs(y + 8 + Math.sin(x * 0.7) * 1.2) < 1 && Math.abs(x) < 10); };
@@ -554,7 +555,7 @@
 
   // TV pendurada: 0 = chiado, 1 e 2 = Sr. Catraca falando
   def('tv', () => {
-    const base = KA.photo(m => { m.part(); m.limb(0, 60, -4, 0, 92, -4, 2, 2, M.aco2); rbox(m, 0, 32, 0, 70, 58, 14, 5, M.aco2); m.part(); m.box(0, 33, 7.4, 58, 46, 1, M.preto); m.part(); m.ball(26, 5, 7, 1.6, M.led); }, { w: 84, h: 100, ox: 42, oy: 66, pitch: 0, ss: 2, outlineK: 0.9 });
+    const base = KA.photo(m => { m.part(); m.limb(0, 60, -4, 0, 92, -4, 2, 2, M.aco2); rbox(m, 0, 32, 0, 70, 58, 14, 5, M.aco2); m.part(); m.box(0, 33, 7.4, 58, 46, 1, M.preto); m.part(); m.ball(26, 5, 7, 1.6, M.led); }, { w: 84, h: 100, ox: 42, oy: 66, pitch: 0, ss: 1, outlineK: 0.9 });
     return ['x', 0, 1].map(q => { const b = base.clone(); if (q === 'x') { b.rect(16, 12, 52, 44, (x, y) => D.pick(R('#20202c', '#5a5a70', '#a0a0b4', '#e8e8f4'), U.hash2(x >> 1, y, 4) * 0.8 + (y % 9 < 2 ? 0.25 : 0), x, y, 0.4)); return b; } const p = KA.portrait('catraca', 'bravo', q); for (let y = 0; y < 44; y++) for (let x = 0; x < 48; x++) { const c = p.px[(y + 2) * 48 + x]; b.px[(12 + y) * b.w + 18 + x] = y & 1 ? C.mix(c, '#140408', 0.22) : c; } b.rect(16, 12, 2, 44, '#5a0c18'); b.rect(66, 12, 2, 44, '#5a0c18'); b.rect(18, 12, 48, 1, '#ff9a80'); return b; });
   });
 
@@ -586,10 +587,10 @@
   vid('faixa7', 64, 16, (x, y) => { const q = U.mod(x + y * 2, 32) < 16; return y < 2 ? C.of('#fff4b0') : y > 13 ? C.of('#7a2a08') : C.of(q ? (y < 5 ? '#ffd84a' : '#ffb81c') : '#3a1a24'); });
   vid('racha', 64, 64, (x, y) => { let m = 9; for (let k = 0; k < 6; k++) { const a = -1.2 + k * 0.5, X = 32 + (k * 23) % 40 - 20 + (63 - y) * -0 + (y) * 0, d = Math.abs((x - X) * CO(a) - y * S(a) * 0.9 + S(y * 0.35 + k * 2) * 2.4); if (y < 26 + ((k * 13) % 34)) m = Math.min(m, d); } return m < 0.8 ? VID(0.95, '#ffffff') : m < 1.7 ? VID(0.5, '#3a78b0') : 0; });
   vid('sombra', 32, 32, (x, y) => { const d = Math.hypot(x - 15.5, y - 15.5) / 15.5; return d < 1 ? VID(d < 0.7 ? 0.5 : 0.3, '#140a20') : 0; });
-  vid('borrao', 64, 64, (x, y) => { const a = Math.atan2(y - 31.5, x - 31.5), d = Math.hypot(x - 31.5, y - 31.5) / (22 + 7 * Math.sin(a * 5 + 1) + 3 * Math.sin(a * 11)); return d < 1 ? (d < 0.86 && Math.abs((x - 22) * 0.7 + (y - 18)) < 3 && x < 34 ? C.of('#8a7ab0') : D.pick(R('#08060e', '#1a1424', '#34284a'), 0.35 + (d > 0.8 ? 0.4 : 0), x, y)) : 0; });
+  vid('borrao', 64, 64, (x, y) => { const a = Math.atan2(y - 31.5, x - 31.5), d = Math.hypot(x - 31.5, y - 31.5) / (22 + 7 * Math.sin(a * 5 + 1) + 3 * Math.sin(a * 11)); return d < 1 ? (d > 0.86 ? C.of('#ffd0ea') : d < 0.8 && Math.abs((x - 22) * 0.7 + (y - 18)) < 3 && x < 34 ? C.of('#ffffff') : D.pick(R('#8a0c62', '#d0208c', '#ff5cb4', '#ff9cd4'), 0.72 - d * 0.5 + (y < 26 ? 0.12 : 0), x, y)) : 0; });
   vid('seta7', 64, 64, (x, y) => { const v = U.mod(y - Math.abs(x - 31.5) * 0.9, 32); return v < 8 ? VID(0.7, '#ffffff') : 0; });
   // mancha de toner que gruda na tela
-  def('mancha', () => { const b = new Bmp(120, 110, 60, 50), P2 = R('#08060e', '#181222', '#2c2240'); b.rect(0, 0, 120, 110, (x, y) => { const a = Math.atan2(y - 50, x - 60), r = 34 + 8 * S(a * 3 + 1) + 6 * S(a * 7) + 4 * S(a * 13), d = Math.hypot(x - 60, y - 50) / r; let ok = d < 1; for (const [dx, w, h] of [[-16, 5, 26], [4, 7, 48], [22, 4, 18]]) if (Math.abs(x - 60 - dx) < w * (1 - (y - 60) / 200) && y > 50 && y < 70 + h) ok = true; return ok ? D.pick(P2, 0.3 + (d > 0.86 ? 0.4 : 0) + (Math.hypot(x - 46, y - 34) < 7 ? 0.6 : 0), x, y) : 0; }); return b; });
+  def('mancha', () => { const b = new Bmp(120, 110, 60, 50), P2 = R('#6a0a50', '#a81878', '#d8389c', '#ff8ac8'); b.rect(0, 0, 120, 110, (x, y) => { const a = Math.atan2(y - 50, x - 60), r = 34 + 8 * S(a * 3 + 1) + 6 * S(a * 7) + 4 * S(a * 13), d = Math.hypot(x - 60, y - 50) / r; let ok = d < 1; for (const [dx, w, h] of [[-16, 5, 26], [4, 7, 48], [22, 4, 18]]) if (Math.abs(x - 60 - dx) < w * (1 - (y - 60) / 200) && y > 50 && y < 70 + h) ok = true; return ok ? D.pick(P2, 0.3 + (d > 0.86 ? 0.4 : 0) + (Math.hypot(x - 46, y - 34) < 7 ? 0.6 : 0), x, y) : 0; }); return b; });
 
   // placas de aviso (câmera virada): o que vem por trás e o que fazer
   def('avisos', () => { const o = {}, mk = (cor, esc, fn) => { const b = new Bmp(38, 36, 19, 18); b.poly([[19, 0], [38, 35], [0, 35]], PAL.out); b.poly([[19, 3], [35, 33], [3, 33]], '#ffffff'); b.poly([[19, 7], [31.5, 31], [6.5, 31]], (x, y) => D.pick(R(esc, cor, C.light(cor, 0.3)), 1 - (y - 8) / 26, x, y)); fn(b); return b; };
@@ -617,7 +618,7 @@
   };
   // ponto preso na bola: lat (-1..1 no eixo do giro), fi (radianos) → posição no disco
   F3.naBola = (lat, fi) => { const q = Math.sqrt(1 - lat * lat); return { x: lat, y: S(fi) * q, z: CO(fi) * q }; };
-  def('pontas', () => [0, 1, 2, 3].map(i => KA.photo(m => { m.push().rx(-20 + i * 12).ry(-30 + i * 22).rz(20 - i * 16); m.part(); m.box(0, 0, 0, 26, 20, 0.8, [M.papel, M.papelE, M.papel, mat(['#a88c3a', '#e0c050', '#ffe88a', '#fff6c8'], { dither: 0.3 })][i], { paint: (x, y, z) => (Math.abs(x) < 10 && U.mod(y, 4.4) < 1.3 && Math.abs(y) < 7 ? M.aco2 : null) }); m.pop(); }, { w: 36, h: 32, ox: 18, oy: 16, pitch: 0, ss: 2, outlineK: 0.8 })));
+  def('pontas', () => [0, 1, 2, 3].map(i => KA.photo(m => { m.push().rx(-20 + i * 12).ry(-30 + i * 22).rz(20 - i * 16); m.part(); m.box(0, 0, 0, 26, 20, 0.8, [M.papel, M.papelE, M.papel, mat(['#a88c3a', '#e0c050', '#ffe88a', '#fff6c8'], { dither: 0.3 })][i], { paint: (x, y, z) => (Math.abs(x) < 10 && U.mod(y, 4.4) < 1.3 && Math.abs(y) < 7 ? M.aco2 : null) }); m.pop(); }, { w: 36, h: 32, ox: 18, oy: 16, pitch: 0, ss: 1, outlineK: 0.8 })));
 
   /* =======================================================
      8. A IMPRESSORA MULTIFUNCIONAL 9000
@@ -642,13 +643,18 @@
     // painel de botões
     m.part(); m.box(50, 77, 39.8, 26, 17, 2, IMP2); [[43, 81, M.ledV], [50, 81, M.led], [57, 81, M.amar], [43, 74, M.azul], [50, 74, M.azul], [57, 74, M.azul]].forEach(([x, y, q]) => { m.part(); m.ball(x, y, 41, [2.4, 2.2, 1.4], q); });
   };
-  const impO = o => Object.assign({ w: 216, h: 196, ox: 108, oy: 150, pitch: 10, ss: 2, outlineK: 0.88 }, o);
-  def('imp', () => ({ normal: KA.photo(m => impM(m, {}), impO()), boca: KA.photo(m => impM(m, { boca: 1, asa: 8 }), impO()), tampa: KA.photo(m => impM(m, { tampa: 1, asa: -10 }), impO()), dor: KA.photo(m => impM(m, { tampa: 0.55, dor: 1, asa: 20, boca: 0.5 }), impO({ roll: 5 })) }));
-  def('impV', () => [KA.photo(m => impM(m, {}), impO({ yaw: -20 })), KA.photo(m => impM(m, {}), impO({ yaw: 20 }))]);
+  const impO = o => Object.assign({ w: 216, h: 196, ox: 108, oy: 150, pitch: 10, ss: 1, outlineK: 0.88 }, o);
+  // uma foto por tarefa da pré-carga (cada uma é grande)
+  const IP = { impA: [{}], impB: [{ boca: 1, asa: 8 }], impC: [{ tampa: 1, asa: -10 }, { h: 240, oy: 194 }], impD: [{ tampa: 0.55, dor: 1, asa: 20, boca: 0.5 }, { roll: 5, h: 216, oy: 170 }], impE: [{}, { yaw: -20 }], impF: [{}, { yaw: 20 }] }; for (const n in IP) def(n, () => KA.photo(m => impM(m, IP[n][0]), impO(IP[n][1])));
+  def('imp', () => ({ normal: get('impA'), boca: get('impB'), tampa: get('impC'), dor: get('impD') }));
+  // cópias do Kinhu: preto e branco reticulado, com margem de papel
+  def('copia', () => [0, 2, 4, 6].map(i => { const b = F3.ator().get('foge', i / 8, 0).clone(), P5 = R('#24222e', '#5c5a70', '#a4a2b8', '#e4e2ee', '#ffffff'); for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const c = b.px[y * b.w + x]; if (c) b.px[y * b.w + x] = C.of(D.pick(P5, ((c & 255) * 0.3 + ((c >> 8) & 255) * 0.55 + ((c >> 16) & 255) * 0.15) / 255 * 1.5 - 0.3 + (y % 7 === 0 ? 0.1 : 0), x, y, 0.7)); } b.outline('#ffffff'); b.outline('#ffffff'); b.outline(PAL.out); return b; }));
+  def('impV', () => [get('impE'), get('impF')]);
   def('fogo', () => [0, 1, 2].map(k => { const b = new Bmp(24, 40, 12, 2), F = R('#c8480c', '#ff9a20', '#ffe060', '#ffffff'); b.rect(0, 0, 24, 40, (x, y) => { const w = (9 - y * 0.2) * (1 + 0.18 * S(y * 0.6 + k * 2.1)), d = Math.abs(x - 12 + S(y * 0.35 + k * 2) * y * 0.05) / Math.max(0.1, w); return d < 1 && y < 32 + k * 3 ? D.pick(F, 1 - d * 0.6 - y / 44, x, y) : 0; }); return b; }));
-  def('tiroT', () => { const b = new Bmp(22, 26, 11, 13); b.ball(11, 14, 9, 10, R('#08060e', '#1a1428', '#362a52', '#7a68a8'), { amb: 0.2 }); b.outline(PAL.out); return b; });
+  def('tiroT', () => { const b = new Bmp(22, 26, 11, 13); b.ball(11, 14, 9, 10, R('#7a0c58', '#c81e88', '#ff5cb0', '#ffd0ea'), { amb: 0.3 }); b.outline(PAL.out); return b; });
   // folha gigante (papel contínuo) e raio do scanner: texturas para F3.paredao
   def('lencol', () => { const b = new Bmp(256, 64); b.rect(0, 0, 256, 64, (x, y) => { const e = Math.min(x, 255 - x); if (e < 14) return (y & 15) > 5 && (y & 15) < 11 && e > 4 && e < 10 ? 0 : C.of(e > 12 ? '#b8b4cc' : '#ffffff'); return D.pick(R('#b8d8c8', '#d8ecdf', '#ffffff'), (y >> 3) & 1 ? 0.3 : 1, x, y, 0.2); }); const t = KA.big('URGENTE URGENTE', { h: 24, th: 0.24, fill: ['#ff6a50', '#cc2c34'], line: null, top: null, gap: 0.2 }); b.paste(t.scale(Math.min(1, 220 / t.w), 1), 18, 16); return b; });
+  vid('luzScan', 64, 128, (x, y) => { const k = y / 128; return KA.D.on(x, y, 0.12 + k * 0.5) ? VID(0.16 + 0.3 * k, '#5cffa0') : VID(0.05 + 0.12 * k, '#28e060'); });
   vid('raio', 64, 32, (x, y) => { const d = Math.abs(y - 15.5) / 15.5; return d < 0.24 ? C.of('#ffffff') : d < 0.5 ? VID(0.9, '#8affb0') : VID(0.55 * (1 - d) + 0.12, '#28e060'); });
 
   /* =======================================================
@@ -660,7 +666,7 @@
     const p = (a, l, r, q) => { m.part(); m.limb(0, 96, 24.6, S(a) * l, 96 + CO(a) * l, 24.6, r, r * 0.7, q, { id: m.pid }); }; p((9 + 59 / 60) / 12 * TAU, 14, 2, M.risco); p(59 / 60 * TAU, 21, 1.6, M.risco); p(59 / 60 * TAU, 23, 0.9, M.led); m.part(); m.ball(0, 96, 25, 2.6, M.ouro);
     m.part(); m.box(0, 46, 19.4, 56, 16, 2, M.preto); m.part(); m.box(0, 46, 20.8, 44, 4.4, 1, o.ok ? M.ledV : M.led); m.part(); m.box(0, 28, 19.6, 60, 9, 1.6, M.amar, { paint: x => (U.mod(x, 9) < 4.5 ? M.risco : null) }); m.part(); m.ball(-34, 142, 0, [6, 5, 6], o.ok ? M.ledV : M.led); m.part(); m.ball(34, 142, 0, [6, 5, 6], o.ok ? M.ledV : M.led);
   };
-  def('relogio', () => { const base = KA.photo(m => pontoM(m, {}), { w: 116, h: 164, ox: 58, oy: 152, pitch: 6, ss: 2, outlineK: 0.88, }); return [0, 1].map(ok => { const b = base.clone(); b.rect(28, 92, 60, 13, PAL.out); b.rect(29, 93, 58, 11, ok ? '#0c4a26' : '#4a0c14'); b.text(ok ? 'BATIDO!' : '09:59', 58, 95, ok ? '#80ffa8' : '#ff8a70', { align: 'center', shadow: null }); for (const x of [24, 92]) { b.ellipse(x, 10, 7, 6, PAL.out); b.ball(x, 10, 6, 5, ok ? R('#0c5a2a', '#20b050', '#70f090', '#e0ffe0') : R('#5a0c14', '#c02030', '#ff6050', '#ffd0b0'), { amb: 0.3 }); } return b; }); });
+  def('relogio', () => { const base = KA.photo(m => pontoM(m, {}), { w: 116, h: 164, ox: 58, oy: 152, pitch: 6, ss: 1, outlineK: 0.88 }); return [0, 1].map(ok => { const b = base.clone(); b.rect(28, 92, 60, 13, PAL.out); b.rect(29, 93, 58, 11, ok ? '#0c4a26' : '#4a0c14'); b.text(ok ? 'BATIDO!' : '09:59', 58, 95, ok ? '#80ffa8' : '#ff8a70', { align: 'center', shadow: null }); for (const x of [24, 92]) { b.ellipse(x, 10, 7, 6, PAL.out); b.ball(x, 10, 6, 5, ok ? R('#0c5a2a', '#20b050', '#70f090', '#e0ffe0') : R('#5a0c14', '#c02030', '#ff6050', '#ffd0b0'), { amb: 0.3 }); } return b; }); });
 
   /* =======================================================
      10. FIGURINHAS DO ÁLBUM (56 x 64)
