@@ -497,10 +497,11 @@
      5. MESA DE SOM E TOCADOR
      Caminho: nota → envelope → posição (pan) → música → cede (abre espaço para efeito muito forte)
      → abafador do duck → mesa → filtro de 32 kHz → limitador suave → saída. O eco de cada música fica
-     na própria música e some junto com ela.
+     na própria música e some junto com ela. Os sons contínuos têm um abafador só deles: na pausa o duck
+     também os recolhe (mais que a música), senão o motor do carro ficaria roncando atrás do menu.
      ========================================================= */
   let cx = null, G = null, bufs = null, atual = null, vivos = [], fxs = [], lacos = new Set(), pedido = null, guardada = null, abaixo = 1, adiante = 0.16, antes = 0, parado = false, avisos = new Set(), esperam = [], calor = 0, tCalor = 0, cedeAte = 0;
-  const A =KA.audio = KA.audio || {}, MAXV = 64, MAXFX = 22, quieto = p => { if (p && p.catch) p.catch(() => {}); };
+  const A = KA.audio = KA.audio || {}, MAXV = 64, MAXFX = 22, quieto = p => { if (p && p.catch) p.catch(() => {}); };
   const avisa = s => { if (avisos.has(s)) return; avisos.add(s); if (typeof console !== 'undefined' && !root.KA_TEST) console.warn('som: ' + s); };
   const forca = v => Math.pow(lim(v, 0, 1.5), 1.4);                    // controle de volume 0..1 → ganho
   const no = (v, dest) => { const g = cx.createGain(); g.gain.value = v; if (dest) g.connect(dest); return g; };
@@ -510,7 +511,7 @@
   const CURVA = (() => { const c = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.33 * Math.tanh((a - 0.6) / 0.33)); } return c; })();
   function abre(c) {
     cx = c; bufs = new Map(); const sai = no(A.muted ? 0 : 1, cx.destination), limi = cx.createWaveShaper(); limi.curve = CURVA; limi.connect(sai);
-    const pre = no(0.5, limi), lp = filtro('lowpass', 13500, -3, pre), mesa = filtro('highpass', 27, -3, lp); G = { sai, mesa }; G.duck = no(abaixo, mesa); G.cede = no(1, G.duck); G.mus = no(forca(A.vol.music), G.cede); calor = tCalor = cedeAte = 0; G.fx = no(forca(A.vol.sfx), mesa); antes = cx.currentTime; adiante = 0.16; return cx;
+    const pre = no(0.5, limi), lp = filtro('lowpass', 13500, -3, pre), mesa = filtro('highpass', 27, -3, lp); G = { sai, mesa }; G.duck = no(abaixo, mesa); G.cede = no(1, G.duck); G.mus = no(forca(A.vol.music), G.cede); calor = tCalor = cedeAte = 0; G.fx = no(forca(A.vol.sfx), mesa); G.lac = no(abaixo * abaixo, G.fx); antes = cx.currentTime; adiante = 0.16; return cx;
   }
   function fecha() { for (const T of vivos) T.fim(); for (const v of fxs) solta(v); for (const l of lacos) l._fim(); if (G) for (const k in G) try { G[k].disconnect(); } catch (e) { /* já solto */ } cx = G = bufs = atual = pedido = guardada = null; vivos = []; fxs = []; esperam = []; lacos.clear(); A.playing = null; A.ready = false; abaixo = 1; parado = false; }
   // amostra → AudioBuffer (gerada na hora em que é pedida pela primeira vez)
@@ -545,7 +546,8 @@
     canal(k) { let c = this.ca[k]; if (c) return c; const q = this.m.tr[k], mk = p => { const n = lado(p, this.sai); this.nos.push(n); if (q.eco > 0) { const e = no(q.eco, this.eco); this.nos.push(e); n.connect(e); } return n; }; return (this.ca[k] = q.dobra ? [mk(lim(q.pan - 0.6, -1, 1)), mk(lim(q.pan + 0.6, -1, 1))] : [mk(q.pan)]); }
     nota(e, t) {
       const q = this.m.tr[e.k]; if (snd.solo && !snd.solo(q)) return; const J = q.J, B = buf(q.i, e.zi), c = this.canal(e.k); if (J.gr) { const a = this.gr[J.gr]; if (a) mata(a, t, 0.016); }
-      if (this.vz.length >= MAXV) { let p = 0; for (let i = 1; i < this.vz.length; i++) if (this.vz[i].fim - this.vz[i].v * 0.4 < this.vz[p].fim - this.vz[p].v * 0.4) p = i; mata(this.vz[p], t, 0.012); this.vz.splice(p, 1).forEach(v => fxs.push(v)); }
+      // limite de vozes: só conta quem ainda soa no instante t; se passar, cala a que já ia acabar (de preferência fraca)
+      if (this.vz.length >= MAXV) { const V = this.vz; let n = 0, p = -1; for (let i = 0; i < V.length; i++) { const v = V[i]; if (v.fim <= t) continue; n++; if (p < 0 || v.fim - v.v * 0.4 < V[p].fim - V[p].v * 0.4) p = i; } if (n >= MAXV) { mata(V[p], t, 0.012); snd.cortes++; } }
       let v; if (q.dobra) { this.voz(e, t, q, B, -q.dobra / 2, c[0], 0.72); v = this.voz(e, t + 0.011, q, B, q.dobra / 2, c[1], 0.72); } else v = this.voz(e, t, q, B, 0, c[0], 1); if (J.gr) this.gr[J.gr] = v;
     }
     voz(e, t, q, B, cents, dest, kv) {
@@ -569,22 +571,22 @@
   const num = (v, d) => (typeof v === 'number' && v === v && Math.abs(v) < 1e6 ? v : d);
   /* MIXAGEM AUTOMÁTICA DOS EFEITOS. peso = potência do trecho mais forte (0,4 s, sem os graves que o ouvido desconta).
      calor = quanto de efeito soou agora há pouco. Poucos sons: nada muda. Muitos ao mesmo tempo (tiroteio da fase 6):
-     cada novo entra mais baixo (até uns 5 dB), para a música continuar viva e nada virar chiado no limitador.
+     cada novo entra mais baixo (até uns 7 dB), para a música continuar viva e nada virar chiado no limitador.
      O contrário também: um som muito forte sozinho (GRITO, explosão grande) faz a música ceder por um instante. */
   const ajuda = { vivo: false, pede() {} };                              // o ajudante da seção 6
-  const CHEIO = 0.05, FORTE = 0.085, pesos = new WeakMap();
+  const CHEIO = 0.03, FORTE = 0.085, pesos = new WeakMap();
   function pesoDe(b) {
     let p = pesos.get(b); if (p !== undefined) return p; const H = 1600, N = Math.ceil(b.length / H), S = new Float64Array(N + 8), C = b.numberOfChannels; for (let c = 0; c < C; c++) { const d = b.getChannelData(c); let g = 0; for (let i = 0; i < d.length; i += 2) { const x = d[i]; g += (x - g) * 0.045; const y = x - g; S[(i / H) | 0] += y * y * 2; } }
     p = 0; for (let i = 0; i < N; i++) { let s = 0; for (let j = i; j < i + 8; j++) s += S[j]; if (s > p) p = s; } pesos.set(b, p = p / (H * 8) * (C > 1 ? 1 : 2)); return p;
   }
-  // devolve o ajuste de volume (0,5 a 1) de um efeito que vai tocar agora com ganho v
+  // devolve o ajuste de volume (0,45 a 1) de um efeito que vai tocar agora com ganho v
   function equilibra(b, v, t, dur) {
-    const p = pesoDe(b) * v * v; calor *= Math.exp(-Math.max(0, t - tCalor) / 0.35); tCalor = t; const x = calor / (CHEIO + p), k = Math.max(0.5, 1 / Math.sqrt(1 + x * x * x)), q = p * k * k; calor += q;
+    const p = pesoDe(b) * v * v; calor *= Math.exp(-Math.max(0, t - tCalor) / 0.5); tCalor = t; const x = calor / (CHEIO + p), k = Math.max(0.45, 1 / Math.sqrt(1 + x * x * x)), q = p * k * k; calor += q;
     if (q > FORTE && t > cedeAte - 0.15) { const g = G.cede.gain, f = t + Math.min(1.5, dur * 0.65); g.cancelScheduledValues(t); g.setTargetAtTime(Math.max(0.5, Math.sqrt(FORTE / q)), t, 0.02); g.setTargetAtTime(1, f, 0.22); cedeAte = f; } return k;
   }
   class Laco {
     constructor(n, o) { this.n = n; this.o = { vol: num(o.vol, 1), rate: num(o.rate, 1), pan: num(o.pan, 0) }; this.u = null; this.vivo = true; }
-    _abre() { if (!this.vivo || this.s || !cx) return; let b; try { b = bufDe('lacos', this.n); } catch (e) { avisa('laço ' + this.n + ': ' + e.message); } if (!b) { avisa('som contínuo sem gravação: ' + this.n); return; } const t = cx.currentTime, D = SOM.lacos[this.n]; this.dv = D.vol === undefined ? 0.5 : D.vol; this.s = cx.createBufferSource(); this.s.buffer = b; this.s.loop = true; this.g = no(0); this.p = lado(this.o.pan, G.fx); this.s.connect(this.g); this.g.connect(this.p); this.s.playbackRate.value = lim(this.o.rate, 0.1, 6); this.g.gain.setValueAtTime(0, t); this.g.gain.setTargetAtTime(this.dv * Math.max(0, this.o.vol), t, 0.035); this.s.start(t); this.u = Object.assign({}, this.o); }
+    _abre() { if (!this.vivo || this.s || !cx) return; let b; try { b = bufDe('lacos', this.n); } catch (e) { avisa('laço ' + this.n + ': ' + e.message); } if (!b) { avisa('som contínuo sem gravação: ' + this.n); return; } const t = cx.currentTime, D = SOM.lacos[this.n]; this.dv = D.vol === undefined ? 0.5 : D.vol; this.s = cx.createBufferSource(); this.s.buffer = b; this.s.loop = true; this.g = no(0); this.p = lado(this.o.pan, G.lac); this.s.connect(this.g); this.g.connect(this.p); this.s.playbackRate.value = lim(this.o.rate, 0.1, 6); this.g.gain.setValueAtTime(0, t); this.g.gain.setTargetAtTime(this.dv * Math.max(0, this.o.vol), t, 0.035); this.s.start(t); this.u = Object.assign({}, this.o); }
     set(o) { if (!o) return; for (const k of ['vol', 'rate', 'pan']) if (o[k] !== undefined) this.o[k] = num(o[k], this.o[k]); }
     _atualiza(t) { const o = this.o, u = this.u; if (!u) return; if (Math.abs(o.vol - u.vol) > 0.004) { this.g.gain.setTargetAtTime(this.dv * Math.max(0, o.vol), t, 0.03); u.vol = o.vol; } if (Math.abs(o.rate - u.rate) > 0.002) { this.s.playbackRate.setTargetAtTime(lim(o.rate, 0.1, 6), t, 0.03); u.rate = o.rate; } if (this.p.pan && Math.abs(o.pan - u.pan) > 0.01) { this.p.pan.setTargetAtTime(lim(o.pan, -1, 1), t, 0.03); u.pan = o.pan; } }
     stop(f = 0.09) { if (!this.vivo) return; this.vivo = false; if (!this.s) { lacos.delete(this); return; } const t = cx.currentTime; f = num(f, 0.09); this.g.gain.setTargetAtTime(0, t, Math.max(0.004, f / 4)); this.fim = t + f * 1.7; this.s.stop(this.fim); }
@@ -603,8 +605,8 @@
     let b; try { b = bufDe('sfx', name); } catch (e) { avisa('efeito ' + name + ': ' + e.message); return; } const s = cx.createBufferSource(), g = cx.createGain(), r = lim(num(o.rate, 1) * (D.varia ? 1 + (((t * 977) % 1) - 0.5) * 2 * D.varia : 1), 0.1, 8), pan = lim(num(o.pan, 0), -1, 1); s.buffer = b; s.playbackRate.value = r; const vol = (D.vol === undefined ? 0.5 : D.vol) * lim(num(o.vol, 1), 0, 3); g.gain.value = vol * equilibra(b, vol, t, b.duration / r); s.connect(g); let x = null; if (pan) { x = lado(pan, G.fx); g.connect(x); } else g.connect(G.fx); s.start(t); fxs.push({ s, g, x, nome: name, t, ta: t, v: 1, fim: t + b.duration / r + 0.01 });
   }
   const snd = KA.snd = {
-    SR, I, P, solo: null, calado: false, abre, fecha, zona, zonaDe, altura, acorde, musica: compila, tocando: () => atual,
-    // tarefas(nome): lista de funções curtas (1 a 8 ms) que deixam a música pronta; dá para somar ao preload() de uma cena
+    SR, I, P, solo: null, calado: false, cortes: 0, abre, fecha, zona, zonaDe, altura, acorde, musica: compila, tocando: () => atual,
+    // tarefas(nome): lista de funções curtas (quase todas de 1 a 10 ms; as piores, cordas e golpe, perto de 45) que deixam a música pronta; dá para somar ao preload() de uma cena
     tarefas(n) { let m = null; try { m = compila(n); } catch (e) { avisa(e.message); } return m ? m.zs.map(z => () => { if (cx) buf(z[0], z[1]); else zona(z[0], z[1]); }) : []; },
     prepara(n) { for (const f of snd.tarefas(n)) f(); }, esquece: k => prontas.delete(k), fxBuf: n => cru('sfx', n), lacoBuf: n => cru('lacos', n), fxDur: n => { const q = cru('sfx', n); return q ? q.d.length / SR : 0; }, vozes: () => vivos.reduce((s, T) => s + T.vz.length, 0) + fxs.length,
   };
@@ -621,7 +623,7 @@
     },
     loop(name, o) { const l = new Laco(name, o || {}); lacos.add(l); if (cx) l._abre(); return l; },
     tempo(k) { if (atual) atual.tempo(num(k, 1)); },
-    duck(k) { abaixo = lim(num(k, 1), 0, 1); if (G) G.duck.gain.setTargetAtTime(abaixo, cx.currentTime, 0.06); },
+    duck(k) { abaixo = lim(num(k, 1), 0, 1); if (G) { G.duck.gain.setTargetAtTime(abaixo, cx.currentTime, 0.06); G.lac.gain.setTargetAtTime(abaixo * abaixo, cx.currentTime, 0.04); } },
     setVol(o) { Object.assign(A.vol, o); if (G) { G.mus.gain.setTargetAtTime(forca(A.vol.music), cx.currentTime, 0.02); G.fx.gain.setTargetAtTime(forca(A.vol.sfx), cx.currentTime, 0.02); } },
     mute(m) { A.muted = !!m; if (G) G.sai.gain.setTargetAtTime(m ? 0 : 1, cx.currentTime, 0.015); },
     suspend() { parado = true; if (cx) quieto(cx.suspend()); }, resume() { parado = false; if (cx) quieto(cx.resume()); },
@@ -640,22 +642,24 @@
      6. AJUDANTE: adianta o serviço, para nenhuma música travar o jogo ao entrar
      Assim que a página abre, as partituras são compiladas em fatias de poucos ms e um Worker (outro núcleo do
      computador, feito deste mesmo código, sem carregar arquivo: serve em file://) gera as amostras na ordem do jogo.
-     A música pedida agora passa na frente da fila. Se o navegador recusar o Worker, nada muda: a amostra nasce
-     aos poucos no update(), como sempre.
+     A música pedida agora passa na frente da fila. Se o navegador recusar o Worker, as amostras nascem aqui
+     mesmo, uma por vez, até o primeiro toque; o que faltar nasce aos poucos no update().
      ========================================================= */
   if (root.document && root.setTimeout && (root.AudioContext || root.webkitAudioContext) && !root.KA_TEST) {
     const ORDEM = ['titulo', 'abertura', 'cartao', 'tensao', 'fase1', 'chefe', 'vitoria', 'resultado', 'gameover', 'calma', 'fase2', 'fase3', 'fase4', 'alerta', 'fase5', 'fase6', 'fase7', 'final1', 'final2', 'final', 'creditos'], pedidas = new Set(), vieram = new Set(), ruins = new Set(), ch = z => z[0] + '/' + z[1]; let w = null, url = null, tudo = false;
-    const fim = () => { ajuda.vivo = false; if (w) w.terminate(); w = null; if (url) root.URL.revokeObjectURL(url); url = null; }, confere = () => { if (tudo && vieram.size >= pedidas.size) fim(); };
+    // sem ajudante: enquanto ninguém tocou em nada (tela parada esperando o jogador), as amostras nascem aqui mesmo, uma por vez
+    const resta = [], sozinho = () => { if (ajuda.vivo || cx) return false; let z; do z = resta.shift(); while (z && prontas.has(ch(z))); if (z) zona(z[0], z[1]); return !!z; };
+    const fim = () => { ajuda.vivo = false; if (w) w.terminate(); w = null; if (url) root.URL.revokeObjectURL(url); url = null; if (tudo) root.setTimeout(passo, 20); }, confere = () => { if (tudo && vieram.size >= pedidas.size) fim(); };
     ajuda.pede = (m, ja) => { if (!w) return; const L = m.zs.filter(z => { const k = ch(z); return !vieram.has(k) && !prontas.has(k) && !(bufs && bufs.has(k)) && (ja || !pedidas.has(k)); }); for (const z of L) pedidas.add(ch(z)); if (L.length) w.postMessage([L.map(z => [z[0], z[1]]), ja]); };
-    const fala = "const feito = new Set(), ch = z => z[0] + '/' + z[1]; let F = [], anda = false; const passo = () => { const z = F.shift(); if (!z) { anda = false; return; } const k = ch(z); if (!feito.has(k)) { feito.add(k); const q = KA.snd.zona(z[0], z[1]); KA.snd.esquece(k); postMessage([k, q], q.e ? [q.d.buffer, q.e.buffer] : [q.d.buffer]); } setTimeout(passo, 0); }; onmessage = e => { const L = e.data[0], S = new Set(L.map(ch)); F = e.data[1] ? L.concat(F.filter(z => !S.has(ch(z)))) : F.concat(L); if (!anda) { anda = true; passo(); } };";
+    const fala = "const feito = new Set(), ch = z => z[0] + '/' + z[1]; let F = [], anda = false; const passo = () => { const z = F.shift(); if (!z) { anda = false; return; } const k = ch(z); if (!feito.has(k)) { feito.add(k); const q = KA.snd.zona(z[0], z[1]); KA.snd.esquece(k); postMessage([k, q], q.e ? [q.d.buffer, q.e.buffer] : [q.d.buffer]); } setTimeout(passo, 0); }; self.onmessage = e => { const L = e.data[0], S = new Set(L.map(ch)); F = e.data[1] ? L.concat(F.filter(z => !S.has(ch(z)))) : F.concat(L); if (!anda) { anda = true; passo(); } };";
     if (root.Worker && root.Blob && root.URL && root.URL.createObjectURL) try {
       url = root.URL.createObjectURL(new root.Blob(["'use strict';\n(" + fabrica + ')(self);\nconst KA = self.KA;\n' + fala], { type: 'text/javascript' })); w = new root.Worker(url); ajuda.vivo = true;
       w.onmessage = e => { const [k, z] = e.data; vieram.add(k); if (!prontas.has(k) && !(bufs && bufs.has(k))) prontas.set(k, z); confere(); }; w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); fim(); };
     } catch (e) { fim(); }
-    const passo = () => {
-      if (root.document.readyState === 'loading') { root.setTimeout(passo, 120); return; } const n = ORDEM.find(q => SOM.musicas[q] && !feitas.has(SOM.musicas[q]) && !ruins.has(q)); if (!n) { tudo = true; confere(); return; }
-      let m = null; try { m = fatia(n, SOM.musicas[n]); } catch (e) { ruins.add(n); avisa(e.message); } if (m) ajuda.pede(m, false); root.setTimeout(passo, 25);
-    };
+    function passo() {
+      if (root.document.readyState === 'loading') { root.setTimeout(passo, 120); return; } if (sozinho()) { root.setTimeout(passo, 12); return; } const n = ORDEM.find(q => SOM.musicas[q] && !feitas.has(SOM.musicas[q]) && !ruins.has(q)); if (!n) { tudo = true; if (ajuda.vivo) confere(); return; }
+      let m = null; try { m = fatia(n, SOM.musicas[n]); } catch (e) { ruins.add(n); avisa(e.message); } if (m) { resta.push(...m.zs); ajuda.pede(m, false); } root.setTimeout(passo, 25);
+    }
     root.setTimeout(passo, 60);
   }
 })(typeof window !== 'undefined' ? window : globalThis);

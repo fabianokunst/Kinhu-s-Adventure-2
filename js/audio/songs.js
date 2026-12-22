@@ -102,8 +102,13 @@
      ABERTURA, medida pela cena (90 bpm = 6 passos por segundo; 1 compasso = 2,67 s):
        N   0,0 s  madrugada: o tema em ré menor, na flauta, amanhece em ré maior (o dia clareia aos 8 s)
        Q  10,7 s  "Kinhu: profissional exemplar": o tema em marcha de cinejornal... que desaba aos 14,2 s, quando o pijama aparece,
-                  e vira o tema de brinquedo no clarinete. 20,0 s: PLIM! (a cena para a música aqui, junto com o e-mail)
-       S  21,3 s  suspense: as três notas da catraca na penumbra      E  24,0 s  NÃÃÃO!
+                  e vira o tema de brinquedo no clarinete. 20,0 s: PLIM! (chega o e-mail)
+       S  21,3 s  suspense: a catraca na penumbra; 22,75 s baque (o envelope); 24,0 s as três notas em cima do relógio (o texto sendo
+                  digitado); 30,0 s GOLPE junto do carimbo; 32,0 s silêncio; 33,3 s só cordas subindo, sem pulso: quem bate é o coração
+       E  37,3 s  um respiro e, aos 37,7 s, NÃÃÃO! com a orquestra inteira
+       F  40,0 s  a câmera foge: "Corre, Kinhu!" a galope, em menor; 45,0 s corta para o espaço (coro e cristal);
+                  47,3 s "hã?"; 48,0 s assobio e um acorde que sobe e desemboca no título (49,3 s)
+     Só vale se a cena deixar a música correr do começo ao fim, sem stop() nem outra música no meio.
      --------------------------------------------------------- */
   M.abertura = {
     bpm: 90, vol: 1.05, eco: { passos: 3, volta: 0.36, filtro: 3000, vol: 0.5 },
@@ -125,6 +130,9 @@
       tb: { i: 'tuba', vol: 1.05, eco: 0.1 },
       ti: { i: 'timpano', vol: 0.75, eco: 0.2 },
       gp: { i: 'golpe', vol: 0.7, eco: 0.3 },
+      uu: { i: 'coruu', vol: 0.4, eco: 0.5 },
+      te: { i: 'teremim', vol: 0.4, pan: 0.25, eco: 0.55 },
+      cr: { i: 'cristal', vol: 0.45, pan: -0.15, eco: 0.6 },
       bat: { i: 'bateria', vol: 0.75, pecas: { ganza: { vol: 0.5, pan: -0.6 }, triangulof: { vol: 0.5, pan: 0.6 } } },
     },
     secoes: {
@@ -148,21 +156,36 @@
         bat: { 1: ['marcha', { prato: 'X...............', tarol: 'X.xxX.xxX.xxXxxx' }], 2: { bumbo: 'X...X...........', tarol: 'X.xxX...........', caixeta: '..........x...x.' }, 3: { caixeta: '..x...x...x...x.', pandeiro: 'x...x...x...x...' }, 4: { caixeta: '..x.............', pandeiro: 'x...x...........' } },
       },
       S: {
-        ac: 'Edim', din: 0.85, cv: '@2..8:16 [bb4 e5]:16z', pad: '@4..8:16 [e3 bb3 g4]:16', fg: '@6..9:16 ' + SOM.catraca.mel({ tom: 'e3', tempo: 0.5 }).replace(' |', ''), pn: '@5..8:16 ' + SOM.catraca.mel({ tom: 'e2', tempo: 0.5 }).replace(' |', ''),
-        cb: '@3..8:16 e2:16z', bat: { surdom: 'X..x....X..x....', tique: 'x...x...x...x...', taque: '..x...x...x...x.', caixa: '........23456789', pratoinv: '........X.......' },
+        n: 6, ac: 'Edim | Edim | Fdim | Edim | Edim | F#dim', din: 0.9,
+        fg: '@6 e3:2s bb3:2s f3:4! r:8 | @5..8:32 ' + SOM.catraca.mel({ tom: 'e3' }) + ' | r:16 *3', pn: '@5 r:8.5 [e2 bb2]:4! r:3.5 | @4..7:32 ' + SOM.catraca.mel({ tom: 'e2' }) + ' | r:4 [e2 f2]:8! r:4 | r:16 | r:16',
+        cv: '@2..4:16 [bb4 e5]:16z | @4 [bb4 e5]:16z | @4..7:16 [b4 f5]:16z | @6 [bb4 e5]:4z @7..3:12 [g5 bb5]:12 | r:8 @2..4:8 [bb4 e5]:8z | @4..9:16 [c5 f#5]:7z [eb5 a5]:5z [f#5 c6]:4z',
+        cb: '@4 e2:8.5 e2:7.5! | @4..6:32 e2:16 | f2:16 | @7 e2:4 @8..3:12 e2:12 | r:8 @3 e2:8 | @4..8:16 f#2:7 a2:5 c3:4', uu: 'r:16 *3 | r:4 @6..3:12 [e3 bb3 g4]:12 | r:16 | @3..7:16 [f#3 c4 a4]:16', te: 'r:16 *4 | r:8 @3..5:8 e5:4 f5:4> | @5..7:16 f#5:7> a5:5> c6:4',
+        ti: 'r:8.5 @7 e2:3! r:4.5 | r:16 | r:8 @2..5:8 f2:8z | r:4 @9 e2:4! r:8 | r:16 | r:16', gp: 'r:16 *3 | r:4 @6 e3:8 r:4 | r:16 *2', tb: 'r:8.5 @5 e2:3 r:4.5 | r:16 *2 | r:4 @8 e2:6! r:6 | r:16 *2',
+        bat: { 1: { tique: 'x...x...x...x...', taque: '..x...x...x...x.', surdom: '........x.......' }, '2-3': { tique: 'x...x...x...x...', taque: '..x...x...x...x.', surdom: 'x..o....x..o....' }, '+3': { caixeta: '........o...o.oo' }, 4: { bumbo: '....X...........', surdo: '....X...........' }, 6: { pratoinv: '........X.......', caixa: '........12345678' } },
       },
       E: {
-        ac: 'Gm6', din: 0.76, tp: '@9 bb4:3! d5:3! g5:2! e6:4!q r:4', mt: '@9 [d4 g4]:3! [g4 bb4]:3! [bb4 d5]:2! [g4 bb4 e5]:4!q [g4 d5 g5]:2! r:2', tr: '@6 g3:3! bb3:3! d4:2! bb3:4! g3:2! r:2', cv: '@9 [bb5 d6]:8z [e6 g6]:4z r:4',
-        gp: '@8 g3:8 r:4 g3:4', cb: '@9 g1:8 e2:4 g1:2! r:2', tb: '@6 g1:3! g1:3! g1:2! e2:4! g1:2! r:2', ti: '@9 g2:3! g2:3! g2:2! e2:4z g2:4!',
-        bat: { bumbo: 'X..X..X.X...X...', prato: 'X.......X...X...', caixa: 'X..X..X.4567X...', surdo: 'X..X..X.....X...', tom3: '........x.x.....' },
+        ac: 'Gm6', din: 0.76, tp: '@9 r:2 g5:2! bb5:2! e6:6!q r:4', mt: '@9 r:2 [g4 bb4 e5]:8!q [g4 d5]:4 r:2', tr: '@7 r:2 g3:4! bb3:4! g3:4! r:2', cv: '@9 r:2 [e6 g6]:10z r:4',
+        gp: '@8 r:2 g3:10 r:4', cb: '@9 r:2 g1:6 e2:4 d2:4', tb: '@7 r:2 g1:6! e2:4! d2:4!', ti: '@9 r:2 g2:4! g2:4z d2:2! d2:2! d2:2!',
+        bat: { bumbo: '..X...X...X.X.X.', prato: '..X.............', caixa: '..X.......x.xxXX', surdo: '..X...X...X.X.X.', tom3: '..........x.x.x.' },
+      },
+      F: {
+        n: 4, ac: 'Gm6:8 E7:8 | Am7(b5):4 D7(b9):4 Gm6:6 Eb7M:2 | Eb7M:12 Eb7(#11):4 | D7sus4:16', din: [0.86, 0.8],
+        tp: '@9 bb4:1.5! d5:1.5 g5:1! e5:3 d5:1 b4:1.5! d5:1.5 g#5:1! e5:3 r:1 | a5:1.5! g5:1.5 eb5:1 f#5:1.5! g5:1.5 a5:1 bb5:1.5! a5:1.5 g5:3! r:2 | r:16 | r:16',
+        mt: '@8 [g3 d4]:1s r:1 [bb3 d4]:1s [bb3 d4]:1s r:1 [bb3 d4]:1s [bb3 d4]:1s r:1 [g#3 d4]:1s r:1 [b3 d4]:1s [b3 d4]:1s r:1 [b3 d4]:1s [b3 d4]:1s r:1 | [c4 eb4]:3 r:1 [c4 f#4]:3 r:1 [bb3 d4]:1.5! [c4 d4]:1.5! [bb3 g4]:3! r:2 | r:16 | r:8 @3..8:8 [g3 c4 d4]:8',
+        cv: '@8 g5:1 a5 bb5 c6 d6 c6 bb5 a5 g#5 b5 d6 b5 g#5 e5 d5 b4 | eb5:1 g5 a5 g5 f#5 a5 c6 a5 [d6 g6]:6 r:2 | @5 [g5 d6]:16 | @4..8:16 [g5 c6]:16', cb: '@8 g1:2 g2 g1 g2 e2 g#2 e2 b1 | a1:2 eb2 d2 a1 g1:3 d2:3 r:2 | @6 eb2:16 | @5..8:16 d2:16',
+        tb: '@6 g1:2s r:2 g1:2s r:2 e2:2s r:2 e2:2s r:2 | a1:2s r:2 d2:2s r:2 g1:3s d2:3s r:2 | r:16 | r:16', ti: '@8 g2:4! r:4 e2:4! r:4 | a2:2 r:2 d2:2 r:2 g2:3! d2:3! r:2 | r:16 | r:8 @3..7:8 d2:8z',
+        uu: 'r:14 r:2 | r:14 @6 [g3 d4 bb4]:2~ | [g3 d4 bb4]:12 [g3 db4 a4]:4 | @5..7:16 [g3 c4 a4]:16', cr: 'r:16 | r:14 @8 [d5 g5 bb5]:2~ | [d5 g5 bb5]:12 r:4 | r:16', hp: 'r:16 | r:14 eb4:0.5 g4 bb4 d5 | f5:0.5 g5 bb5 d6 f6:4 r:8 r:2 | d4:1 g4 a4 c5 d5 g5 a5 c6 d6:4 r:4',
+        te: 'r:16 | r:16 | r:12 @8 eb5:1.5> a5:2.5v | r:16', ass: 'r:16 *3 | d6:0.5 e6 g6 a6 c7:2 r:12', sn: 'r:16 | r:14 @6 bb6:2 | r:4 d6:4 g6:8 | r:2 d7:4 r:10',
+        bat: { 1: { bumbo: 'X...X...X...X...', caixa: 'x.xxx.xxx.xxx.xx', prato: 'X...............', chimbal: 'x.x.x.x.x.x.x.x.' }, 2: { bumbo: 'X...X...X..X..X.', caixa: 'x.xxx.xxX..X....', prato: '..............X.' }, 3: { triangulo: 'x...............' }, 4: { pratoinv: 'X...............', triangulo: '..x.............', platinela: '....o.o.o.o.oooo' } },
       },
     },
-    ordem: 'N Q S E',
+    ordem: 'N Q S E F',
   };
 
   /* ---------------------------------------------------------
      CARTÃO: o ponteiro sobe e a pergunta também. O salto do tema (3 5 1) em cada degrau de um baixo que só sobe (lá, si, dó, ré, fá, fá#),
-     seguido de três bipes de contagem; chega na dominante, para tudo e recomeça.
+     seguido de três bipes de contagem; chega na dominante e para tudo. B = o ponteiro desce: o baixo escorrega de lá até ré, a marimba
+     improvisa, o trompete cutuca, e a caixa vai enchendo até recomeçar.
      --------------------------------------------------------- */
   M.cartao = {
     bpm: 140, ginga: 0.2, vol: 0.94, eco: { passos: 3, volta: 0.3, filtro: 3000, vol: 0.45 },
@@ -187,8 +210,17 @@
         bx: '=1..1..8.1..5.8.b|1..1..8.1..5.8.b|1..1..8.1..5.8.b|1..1..8.1.3.5.b.|1..1..8.1..5.8.b|1..1..8.1..5.8.b|1..1..8.1.1.1.1.|1..1..1.....1.3.', ti: 'a2:2 r:14 | r:16 | c3:2 r:14 | r:16 | f2:2 r:14 | f#2:2 r:14 | r:8 @4..7:8 e2:2 e2:2 e2:1 e2 e2 e2 | e2:3 e2:3 e2:2 r:8',
         bat: [{ bumbo: 'X..x....X..x....', palmas: '....X.......X...', chimbal: 'x.x.x.x.x.x.x.x.', tique: 'x...x...x...x...', taque: '..x...x...x...x.', '+1': { prato: 'x...............' }, '5-6': { bumbo: 'X..x..x.X..x..x.', caixa: '....X..o....X..o', chimbal: 'xoxoxoxoxoxoxoxo', palmas: '....X.......X...', tique: 'x...x...x...x...', taque: '..x...x...x...x.' }, '+5': { prato: 'x...............' }, 7: { bumbo: 'X...X...X.X.X.X.', caixa: 'o.o.o.o.o.x.xxXX', chimbal: 'xoxoxoxoxoxoxoxo', pratoinv: '........x.......' }, '+2,4': { bumbo: '..............x.', caixa: '..............ox' }, 8: { bumbo: 'X..X..X.........', caixa: 'X..X..X.........', prato: 'X...............', tique: '........x...x...', taque: '..........x...x.', caixeta: '............x.x.' } }],
       },
+      B: {
+        ac: 'Am7 | Am/G | F#m7(b5) | F7M | Em7 | D#dim | Dm7 | E7sus4 E7', din: [0.96, 1.04],
+        mar: '@9 r:2 e5:1 g5 a5:3 c6:3 a5:2 g5:2 e5:2 | d5:3 e5:3 a5:2 r:2 a5:1 b5 c6:2 b5:2 | a5:3 c6:3 e6:2 c6:2 r:2 a5:1 c6 e6 c6 | c6:3 a5:3 f5:2 e5:4 r:4 | r:2 b4:1 d5 e5:3 g5:3 e5:2 d5:2 b4:2 | c5:3 d#5:3 f#5:2 a5:4 c6:4 | d6:3 c6:3 a5:2 f5:2 r:2 a5:1 c6 d6 f6 | e6:3! d6:3! b5:2! g#5:2 r:6',
+        tp: 'r:16 *3 | r:10 c5:2s e5:2s a5:2s | r:16 | r:16 | r:16 | r:10 e5:1 e5 g#5:2 b5:2', st: 'r:16 | r:12 [g4 c5]:1 r:1 [g4 c5]:2s | r:16 | r:16 | r:16 | r:12 [f#4 a4]:1 r:1 [f#4 a4]:2s | r:16 | [a4 d5]:3! [a4 d5]:3! [a4 d5]:2! [g#4 d5]:2 r:6',
+        vb: '[g4 c5 e5]:16 | r:16 | [e4 a4 c5]:16 | r:16 | [g4 b4 d5]:16 | r:16 | [f4 a4 c5]:16 | r:16', cor: 'r:16 *4 | @3..6:48 [g4 b4]:16 | [f#4 a4]:16 | [f4 a4]:16 | [a4 b4]:8! [g#4 b4]:4 r:4', pz: '=..x...x...x...x.|%|%|%|%|%|%|x..x..x.........',
+        bx: 'a1:3 a1:3 a2:2 r:2 e2:1 a1:2 r:1 a1:2 | g1:3 g1:3 g2:2 r:2 e2:1 g1:2 r:1 g1:2 | f#1:3 f#1:3 f#2:2 r:2 c2:1 f#1:2 r:1 f#1:2 | f1:3 f1:3 f2:2 r:2 c2:1 f1:2 r:1 f1:2 | e2:3 e2:3 b1:2 r:2 e2:1 g2:2 r:1 e2:2 | d#2:3 d#2:3 a1:2 r:2 d#2:1 f#2:2 r:1 d#2:2 | d2:2 d2 d2 d2 d2 d2 d2 a1 | e2:3 e2:3 e2:2 r:4 e2:1 e2 g#2:2',
+        ti: 'r:16 *6 | r:8 @4..7:8 a2:2 a2 d2 d2 | e2:3! e2:3! e2:2! r:8',
+        bat: [{ bumbo: 'X.........x.....', estalo: '....X.......X...', ganza: 'x.oxx.oxx.oxx.ox', tamborim: 'x.x..x.x.x..x.x.', tique: 'x...x...x...x...', taque: '..x...x...x...x.', '+1': { prato: 'o...............' }, '5-6': { bumbo: 'X..x....X..x..x.', palmas: '....X.......X...', ganza: 'x.oxx.oxx.oxx.ox', tamborim: 'x.x..x.x.x..x.x.', caixa: 'o..o..o.o..o..o.', tique: 'x...x...x...x...', taque: '..x...x...x...x.' }, 7: { bumbo: 'X...X...X.X.X.X.', caixa: 'o.o.o.o.x.x.xxXX', ganza: 'xoxoxoxoxoxoxoxo', palmas: '....X.......X...', pratoinv: '........x.......' }, 8: { bumbo: 'X..X..X.........', caixa: 'X..X..X.......xx', prato: 'X...............', tique: '........x...x...', taque: '..........x...x.', caixeta: '............x.x.' } }],
+      },
     },
-    ordem: '[ A ]',
+    ordem: '[ A B ]',
   };
 
   /* ---------------------------------------------------------
@@ -596,7 +628,8 @@
   };
 
   /* ---------------------------------------------------------
-     JUSTA CAUSA: o tema em ré menor, no clarinete, começa digno... e murcha. A surdina ri baixinho e o carimbo encerra. Uma vez só.
+     JUSTA CAUSA: o tema em ré menor, no clarinete, começa digno... e murcha. A surdina ri baixinho e o carimbo encerra.
+     Depois fica a sala de espera do RH: relógio, piano e o tema devagarinho, bem baixo, enquanto o jogador decide se tenta de novo.
      --------------------------------------------------------- */
   M.gameover = {
     bpm: 100, suingue: 0.1, vol: 1.1, eco: { passos: 3, volta: 0.34, filtro: 2600, vol: 0.5 },
@@ -617,7 +650,14 @@
         pz: 'r:16 | r:16 | r:8 d4:2s a3:2s d3:4!', tb: 'd2:8 g1:8 | d2:4 c#2:4 c2:4 g1:4 | g1:4 a1:3 r:1 r:4 d2:1s r:1 d1:2!',
         bat: [{ 1: { tique: 'x...x...x...x...', taque: '..x...x...x...x.' }, 2: { bumbo: 'x...x...x...x...', tique: 'x...x...........', aro: '..o...o...o...o.' }, 3: { bumbo: 'x...........X...', caixeta: '........x.x.....', carimbo: '............X...', prato: '............o...' } }],
       },
+      E: {
+        ac: T.ac({ tom: 'D', modo: 'menor', tempo: 2, ate: 3 }) + ' | Bb7M | A7sus4:8 A7:8', din: 0.74,
+        cl: 'r:16 | r:16 | ' + 'r:16 | r:16 | ' + 'e5:6 d5:6 bb4:4 | c#5:6 e5:6 g5:4 | f5:6v e5:2 d5:8 | d5:8 c#5:4 r:4', sd: T.mel({ tom: 'd4', modo: 'menor', tempo: 2, ate: 2 }) + ' | r:16 *4',
+        pn: 'r:4 [a3 d4 f4]:4 r:4 [b3 d4 f4]:4 | % | r:4 [a3 d#4 f#4]:4 r:4 [a3 d#4 f#4]:4 | % | r:4 [g3 bb3 e4]:4 r:4 [g3 bb3 d4]:4 | r:4 [g3 bb3 c#4]:4 r:4 [g3 bb3 e4]:4 | r:4 [a3 d4 f4]:4 r:4 [a3 d4 f4]:4 | r:4 [g3 a3 d4]:4 [g3 a3 c#4]:4 r:4',
+        pz: 'd3:2s r:14 | a2:2s r:14 | b2:2s r:14 | f#3:2s r:14 | e3:2s r:14 | a2:2s r:14 | bb2:2s r:14 | a2:2s r:6 a2:2s r:2 c#3:2s e3:2s', cor: '@4 r:16 *4 | [g4 bb4]:16 | [g4 bb4]:16 | [f4 a4]:16 | [g4 a4]:12 r:4',
+        bat: { tique: 'x.......x.......', taque: '....x.......x...', 8: { tique: 'x.......x.......', taque: '....x.......x...', caixeta: '............x.x.' } },
+      },
     },
-    ordem: 'A',
+    ordem: 'A [ E ]',
   };
 })(typeof window !== 'undefined' ? window : globalThis);
