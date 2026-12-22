@@ -1,7 +1,7 @@
 'use strict';
 /* Gera as imagens da pasta assets/ com a própria arte do jogo:
      node tools/make-assets.js            ícone da aba e capa
-     node tools/make-assets.js --fotos    também uma foto de cada fase (demora mais) para o README */
+     node tools/make-assets.js --fotos    o quadro com uma foto de cada fase, para o README (demora mais) */
 const E = require('./env.js'), path = require('path'); E.boot.quiet = true;
 const OUT = path.join(E.ROOT, 'assets'), cenas = E.scripts().filter(f => !f.startsWith('js/audio') && !/fase\d/.test(f) && !f.endsWith('main.js'));
 if (!process.argv.includes('--fotos')) {
@@ -14,6 +14,11 @@ if (!process.argv.includes('--fotos')) {
   // capa: a tela de título de verdade
   KA.save.load(); KA.input.virtual = {}; KA.game.go('title', {}, 'none'); for (let i = 0; i < 400; i++) KA.game.update(); KA.game.draw(); console.log(E.savePng(path.join(OUT, 'capa.png'), KA.gfx.snapshot(), 2));
 } else {
-  const { execFileSync } = require('child_process'); // cada foto em um processo, para as cenas não se misturarem
-  const F = [[1, 0.5], [2, 0.4], [3, 0.4], [4, 0.5], [5, 0.5], [6, 0.5], [7, 0.5], [8, 0.6]]; for (const [f] of F) { const t = process.argv[process.argv.indexOf('--fotos') + f]; if (!t) continue; console.log(execFileSync(process.execPath, [path.join(__dirname, 'play.js'), 'fase' + f, '--shots', t, '--t', String(+t + 2), '--up', '2', '--quiet', '--out', path.join(OUT, 'fotos')]).toString().split('\n').filter(l => /png$/.test(l)).join('\n')); }
+  // um quadro com as oito fases. Cada foto sai em um processo, para as cenas não se misturarem
+  const { execFileSync } = require('child_process'), QUANDO = [2720, 3000, 5650, 4500, 7320, 1500, 7200, 9950], KA = E.boot(cenas), q = new KA.Bmp(384 * 2 + 6, 216 * 4 + 18); q.fill('#101018');
+  QUANDO.forEach((t, i) => {
+    const cod = 'const E=require("./env.js");E.boot.quiet=true;const r=require("./play.js").run({scene:"fase' + (i + 1) + '",shots:[' + t + '],t:' + (t + 2) + ',nodraw:true,quiet:true});process.stdout.write(Buffer.from(r.pics[0][1].px.buffer).toString("base64"))';
+    const o = execFileSync(process.execPath, ['-e', cod], { cwd: __dirname, maxBuffer: 1 << 24 }).toString(), b = Buffer.from(o.slice(o.lastIndexOf('\n') + 1), 'base64'), f = new KA.Bmp(384, 216); for (let k = 0; k < f.px.length; k++) f.px[k] = b.readUInt32LE(k * 4); q.paste(f, (i % 2) * 390, (i >> 1) * 222);
+  });
+  console.log(E.savePng(path.join(OUT, 'fases.png'), q, 1));
 }

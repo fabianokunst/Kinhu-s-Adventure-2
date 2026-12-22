@@ -9,11 +9,11 @@ E a aventura começa.
 Um jogo de navegador no espírito do Super Nintendo: Mode 7, sprites com escala e rotação, polígonos 3D e paralaxe.
 Todo o desenho, a música e os efeitos são feitos por código: não há imagem nem áudio pronto dentro do jogo.
 
-> **Em construção.** A abertura, o título, os menus, as cenas da história e o final já estão aqui. As oito fases e o som ainda estão chegando.
+![As oito fases](assets/fases.png)
 
 ## Como jogar
 
-Baixe a pasta e abra o `index.html` com dois cliques. Não precisa instalar nada, nem de internet.
+Baixe só o arquivo `dist/kinhus-adventure-2.html`, que tem o jogo inteiro dentro, e abra com dois cliques. Ou baixe a pasta toda e abra o `index.html`. Não precisa instalar nada, nem de internet.
 
 | Tecla | Faz |
 |---|---|
@@ -52,4 +52,5 @@ São três dificuldades (Estagiário, Pleno e Sênior), notas de C a S e 24 figu
 - `node tools/play.js fase1`: joga uma fase sozinho, sem navegador, e tira fotos.
 - `node tools/jornada.js`: joga o jogo inteiro, do título ao final.
 - `node tools/bundle.js`: junta tudo em um único arquivo, `dist/kinhus-adventure-2.html`.
-- `node tools/make-assets.js`: refaz o ícone e a capa.
+- `node tools/confere.js`: bateria de provas de todas as fases, nas três dificuldades.
+- `node tools/make-assets.js`: refaz o ícone e a capa (com `--fotos`, o quadro das fases).
