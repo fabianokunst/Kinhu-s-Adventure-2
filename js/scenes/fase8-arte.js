@@ -441,4 +441,29 @@
   // ajudantes que surgem no alçapão
   const gente = {}; F8.gente = n => gente[n] || (gente[n] = KA.actor(KA.look[n] || KA.look.colega(+n.slice(6)), { s: 1.05, w: 64, h: 70, oy: 62 }));
   F8.genteTarefas = () => { const r = []; for (const n of ['neide', 'bia', 'junior', 'cida', 'ademir']) r.push(...F8.gente(n).tasks(['throw', 'cheer'], [36])); return r; };
+  // lajotas arrancadas do telhado (onda do pisão)
+  def('entulho', () => [0, 1, 2, 3].map(i => KA.photo(m => { m.push().ry(i * 34).rz([-8, 10, 4, -14][i]).rx([6, -8, 14, 2][i]); m.part(); rbox(m, 0, 0, 0, [18, 15, 17, 14][i], [12, 16, 11, 15][i], 14, 1.4, M.concreto, { paint: (x, y, z) => (Math.abs(y) < 0.8 && (i & 1) ? M.risco : null) }); m.pop(); }, { w: 34, h: 32, ox: 17, oy: 16, s: 1, pitch: 20, ss: 2 })));
+  // a catraquinha da portaria, sem o prédio em volta (5 quadros do rotor)
+  def('catraquinha', () => [0, 1, 2, 3, 4].map(i => KA.photo(m => {
+    m.part(); rbox(m, 0, 15, -4, 22, 30, 13, 3, M.aco, { paint: (x, y, z) => (z > 5.4 && Math.abs(x) < 8.4 && y > 4 && y < 12 ? M.tela : null) }); m.part(); rbox(m, 0, 33, -4, 26, 6, 16, 2, M.verm); m.part(); for (const s of [-1, 1]) { m.ball(s * 4.2, 24.4, 3, [2, 1.5, 1], M.led); m.limb(s * 6.4, 27.4, 3, s * 2.6, 28.4, 3, 0.6, 0.6, M.led, { id: m.pid }); } m.part(); rbox(m, 0, 1, -3, 27, 3, 17, 1, M.aco2);
+    m.push().tr(0, 13, 4).rz(i * 24); m.part(); m.cyl(0, 0, 1, 4, 4, 'z', M.aco2, M.aco); for (let j = 0; j < 3; j++) { const a = (j * TAU) / 3; m.part(); m.limb(sen(a) * 3, cos(a) * 3, 3, sen(a) * 13, cos(a) * 13, 5, 1.7, 1.9, M.aco, { id: m.pid }); m.ball(sen(a) * 13.6, cos(a) * 13.6, 5.2, 2.7, M.verm); } m.pop();
+  }, { w: 48, h: 52, ox: 24, oy: 44, s: 1, pitch: 12, ss: 2 })));
+
+  /* =======================================================
+     8. O GRITO FINAL E AS FIGURINHAS
+     ======================================================= */
+  // botão vermelho gigante (a letra é escrita por cima, conforme o controle)
+  def('botao', () => KA.photo(m => { m.part(); m.cyl(0, 0, -6, 50, 12, 'z', M.preto, M.aco2, { seg: 40 }); m.part(); m.ball(0, 0, 0, [43, 43, 15], M.verm); }, { w: 116, h: 116, ox: 58, oy: 58, s: 1, pitch: 16, ss: 1 }));
+  const raio = (a, b, meio) => () => { const N = 256, q = new Bmp(N, N), A = C.list(a), B = C.list(b), K = C.list(meio); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = x - 127.5, dy = y - 127.5, d = Math.hypot(dx, dy), t = U.mod((Math.atan2(dy, dx) / TAU) * 16 + Math.sin(d * 0.05) * 0.22, 1), k = 1 - d / 170; q.px[y * N + x] = d < 26 + (t < 0.5 ? 5 : 0) ? D.pick(K, 1 - d / 34, x, y) : D.pick(t < 0.5 ? A : B, k, x, y); } return q; };
+  def('raios', raio(['#7a1020', '#c02828', '#ff6a30', '#ffa840'], ['#c04018', '#ff9030', '#ffd050', '#fff4a8'], ['#ffd050', '#fff4a8', '#ffffff'])); def('raiosAzul', raio(['#0c0a30', '#1a1a58', '#2c3488', '#4860c0'], ['#141448', '#28307c', '#4458b4', '#7c98e8'], ['#4458b4', '#a8c8ff']));
+  // close do Kinhu: puxando o ar (0) e gritando (1 e 2)
+  def('cara', () => { const poses = { ar: { n: 1, fn: () => ({ y: 0, lean: -10, aR: [40, 40, 120], aL: [40, 40, 120], lR: [4, 12, 10], lL: [4, 12, 10], head: [0, -14, 0], face: { mouth: 'o', eyes: 'closed', brow: 0.7 } }) }, ja: { n: 2, fn: t => ({ y: 0, lean: 2, aR: [104, 66, 104], aL: [104, 66, 104], armK: 1.1, lR: [4, 12, 10], lL: [4, 12, 10], head: [t ? 3 : -3, -5, t ? 5 : -5], face: { mouth: 'scream', eyes: t ? 'wide' : 'closed', brow: 1 } }) } }, a = KA.actor(KA.look.f8sem, { s: 7.4, w: 330, h: 216, oy: 308, anims: poses }); return [a.get('ar', 0, 0), a.get('ja', 0, 0), a.get('ja', 0.5, 0)]; });
+
+  const fig = (i, cores, fn) => KA.art.def('fig:7:' + i, () => { const b = new Bmp(56, 64); b.gradV(0, 0, 56, 64, cores, { steps: 10 }); const c = C.light(cores[1], 0.35); for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU + 0.13, a2 = a + 0.26; b.poly([[28, 32], [28 + cos(a) * 60, 32 + sen(a) * 60], [28 + cos(a2) * 60, 32 + sen(a2) * 60]], (x, y) => (D.on(x, y, 0.5) ? c : 0)); } fn(b); return b; });
+  // 0: o Sr. Catraca emoldurado em ouro
+  fig(0, ['#6a1c2c', '#a83440', '#e8804c'], b => { b.rect(9, 6, 38, 46, PAL.out); b.rect(10, 7, 36, 44, (x, y) => D.pick(C.list(['#a0640e', '#ffbf30', '#fff0a0']), 0.5 + 0.5 * sen((x + y) * 0.35), x, y)); b.rect(13, 10, 30, 38, PAL.out); b.rect(14, 11, 28, 36, (x, y) => D.pick(C.list(['#3a4a78', '#6a88c0', '#a8c8e8']), 1 - (y - 11) / 40, x, y)); const t = KA.actor(KA.look.catraca, { s: 1.5, w: 28, h: 36, ox: 14, oy: 74 }).get('idle', 0, 18, { face: { spin: 0, eyes: 'happy', led: 'amarelo' } }); b.paste(t, 14, 11); b.rect(12, 53, 32, 8, PAL.out); b.rect(13, 54, 30, 6, '#ffd058'); b.text('1987', 28, 54, '#7a2410', { align: 'center', shadow: null }); });
+  // 1: a Farofa com o crachá-mestre na boca
+  fig(1, ['#1c4a8a', '#3a8ad0', '#a0e0f0'], b => { b.ellipse(28, 56, 20, 4, '#1c3a6a'); b.paste(KA.dog.get('sit', 0, 34, { s: 1.9, badge: true, w: 56, h: 60, ox: 27, oy: 54 }), 0, 0); for (const [x, y, s] of [[8, 12, 4], [48, 16, 4], [46, 42, 3], [9, 40, 3]]) { b.line(x - s, y, x + s, y, '#ffffff'); b.line(x, y - s, x, y + s, '#ffffff'); b.rect(x - 1, y - 1, 3, 3, '#ffe070'); } });
+  // 2: o robozão
+  fig(2, ['#2a1458', '#8a3478', '#ff9a50'], b => { const g = KA.gfx, W = KA.W, fundo = g.snapshot(); g.origin(0, 0); g.clip(); g.rect(0, 0, W, KA.H, '#ff00fe'); F8.robo(g, { x: 100, y: 100, k: 0.27, t: 0, mestre: true, olho: 'bravo', cor: 'verm', giro: 0.3, mao: [{ x: -112, y: 96, t: 'punho' }, { x: 112, y: 96, t: 'punho' }], pernas: [0, 0], luz: {} }); const s = g.snapshot(); g.put(fundo); const fora = C.of('#ff00fe'); for (let y = 0; y < 64; y++) for (let x = 0; x < 56; x++) { const c = s.px[(100 - 45 + y) * W + 100 - 28 + x]; if (c !== fora) b.set(x, y, c); } });
 })(typeof window !== 'undefined' ? window : globalThis);

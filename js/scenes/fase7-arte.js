@@ -478,9 +478,10 @@
   };
   // desenha a letra com espessura. o = { on, q (quadro das lâmpadas), dy, rot }
   T.letra = (ch, x, y, w, o = {}) => {
-    const a = T.letraArte(ch, o.tom || 0), h = 64, on = o.on !== false; if (abs(T.ang(x)) > 1.7) return;
-    for (let r = R + 4; r < RO - 2; r += 8) T.shell(a.c, x, y, w, h, r, { k: (on ? 0.5 : 0.28) + ((r - R) / (RO - R)) * 0.35, lit: on ? 0.32 : 0 });
-    T.slab({ x, y, w, h: 3, top: on ? a.topo : C.of('#5a5478'), front: null, side: null, under: null, lit: on ? 0.8 : 0, part: 'frente' }); T.shell(on ? a.f[o.q || 0] : a.off, x, y, w, h, RO, { lit: on ? 0.95 : 0 });
+    const a = T.letraArte(ch, o.tom || 0), h = 64, on = o.on !== false, an = abs(T.ang(x)); if (an > 1.75) return;
+    const r1 = R + (RO - R) * (o.k === undefined ? 1 : o.k), pas = U.clamp(1.1 / max(0.12, sin(an + 0.16)), 1.2, 8); // de lado as fatias ficam mais juntas
+    for (let r = R + 1; r < r1 - 1; r += pas) T.shell(a.c, x, y, w, h, r, { k: (on ? 0.5 : 0.28) + ((r - R) / (RO - R)) * 0.35, lit: on ? 0.32 : 0 });
+    T.slab({ x, y, w, h: 3, r1, top: on ? a.topo : C.of('#5a5478'), front: null, side: null, under: null, lit: on ? 0.8 : 0, part: 'frente' }); T.shell(on ? a.f[o.q || 0] : a.off, x, y, w, h, r1, { lit: on ? 0.95 : 0 });
   };
 
   /* =========================================================
@@ -567,8 +568,23 @@
   } }); delete KA.look.kinhu7._full;
 
   /* ---------- lista de carga ---------- */
-  T.arte = ['out1', 'in1a', 'in1', 'out2', 'out3', 'out4', 'out5', 'papel', 'crista', 'folhas', 'pombo', 'capacete', 'aviao', 'carimbo', 'chuva', 'clipe', 'mini', 'drone', 'porta', 'cartaz', 'brilho'].map(n => 'f7:' + n);
+  T.arte = ['out1', 'in1a', 'in1', 'out2', 'out3', 'out4', 'out5', 'papel', 'crista', 'folhas', 'pombo', 'capacete', 'aviao', 'carimbo', 'chuva', 'clipe', 'mini', 'drone', 'porta', 'cartaz', 'brilho', 'band', 'balde', 'seta'].map(n => 'f7:' + n);
   const tinge = (n, c, k) => KA.art.def('f7:' + n, () => { const b = KA.art.get('f7:out1').clone(), v = hx(c); for (let i = 0; i < b.px.length; i++) if (b.px[i] >>> 24 === 255) b.px[i] = C.mix(b.px[i], v, k); return T.mips(b); });
   tinge('out2', '#c86a3a', 0.4); tinge('out3', '#e070a8', 0.4); tinge('out4', '#2a8a8a', 0.4); tinge('out5', '#3a2a80', 0.5);
+
+  /* ---------- miudezas: bandeira, balde, avisos ---------- */
+  // bandeira: [0] caída, [1..4] tremulando para a direita
+  KA.art.def('f7:band', () => { const Q = LX(['#7a1420', '#d02c38', '#ff6a50', '#ffd0a0']), Y = LX(['#a86a10', '#ffc030', '#fff0a0']), r = []; for (let k = 0; k < 5; k++) { const b = new Bmp(38, 40, 3, 36); if (!k) { for (let y = 0; y < 22; y++) for (let x = 0; x < 7; x++) b.set(3 + x + (sin(y * 0.4) > 0.6 ? 1 : 0), 6 + y, D.pick(y % 11 < 5 ? Q : Y, 0.9 - x / 9, x, y)); } else for (let x = 0; x < 30; x++) { const p = x * 0.36 - k * PI / 2, o = sin(p) * (1 + x * 0.09), c = cos(p); for (let y = 0; y < 15; y++) b.set(4 + x, Math.round(7 + y + o), D.pick(y < 5 || y > 9 ? Q : Y, 0.62 + c * 0.3 - y / 60, x, y)); } b.outline('auto', { k: 0.6 }); b.rect(1, 3, 2, 34, dg(MT, (x) => 1 - (x - 1) * 0.6)); b.rect(0, 1, 4, 3, PAL.gold); r.push(b); } return r; });
+  KA.art.def('f7:balde', () => [0, 1].map(k => KA.photo(m => { const Z = cor(['#14305e', '#2456a4', '#3a86dc', '#a4d4ff'], { gloss: 0.5 }), AG = cor(['#2a8ac8', '#70d0f4', '#e8ffff'], { flat: true }); m.push().tr(0, 8, 0).rz(k ? 24 : -18); m.cyl(0, 0, 0, 7.4, 13, 'y', Z, Z, { seg: 16 }); m.part(); m.cyl(0, 6.4, 0, 8, 1.6, 'y', cor(PAL.metal), cor(PAL.metal), { seg: 16 }); m.part(); m.cyl(0, 7.4, 0, 6.6, 0.8, 'y', AG, AG, { seg: 16 }); m.pop(); }, { w: 30, h: 30, s: 1.1, yaw: 20, pitch: 20, oy: 26 })));
+  // seta de perigo que entra pelo canto da tela
+  KA.art.def('f7:seta', () => { const b = new Bmp(24, 22, 0, 11); for (let y = 0; y < 22; y++) { const w = 22 - abs(y - 10.5) * 1.9; for (let x = 0; x < w; x++) { const i = min(x, 0), bd = x > w - 3 || y < 1 || y > 20; b.set(23 - x + i, y, bd ? '#ffffff' : y < 11 ? '#ff5a48' : '#d02030'); } } b.rect(18, 1, 5, 20, '#d02030'); b.rect(14, 6, 3, 6, '#ffffff'); b.rect(14, 14, 3, 3, '#ffffff'); return b.outline(PAL.out); });
+  // relâmpago de vento: risca do ar em espiral na torre
+  T.risco = (x, y, r, c, a) => { const p = T.proj(x, y, r), q = T.proj(x - a, y, r); if (p.hid || q.hid || p.back !== q.back) return; g.line(p.x, p.y, q.x, q.y, c, p.back ? 0.35 : 0.7); };
+  // cabo de aço vertical preso no ponto x, de y0 até y1
+  T.cabo = (x, y0, y1, r, c = '#2a3048', c2 = '#a8b4cc') => { const p = T.proj(x, y0, r), q = T.proj(x, y1, r); if (p.hid) return; const a = max(0, floor(min(p.y, q.y))), b = min(H, max(p.y, q.y)); if (b > a) { g.rect(Math.round(p.x), a, 1, b - a, c); if (p.s > 0.95) g.rect(Math.round(p.x) + 1, a, 1, b - a, c2); } };
+  // alvo no chão da torre (elipse pontilhada que pisca)
+  T.alvo = (x, y, raio, t, k = 1) => { const n = 26; for (let i = 0; i < n; i++) { if (((i + (t >> 2)) & 3) === 0) continue; const a = (i / n) * TAU, q = T.proj(x + cos(a) * raio * k, y, RH + sin(a) * 13 * k); if (q.back) continue; const c = (t >> 3) & 1 ? '#ffffff' : '#ff3040'; g.rect(Math.round(q.x) - 1, Math.round(q.y) - 1, 3, 2, '#5a0814'); g.rect(Math.round(q.x), Math.round(q.y) - 1, 2, 1, c); } };
+  // sombra pequena no piso
+  T.pe = (x, y, w, k = 0.5) => { const q = T.proj(x, y, RH); if (q.back) return; g.oval(q.x, q.y + 1, (w / 2) * q.s, max(1.5, w * 0.09), '#1a1030', { alpha: k }); };
 //FIM
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -16,7 +16,7 @@
    node tools/wav.js titulo --espectro x.png       espectrograma
    ========================================================= */
 const fs = require('fs'), path = require('path'), E = require('./env.js');
-const FILES = ['js/core/util.js', 'js/core/bmp.js', 'js/core/gfx.js', 'js/core/font.js', 'js/core/audio.js', 'js/audio/synth.js', 'js/audio/sfx.js', 'js/audio/songs.js'];
+const FILES = ['js/core/util.js', 'js/core/bmp.js', 'js/core/gfx.js', 'js/core/font.js', 'js/core/audio.js', 'js/audio/synth.js', 'js/audio/sfx.js', 'js/audio/songs.js', 'js/audio/songs2.js'];
 
 /* =========================================================
    1. WebAudio em miniatura (fora do tempo real, blocos de 128)
@@ -140,7 +140,7 @@ class Ctx {
    2. Carregar o som do jogo e renderizar
    ========================================================= */
 let KA = null;
-function carrega() { if (KA) return KA; KA = E.boot(FILES); global.AudioContext = Ctx; return KA; }
+function carrega() { if (KA) return KA; KA = E.boot(FILES.filter(f => fs.existsSync(path.join(E.ROOT, f)))); global.AudioContext = Ctx; return KA; }
 // abre um contexto novo e limpo para cada medição
 function abre(sr = 48000) { carrega(); const cx = new Ctx({ sampleRate: sr }); KA.snd.fecha(); KA.snd.abre(cx); KA.audio.setVol({ music: 0.8, sfx: 0.9 }); cx.resume(); KA.audio.unlock(); return cx; }
 const ehMus = n => KA.MUS.includes(n), ehLaco = n => KA.LOOPS.includes(n), ehFx = n => KA.SFX.includes(n);

@@ -546,4 +546,18 @@
   fig(0, ['#ffe49a', '#e89a3a', '#8a3a1a'], b => { b.ellipse(28, 55, 20, 5, '#7a3014'); const q = get('caixaK')[2].scale(1.5); b.paste(q, 28 - q.ox, 57 - q.oy); });
   fig(1, ['#e8fbff', '#6ab8f0', '#1c4a9a'], b => { b.ellipse(28, 54, 19, 5, '#3a78c0'); const q = KA.photo(pinguim({ asa: 40 }), { w: 52, h: 58, s: 1.75, pitch: 14, yaw: -16, oy: 50 }); b.paste(q, 28 - q.ox, 55 - q.oy); });
   fig(2, ['#ffd0f0', '#a04ab8', '#3a1058'], b => { b.ellipse(28, 54, 22, 5, '#2a0c44'); const q = pudim(1.85)(); b.paste(q, 28 - q.ox, 50 - q.oy); for (const [x, y] of [[8, 14], [47, 10], [44, 26], [12, 30]]) { b.line(x - 3, y, x + 3, y, '#fff6c0'); b.line(x, y - 3, x, y + 3, '#fff6c0'); } });
+
+  /* ---------------------------------------------------------
+     15. RAIO-X do depósito, Kinhu picolé, borda de geada
+     --------------------------------------------------------- */
+  // esqueleto agachado dentro da caixa (2 quadros: ele rebola)
+  def('raiox', () => [0, 1].map(q => {
+    const b = new Bmp(48, 40), v = ['#04202c', '#0a3a48', '#2a8a9a', '#8af4ff', '#eaffff'], d = q ? 1 : -1; b.rect(0, 0, 48, 40, (x, y) => (y % 3 === 0 ? v[1] : v[0])); b.frame(6, 3, 36, 34, v[2]); b.line(6, 10, 42, 10, v[1]);
+    const o = (x0, y0, x1, y1) => { b.line(x0, y0, x1, y1, v[3]); b.line(x0, y0 + 1, x1, y1 + 1, v[2]); b.rect(x0 - 1, y0 - 1, 3, 3, v[4]); b.rect(x1 - 1, y1 - 1, 3, 3, v[4]); };
+    b.ellipse(24 + d, 12, 6, 5.4, v[3]); b.rect(21 + d, 15, 7, 4, v[3]); b.rect(20 + d, 11, 3, 3, v[0]); b.rect(25 + d, 11, 3, 3, v[0]); b.rect(23 + d, 14, 2, 1, v[0]); for (let i = 0; i < 3; i++) b.rect(22 + d + i * 2, 17, 1, 2, v[0]);
+    b.rect(23, 19, 2, 11, v[4]); for (let i = 0; i < 4; i++) { b.line(17 + i, 20 + i * 2, 23, 21 + i * 2, v[3]); b.line(31 - i, 20 + i * 2, 25, 21 + i * 2, v[3]); } o(17, 20, 12, 25 + d); o(12, 25 + d, 17, 30); o(31, 20, 36, 25 - d); o(36, 25 - d, 31, 30); o(22, 30, 15, 31); o(15, 31, 18, 35); o(26, 30, 33, 31); o(33, 31, 30, 35);
+    b.ellipse(24, 27, 3, 2.4, '#ffd060'); return b; }));
+  def('picole', () => { const s = F.at.kinhu.get('medo', 0, 0).tint('#8cd0ff', 0.6), b = new Bmp(46, 56, 23, 50), g = X.gelo; b.roundRect(3, 2, 40, 50, 7, (x, y) => D.pick(g, 0.78 - (x - 3) * 0.008 - (y - 2) * 0.006 + ((x + y) % 17 < 3 ? 0.22 : 0), x, y)); b.paste(s, 23 - s.ox, 48 - s.oy, { alpha: 0.92 }); b.rect(8, 6, 3, 26, '#ffffff'); b.rect(12, 6, 2, 12, '#ffffff'); return b.outline('auto', { k: 0.8 }); });
+  // cristais nas bordas da tela: lista de pixels com o "quanto de frio" que cada um pede
+  def('borda', () => { const L = []; for (let y = 32; y < 216; y++) for (let x = 0; x < 384; x++) { const d = Math.min(x, 383 - x, 215 - y, y - 22), n = U.fbm(x / 13, y / 13, 4, 77), r = Math.abs(Math.sin((x + y) * 0.09 + n * 9)); const q = d / 74 + (n - 0.5) * 0.9 + r * 0.12 + 0.16; if (q < 0.72) L.push([y * 384 + x, q, n + r * 0.3]); } return { i: Int32Array.from(L, q => q[0]), q: Float32Array.from(L, q => q[1]), c: Uint32Array.from(L, q => C.of(q[2] > 0.72 ? '#ffffff' : q[2] > 0.56 ? '#d8f4ff' : '#a4dcfa')) }; });
 })(typeof window !== 'undefined' ? window : globalThis);
