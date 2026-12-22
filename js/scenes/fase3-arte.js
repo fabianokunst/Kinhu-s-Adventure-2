@@ -218,6 +218,12 @@
     P.pos(z, xa, y1, tp); camV(0, tp.x, tp.y, tp.z, u0, v0); P.pos(z, xb, y1, tp); camV(1, tp.x, tp.y, tp.z, u1, v0); P.pos(z, xb, y0, tp); camV(2, tp.x, tp.y, tp.z, u1, v1); P.pos(z, xa, y0, tp); camV(3, tp.x, tp.y, tp.z, u0, v1); T3.face(T, 4, true, nev, o.luz || 256);
   };
 
+  // pedaço de parede ao longo do caminho (porta lateral)
+  F3.lateral = (P, T, z0, z1, x, y0, y1, o = {}) => {
+    const nev = o.nev || P.anel[U.clamp(Math.floor(z0 / SEG), 0, P.n - 1)].t.nev, a = o.u0 || 0, b = o.u1 === undefined ? T.w : o.u1;
+    P.pos(z0, x, y1, tp); camV(0, tp.x, tp.y, tp.z, a, 0); P.pos(z1, x, y1, tp); camV(1, tp.x, tp.y, tp.z, b, 0); P.pos(z1, x, y0, tp); camV(2, tp.x, tp.y, tp.z, b, T.h); P.pos(z0, x, y0, tp); camV(3, tp.x, tp.y, tp.z, a, T.h); T3.face(T, 4, true, nev, o.luz || 256);
+  };
+
   /* =======================================================
      3. TEXTURAS DE CADA TRECHO
      paredes: módulos de 128 x 160 (1 pixel = 1 unidade);
@@ -366,7 +372,7 @@
   const ACO = R('#3a5a86', '#6a90b8', '#a4c4de', '#dcecf8', '#ffffff'), VID = (a, c) => C.alpha(c, a);
   def('p4', () => { const b = new Bmp(256, 256); b.rect(0, 0, 256, 256, (x, y) => {
     const bx = Math.min(Math.abs(x - 85.3), Math.abs(x - 170.7), x, 255 - x), by = Math.min(y & 63, 63 - (y & 63)); if (bx < 4 || by < 3) return D.pick(ACO, bx < 4 ? 0.85 - bx * 0.12 : (y & 63) > 32 ? 0.95 : 0.4, x, y, 0.4);
-    if (bx < 5 || by < 4) return VID(0.75, '#2a5a94'); const q = ((x + (y & 63) * 1.3) / 9 | 0) % 8; return q === 1 || q === 2 ? VID(0.62, '#f0fbff') : q === 4 ? VID(0.5, '#d8f2ff') : VID(0.34, '#8cd0f4'); }); return b; });
+    if (bx < 5 || by < 4) return VID(0.75, '#2a5a94'); const q = ((x + (y & 63) * 1.3) / 9 | 0) % 8; const lj = Math.abs(((x + 42) % 85.3) - 42) < 1.2 && (y & 15) < 8; return lj ? VID(0.9, '#ffffff') : q === 1 || q === 2 ? VID(0.8, '#f4fcff') : q === 4 ? VID(0.72, '#e2f6ff') : VID(0.6, '#b4e2fa'); }); return b; });
   def('b4', () => { const b = new Bmp(64, 16); pinta(b, 0, 0, 64, 16, ACO, (i, j) => (j < 3 ? 1 : j < 5 ? 0.3 : 0.62 - j * 0.03)); b.rect(0, 5, 64, 6, (x, y) => ((x + y) % 16 < 8 ? C.of('#e23040') : C.of('#ffffff'))); return b; });
   pisoT('v4', 64, (x, y) => { const e = Math.min(x, 255 - x); return (y & 31) > 12 && (y & 31) < 19 && Math.abs(x - 128) < 26 ? D.pick(ACO, 0.2, x, y, 0.3) : D.pick(ACO, e < 24 ? (x < 128 ? 1 : 0.3) : 0.66, x, y, 0.5); });
   const vidro4 = (nome, fn) => paredeH(nome, 172, b => { b.rect(0, 0, 128, 172, (x, y) => { const q = ((x + y * 0.6) / 14 | 0) % 9; return q === 2 ? VID(0.34, '#ffffff') : q === 5 || q === 6 ? VID(0.2, '#ffffff') : VID(0.09, '#c8ecff'); }); pinta(b, 0, 158, 128, 14, ACO, (i, j) => [1, 0.9, 0.7, 0.6, 0.55, 0.5, 0.5, 0.45, 0.4, 0.4, 0.3, 0.2, 0.1, 0][j], 0.3); pinta(b, 0, 98, 128, 5, ACO, (i, j) => [1, 0.85, 0.6, 0.35, 0.1][j], 0.3); pinta(b, 0, 0, 128, 7, ACO, (i, j) => 0.95 - j * 0.12, 0.3); for (const x of [0, 62]) pinta(b, x, 0, 4, 172, ACO, i => [1, 0.8, 0.5, 0.15][i], 0.3); if (fn) fn(b); });
@@ -412,6 +418,8 @@
   def('pil6l', () => { const b = new Bmp(16, 192); pinta(b, 0, 0, 16, 192, CR.creme, 0.3); return b; });
   def('vig6', () => { const b = new Bmp(256, 20); pinta(b, 0, 0, 256, 20, CR.ouro, (i, j) => (j < 3 ? 0.95 : j > 16 ? 0.1 : 0.6 - j * 0.02)); return b; });
   // paredes de encontro entre trechos de tamanhos diferentes
+  paredeH('fecha2', 256, b => { pinta(b, 0, 0, 128, 256, IND, (i, j) => 0.36 - j / 1400 + (i % 32 < 1 || j % 40 < 1 ? 0.16 : i % 32 > 30 || j % 40 > 38 ? -0.14 : 0)); pinta(b, 0, 8, 128, 3, ROSA, 0.7, 0.2); for (let y = 20; y < 256; y += 40) for (const x of [6, 25]) for (let k = 0; k < 4; k++) b.ellipse(x + k * 32, y, 1.5, 1.5, IND[4]); });
+  paredeH('fecha3', 256, b => { pinta(b, 0, 0, 128, 256, NOI, (i, j) => 0.42 - j / 900 + (((i + j) >> 3) % 6 === 0 ? 0.06 : 0)); pinta(b, 0, 3, 128, 3, ROSA, 0.85, 0.2); pinta(b, 0, 9, 128, 2, CIA, 0.85, 0.2); });
   def('fecha', () => { const b = new Bmp(128, 64); pinta(b, 0, 0, 128, 64, LILC, (i, j) => 0.6 - j / 200); return b; });
 
   /* =======================================================
@@ -435,8 +443,15 @@
     // alças por cima dos ombros
     for (const s of [-1, 1]) { m.part(); const j = m.pid; m.limb(s * 3.9, 9.6, -4.6, s * 4.3, 12.0, -1.0, 0.95, 0.95, ALCA, { id: j }); m.limb(s * 4.3, 12.0, -1.0, s * 4.4, 11.0, 3.6, 0.95, 0.95, ALCA, { id: j }); m.limb(s * 4.4, 11.0, 3.6, s * 4.9, 5.4, 6.4, 0.95, 0.9, ALCA, { id: j }); m.limb(s * 4.9, 5.4, 6.4, s * 6.4, 2.6, 3.4, 0.9, 0.8, ALCA, { id: j }); }
   };
+  // FAROFA de carona: de costas ela olha para trás (para a câmera); de frente, espia por cima do ombro
+  const DG = mat(PAL.dog, { dither: 0.6 }), DW = mat(['#b89878', '#e0c8a8', '#f8ecd8', '#ffffff'], { dither: 0.5 }), EAR = mat(['#4e2a14', '#7c481e', '#a86a30', '#cc9050'], { dither: 0.4 }), NZ = mat(['#120c10', '#2a2024', '#5a4a50'], { prio: 2, noLine: true });
+  const farofa = (m, P) => {
+    const q = P.moc || 0; m.push(); if (P.frente) m.tr(9.4, 14.4 + q * 1.4, -4.6).ry(16).rz(-10); else m.tr(8.8, 12.6 + q * 1.8, -8.4).ry(152).rz(-12 + q * 9).rx(8);
+    m.part(); const id = m.pid; m.ball(0, 0, 0, [4.2, 3.9, 4], DG, { id }); m.limb(0, -3, -0.6, 2.4, -6, -0.6, 3, 2.6, DG, { id }); m.limb(0, -1.2, 2.2, 0, -1.5, 5, 2.2, 1.7, DW, { id }); m.ball(0, -0.4, 6.6, [1.3, 1.1, 1], NZ); if (P.lat) { m.part(); m.ball(0, -3, 4.6, [1.4, 1, 1.4], mat(['#8a1c30', '#e05a6a'], { noLine: true })); }
+    for (const s of [-1, 1]) { m.ball(s * 1.9, 1, 3.3, [1, 1.2, 0.9], KA.human.M.pupil); m.part(); m.limb(s * 3, 2.8, -0.4, s * (5 - q * 1.6), -1.2 - q * 4.4, -0.4, 1.7, 1.2, EAR); } m.pop();
+  };
   const CABK = mat(['#5c3a26', '#855a3c', '#ac7c56', '#cc9e76'], { dither: 0.35 });
-  const LOOK = F3.look = Object.assign({}, KA.look.kinhu, { torsoFn: mochila, hair: 'f3', hairAt: KA.human.HAIR.kinhu, hairCol: CABK }); delete LOOK._full;
+  const LOOK = F3.look = Object.assign({}, KA.look.kinhu, { torsoFn: (m, L, P) => { mochila(m, L, P); farofa(m, P); }, hair: 'f3', hairAt: KA.human.HAIR.kinhu, hairCol: CABK }); delete LOOK._full;
   const AN = {
     // corrida exagerada para ser lida de trás: joelho alto, cotovelo aberto, quadril gingando
     corre: { n: 8, fps: 16, fn: t => { const p = t * TAU, s = S(p), c = CO(p); return { y: Math.abs(c) * 2.4 - 1.2, x: s * 0.7, lean: 16, twist: s * 17, side: s * 6, lR: [60 * s + 10, 4, 16 + 104 * pos(CO(p - 0.35))], lL: [-60 * s + 10, 4, 16 + 104 * pos(-CO(p - 0.35))], aR: [-66 * s + 4, 30, 92], aL: [66 * s + 4, 30, 92], fR: 16 * s, fL: -16 * s, head: [-s * 8, 3, s * 5], moc: -Math.abs(s) * 0.9, face: { mouth: 'open' } }; } },
@@ -448,10 +463,10 @@
     grita: { n: 2, fps: 14, fn: t => { const p = AN.corre.fn(t * 0.5); p.aR = [92, 64, 118]; p.aL = [92, 64, 118]; p.armK = 1.15; p.lean = -6; p.head = [t ? 5 : -5, -12, 0]; p.face = { mouth: 'scream', eyes: 'wide', brow: 0.9 }; return p; } },
     parado: { n: 4, fps: 6, fn: t => { const p = KA.anim.idle.fn(t); p.aR = [10, 18, 34]; p.aL = [10, 18, 34]; p.y -= 0.2 * S(t * TAU); p.lean = 4; return p; } },
     // de frente, em pânico: braços para o alto, boca aberta
-    foge: { n: 8, fps: 17, fn: t => { const p = AN.corre.fn(t), s = S(t * TAU); p.lean = 14; p.aR = [16, 134 + 20 * s, 14 + 12 * s]; p.aL = [16, 134 - 20 * s, 14 - 12 * s]; p.armK = 1.5; p.head = [s * 7, -6, s * 8]; p.face = { mouth: 'scream', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
+    foge: { n: 8, fps: 17, fn: t => { const p = AN.corre.fn(t), s = S(t * TAU); p.lean = 14; p.aR = [16, 134 + 20 * s, 14 + 12 * s]; p.aL = [16, 134 - 20 * s, 14 - 12 * s]; p.armK = 1.5; p.frente = 1; p.head = [s * 7, -6, s * 8]; p.face = { mouth: 'scream', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
     // correndo de frente e olhando para trás
-    espia: { n: 8, fps: 17, fn: t => { const p = AN.corre.fn(t); p.head = [-74, -4, 0]; p.face = { mouth: 'o', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
-    pulaF: { n: 1, fn: () => { const p = AN.pula.fn(); p.aR = [20, 150, 10]; p.aL = [20, 126, 10]; p.armK = 1.5; p.face = { mouth: 'scream', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
+    espia: { n: 8, fps: 17, fn: t => { const p = AN.corre.fn(t); p.frente = 1; p.head = [-74, -4, 0]; p.face = { mouth: 'o', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
+    pulaF: { n: 1, fn: () => { const p = AN.pula.fn(); p.frente = 1; p.aR = [20, 150, 10]; p.aL = [20, 126, 10]; p.armK = 1.5; p.face = { mouth: 'scream', eyes: 'wide', brow: 0.9, noLens: true }; return p; } },
     comemora: { n: 4, fps: 8, fn: t => { const p = KA.anim.cheer.fn(t); return p; } },
   };
   F3.anims = AN;
@@ -542,6 +557,10 @@
     return ['x', 0, 1].map(q => { const b = base.clone(); if (q === 'x') { b.rect(16, 12, 52, 44, (x, y) => D.pick(R('#20202c', '#5a5a70', '#a0a0b4', '#e8e8f4'), U.hash2(x >> 1, y, 4) * 0.8 + (y % 9 < 2 ? 0.25 : 0), x, y, 0.4)); return b; } const p = KA.portrait('catraca', 'bravo', q); for (let y = 0; y < 44; y++) for (let x = 0; x < 48; x++) { const c = p.px[(y + 2) * 48 + x]; b.px[(12 + y) * b.w + 18 + x] = y & 1 ? C.mix(c, '#140408', 0.22) : c; } b.rect(16, 12, 2, 44, '#5a0c18'); b.rect(66, 12, 2, 44, '#5a0c18'); b.rect(18, 12, 48, 1, '#ff9a80'); return b; });
   });
 
+  // gente do escritório atrás das divisórias: trabalhando e levando susto
+  F3.anims2 = { trampo: { n: 2, fps: 3, fn: t => ({ lean: 10, aR: [58 + t * 24, 10, 50], aL: [70 - t * 24, 10, 50], head: [0, 12, 0], lR: [2, 5, 4], lL: [2, 5, 4] }) }, susto: { n: 2, fps: 8, fn: t => ({ y: t * 1.4, aR: [20, 150 - t * 30, 20], aL: [20, 134 + t * 30, 20], armK: 1.1, head: [0, -6, t ? 6 : -6], face: { mouth: 'o', eyes: 'wide', brow: 0.8 } }) } };
+  // estante tombada no caminho
+  foto('estante', m => { m.part(); rbox(m, 0, 14, 0, 74, 28, 26, 3, M.mad); m.part(); m.box(0, 14, 13.2, 66, 20, 1, M.preto); for (let i = 0; i < 9; i++) { m.part(); m.box(-29 + i * 7.2, 12 + ((i * 5) % 3), 13.8, 6, 15 + ((i * 7) % 4), 2.4, [M.verm, M.azul, M.verde, M.amar, M.roxo][i % 5], { paint: (x, y, z) => (z > 1 && Math.abs(y - 2) < 2.6 && Math.abs(x) < 1.8 ? M.papel : null) }); } }, { w: 96, h: 56, ox: 48, oy: 46 });
   // porta corta-fogo, portão do ponto e outras folhas de frente
   const zebra = (b, x, y, w, h, c1 = '#ffc820', c2 = '#20141c') => b.rect(x, y, w, h, (i, j) => (U.mod(i + j, 20) < 10 ? C.mix(c1, '#ffffff', j < y + 2 ? 0.4 : 0) : C.of(c2)));
   def('corta', () => { const b = new Bmp(256, 160); pinta(b, 0, 0, 256, 160, CR.verm, (i, j) => 0.5 - (j % 40 < 2 ? 0.3 : j % 40 < 4 ? -0.25 : 0) - Math.abs(i - 128) / 900 + (U.noise(i / 40, j / 6, 3) - 0.5) * 0.12); for (let y = 20; y < 140; y += 40) for (let x = 10; x < 256; x += 24) { b.ellipse(x, y, 2, 2, CR.verm[4]); b.set(x + 1, y + 1, CR.verm[0]); } b.rect(46, 58, 164, 38, PAL.out); chanfro(b, 47, 59, 162, 36, CR.branco, 0.75, { e: 2 }); b.text('PORTA CORTA-FOGO', 128, 65, '#941626', { align: 'center' }); b.text('(E CORTA-FUNCIONÁRIO)', 128, 80, '#4a2218', { align: 'center' }); pinta(b, 0, 136, 256, 4, CR.metal, 0.9); zebra(b, 0, 140, 256, 16); pinta(b, 0, 156, 256, 4, CR.metal, (i, j) => 0.5 - j * 0.12); return b; });
@@ -550,10 +569,21 @@
   def('vao', () => { const b = new Bmp(128, 160); b.rect(14, 22, 100, 138, PAL.out); pinta(b, 16, 24, 96, 136, CR.metal, (i, j) => (i < 8 || i > 87 || j < 8 ? 0.7 - (i > 87 ? 0.4 : 0) : 0.2)); pinta(b, 24, 32, 80, 128, R('#a01c78', '#e8409c', '#ff8ac0', '#ffd8ec', '#ffffff'), (i, j) => 0.9 - Math.hypot(i - 40, j - 70) / 130); for (let k = 0; k < 3; k++) b.poly([[34 + k * 20, 78], [48 + k * 20, 94], [34 + k * 20, 110], [40 + k * 20, 94]], '#5a0c4a'); return b; });
   def('seta', () => { const b = new Bmp(84, 34, 42, 34); b.rect(0, 0, 84, 26, PAL.out); b.rect(1, 1, 82, 24, '#241450'); b.frame(3, 3, 78, 20, '#ff8ac0'); b.text('ATALHO', 34, 9, '#6cecec', { align: 'center' }); b.poly([[62, 7], [74, 13], [62, 19]], '#ffe070'); b.rect(20, 26, 3, 8, PAL.out); b.rect(61, 26, 3, 8, PAL.out); return b; });
 
+  // letreiro da sala de jogos, mesas do escritório
+  def('jogos', () => { const b = new Bmp(104, 72, 52, 36); b.rect(0, 0, 104, 72, PAL.out); pinta(b, 1, 1, 102, 70, R('#140a30', '#241450', '#3a2278'), (i, j) => 0.8 - j / 90); b.frame(4, 4, 96, 64, '#ff8ac0'); b.frame(6, 6, 92, 60, '#a01c78'); b.text('SALA DE', 52, 13, '#6cecec', { align: 'center' }); b.text('JOGOS', 52, 25, '#ffe070', { align: 'center', scale: 2 }); b.text('SÓ DIRETORIA', 52, 45, '#ff8ac0', { align: 'center' }); b.text('(PORTA ABERTA)', 52, 56, '#c4b0f0', { align: 'center' }); return b; });
+  fotos('mesas', 3, (m, i) => {
+    if (i === 2) { m.part(); rbox(m, 0, 22, 0, 26, 44, 24, 4, M.branco); m.part(); m.box(0, 26, 12.4, 12, 8, 1, M.preto); m.ball(-4, 34, 12.6, 1.8, M.azul); m.ball(4, 34, 12.6, 1.8, M.verm); m.part(); m.cyl(0, 58, 0, 11, 24, 'y', M.agua, M.agua, { seg: 18 }); return; }
+    m.part(); rbox(m, 0, 36, 0, 78, 5, 38, 2, M.mad); for (const x of [-35, 35]) { m.part(); m.box(x, 17, 0, 4, 34, 32, M.aco2); } m.part(); rbox(m, -8, 58, -4, 34, 26, 5, 2, M.aco2); m.part(); m.box(-8, 58, -0.9, 29, 21, 1, M.agua, { paint: (x, y, z) => (Math.abs(y - 3) < 1.2 && x < 8 ? M.papel : Math.abs(y + 2) < 1 && x < 2 ? M.papel : null) }); m.part(); m.box(-8, 42, -4, 8, 8, 5, M.aco); m.part(); for (let k = 0; k < 5; k++) m.box(22 + (k % 2) * 1.5, 40 + k * 2.4, 2, 18, 2, 14, k & 1 ? M.papel : M.papelE); m.part(); m.cyl(12, 42, 10, 3.4, 7, 'y', [M.verm, M.verde][i], M.barro, { seg: 12 });
+  }, (i, q) => ({ w: 104, h: 96, ox: 52, oy: 86, yaw: [32, -32, 0][i], ss: 2 }));
+
   // adesivos de chão: turbo (piso encerado), mira vermelha, sombra, borrão de toner, seta de vento
   const vid = (n, w, h, fn) => def(n, () => { const b = new Bmp(w, h); b.rect(0, 0, w, h, fn); return b; });
   vid('turbo', 64, 64, (x, y) => { const e = Math.min(x, 63 - x); if (e < 3) return C.of('#fff8c0'); if (e < 5) return C.of('#c8740c'); const v = U.mod(y - Math.abs(x - 31.5) * 0.8, 32); return v < 10 ? (v < 2 ? C.of('#ffffff') : D.pick(R('#ff9a20', '#ffd040', '#fff6a0'), 1 - v / 10, x, y)) : D.pick(R('#7a2a08', '#c0560c', '#f0861c'), 0.3 + (v - 10) / 40, x, y); });
   vid('mira', 64, 64, (x, y) => { const e = Math.min(x, 63 - x), v = U.mod(y - Math.abs(x - 31.5) * 0.9, 32); return e < 3 ? VID(0.95, '#ff5040') : v < 9 ? VID(0.85, '#ff4030') : VID(0.34, '#ff2010'); });
+  vid('poca2', 64, 64, (x, y) => { const dx = (x - 31.5) / 31, dy = (y - 31.5) / 30, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy) / (0.86 + 0.09 * S(a * 3 + 1) + 0.05 * S(a * 7)); if (d > 1) return 0; const br = Math.abs((x - 24) * 0.6 + (y - 22)) < 3.4 && x > 12 && x < 36 || Math.abs((x - 42) * 0.6 + (y - 42)) < 2 && x > 36 && x < 50; return d > 0.9 ? VID(0.95, '#e8fbff') : br ? VID(0.95, '#ffffff') : VID(0.74, C.mix('#2c88c4', '#8adcf4', U.clamp01(y / 64 + (KA.D.on(x, y, 0.4) ? 0.1 : 0)))); });
+  vid('predio', 128, 128, (x, y) => { const i = x & 31, j = y & 31; if (i < 4 || j < 5 || i > 28 || j > 27) return D.pick(ACO, i === 28 || i === 4 || j === 5 ? 0.2 : 0.66 - j / 200, x, y, 0.4); const q = (x * 7 + y) * 0.13; return D.pick(R('#1e4a86', '#3a78bc', '#78b4e4', '#c4e8fc'), 0.34 + (i + 32 - j) / 110 + (((i + j) >> 2) % 6 === 1 ? 0.22 : 0), x, y, 0.4); });
+  vid('faixa7', 64, 16, (x, y) => { const q = U.mod(x + y * 2, 32) < 16; return y < 2 ? C.of('#fff4b0') : y > 13 ? C.of('#7a2a08') : C.of(q ? (y < 5 ? '#ffd84a' : '#ffb81c') : '#3a1a24'); });
+  vid('racha', 64, 64, (x, y) => { let m = 9; for (let k = 0; k < 6; k++) { const a = -1.2 + k * 0.5, X = 32 + (k * 23) % 40 - 20 + (63 - y) * -0 + (y) * 0, d = Math.abs((x - X) * CO(a) - y * S(a) * 0.9 + S(y * 0.35 + k * 2) * 2.4); if (y < 26 + ((k * 13) % 34)) m = Math.min(m, d); } return m < 0.8 ? VID(0.95, '#ffffff') : m < 1.7 ? VID(0.5, '#3a78b0') : 0; });
   vid('sombra', 32, 32, (x, y) => { const d = Math.hypot(x - 15.5, y - 15.5) / 15.5; return d < 1 ? VID(d < 0.7 ? 0.5 : 0.3, '#140a20') : 0; });
   vid('borrao', 64, 64, (x, y) => { const a = Math.atan2(y - 31.5, x - 31.5), d = Math.hypot(x - 31.5, y - 31.5) / (22 + 7 * Math.sin(a * 5 + 1) + 3 * Math.sin(a * 11)); return d < 1 ? (d < 0.86 && Math.abs((x - 22) * 0.7 + (y - 18)) < 3 && x < 34 ? C.of('#8a7ab0') : D.pick(R('#08060e', '#1a1424', '#34284a'), 0.35 + (d > 0.8 ? 0.4 : 0), x, y)) : 0; });
   vid('seta7', 64, 64, (x, y) => { const v = U.mod(y - Math.abs(x - 31.5) * 0.9, 32); return v < 8 ? VID(0.7, '#ffffff') : 0; });
@@ -629,7 +659,24 @@
     const p = (a, l, r, q) => { m.part(); m.limb(0, 96, 24.6, S(a) * l, 96 + CO(a) * l, 24.6, r, r * 0.7, q, { id: m.pid }); }; p((9 + 59 / 60) / 12 * TAU, 14, 2, M.risco); p(59 / 60 * TAU, 21, 1.6, M.risco); p(59 / 60 * TAU, 23, 0.9, M.led); m.part(); m.ball(0, 96, 25, 2.6, M.ouro);
     m.part(); m.box(0, 46, 19.4, 56, 16, 2, M.preto); m.part(); m.box(0, 46, 20.8, 44, 4.4, 1, o.ok ? M.ledV : M.led); m.part(); m.box(0, 28, 19.6, 60, 9, 1.6, M.amar, { paint: x => (U.mod(x, 9) < 4.5 ? M.risco : null) }); m.part(); m.ball(-34, 142, 0, [6, 5, 6], o.ok ? M.ledV : M.led); m.part(); m.ball(34, 142, 0, [6, 5, 6], o.ok ? M.ledV : M.led);
   };
-  def('relogio', () => [0, 1].map(ok => KA.photo(m => pontoM(m, { ok }), { w: 116, h: 164, ox: 58, oy: 152, pitch: 6, ss: 2, outlineK: 0.88, post: b => b.text(ok ? 'BATIDO!' : 'PONTO', 58, 126, '#ffffff', { align: 'center' }) })));
+  def('relogio', () => [0, 1].map(ok => KA.photo(m => pontoM(m, { ok }), { w: 116, h: 164, ox: 58, oy: 152, pitch: 6, ss: 2, outlineK: 0.88, post: b => { b.rect(28, 92, 60, 13, PAL.out); b.rect(29, 93, 58, 11, ok ? '#0c4a26' : '#4a0c14'); b.text(ok ? 'BATIDO!' : '09:59', 58, 95, ok ? '#80ffa8' : '#ff8a70', { align: 'center', shadow: null }); } })));
+
+  /* =======================================================
+     10. FIGURINHAS DO ÁLBUM (56 x 64)
+     ======================================================= */
+  const figura = (i, cores, fn) => KA.art.def('fig:2:' + i, () => { const b = new Bmp(56, 64); b.gradV(0, 0, 56, 64, cores, { steps: 10 }); const c = C.light(cores[1], 0.35); for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU + 0.13, a2 = a + 0.26; b.poly([[28, 32], [28 + CO(a) * 60, 32 + S(a) * 60], [28 + CO(a2) * 60, 32 + S(a2) * 60]], (x, y) => (D.on(x, y, 0.5) ? c : 0)); } fn(b); return b; });
+  figura(0, ['#ffd8a0', '#e07048', '#7a1c38'], b => {
+    b.rect(3, 4, 50, 48, PAL.out); pinta(b, 4, 5, 48, 46, CR.ouro, (x, y) => (x + y < 24 ? 0.95 : x > 44 || y > 42 ? 0.25 : 0.65)); const p = KA.portrait('catraca', 'bravo', 0); b.rect(8, 9, 40, 38, '#3a0c1c'); for (let y = 0; y < 38; y++) for (let x = 0; x < 40; x++) { const c = p.px[(y + 4) * p.w + x + ((p.w - 40) >> 1)]; if (c) b.px[(9 + y) * 56 + 8 + x] = c; }
+    b.poly([[8, 9], [22, 9], [8, 30]], (x, y) => (D.on(x, y, 0.3) ? C.of('#ffffff') : 0)); b.rect(6, 48, 44, 13, PAL.out); chanfro(b, 7, 49, 42, 11, CR.verm, 0.55, { e: 1 }); b.text('DO MÊS', 28, 51, '#ffe8a0', { align: 'center' });
+  });
+  figura(1, ['#8a5a3a', '#5a3428', '#24141c'], b => {
+    F3.montaBola(); const T = get('bolaT').px, r = 25; for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) { const q = Math.min(BN - 1, ((y + 0.5) * BR / r) | 0) * BN + Math.min(BN - 1, ((x + 0.5) * BR / r) | 0), l = bLuz[q]; if (l === 255) continue; const n = (l + D.B4[((y & 3) << 2) + (x & 3)]) >> 4, c = T[(bLat[q] << 8) + ((bLon[q] + 60) & 255)]; b.px[(1 + y) * 56 + 3 + x] = n >= 7 ? c : C.mix(c, '#3a2048', ((7 - n) * 30) / 256); }
+    const L = get('pontas'); [[8, 10, 0], [46, 12, 1], [6, 34, 2], [50, 36, 3], [28, 4, 1]].forEach(([x, y, i]) => b.paste(L[i].scale(0.5, 0.5), x - 9, y - 8)); const k = KA.human.sprite(LOOK, AN.foge.fn(0.2), { w: 56, h: 60, s: 0.98, oy: 54, yaw: 0, pitch: 10 }); b.paste(k, 0, 9);
+  });
+  figura(2, ['#c8f0ff', '#6ab0f0', '#2a5ab0'], b => {
+    const k = KA.photo(m => { const G2 = mat(['#2e3448', '#54607c', '#8896b0', '#c0cce0', '#eef4ff'], { dither: 0.4 }), V = mat(['#1c5a50', '#38a07a', '#8ae0a8'], { dither: 0.4 }); m.part(); const id = m.pid; m.ball(0, 20, 0, [13, 15, 13], G2, { id }); m.limb(0, 30, 2, 0, 42, 3, 8, 6.4, V, { id }); m.ball(0, 46, 4, [8.6, 8, 8.4], G2, { id }); for (const s of [-1, 1]) { m.ball(s * 4.6, 48, 9.6, [2.8, 3.2, 1.8], M.olho); m.ball(s * 4.4, 47.6, 11.2, [1.4, 1.8, 0.8], M.risco); m.part(); m.limb(s * 13, 26, -1, s * 17, 9, -3, 4.4, 2.4, G2); m.part(); m.limb(s * 5, 7, 2, s * 6, 1, 4, 1.4, 1.4, M.laranja); } m.part(); m.limb(0, 43.4, 11, 0, 41.4, 17, 2.6, 0.9, M.laranja); m.part(); m.ball(0, 33.4, 11, [2.6, 2, 1.6], M.verm); m.limb(0, 32, 11.6, 0, 19, 14.4, 1.8, 3.2, M.verm, { id: m.pid }); m.part(); m.box(-7.4, 24, 12.4, 7, 9, 1, M.branco, { paint: (x, y) => (y > 1 ? M.azul : Math.abs(y + 2) < 0.7 ? M.risco : null) }); }, { w: 56, h: 64, ox: 28, oy: 60, pitch: 8, s: 1.02 }); b.paste(k, 0, 0);
+  });
+  KA.phases[2].figs = [{ nome: 'CHEFE DO MÊS', desc: 'Único candidato. Quase perdeu para o vaso.' }, { nome: 'BOLA DE PAPELADA', desc: 'Três anos de relatórios em uma só peça.' }, { nome: 'POMBO ESTAGIÁRIO', desc: 'Bate as asas, mas nunca bateu o ponto.' }];
 
   /* ---------- montagem dos temas ---------- */
   const TX = (n, o) => { const k = n + (o && o.vidro ? '#v' : ''); let t = texs.get(k); if (!t) { t = (o && o.vidro ? F3.texVidro : F3.tex)(get(n), o); texs.set(k, t); } return t; }, texs = new Map();

@@ -1,5 +1,124 @@
 'use strict';
-/* sintetizador (documentacao em obras) */
+/* =========================================================
+   SOM: instrumentos amostrados (sintetizados aqui mesmo, 32 kHz, como no SNES), notação das músicas e tocador.
+   Este arquivo cria KA.SOM = { sfx, lacos, musicas } e troca as funções mudas de KA.audio (js/core/audio.js).
+
+   =========================================================
+   COMO ESCREVER UMA MÚSICA (guia completo; o exemplo no fim roda de verdade)
+   =========================================================
+   Unidade de tempo: 1 PASSO = 1 semicolcheia. Compasso 4/4 = 16 passos, 3/4 = 12, 2/4 = 8, 6/8 = 12.
+
+   KA.SOM.musicas.nome = {
+     bpm: 126,              semínimas (4 passos) por minuto
+     compasso: 16,          passos por compasso (padrão 16)
+     vol: 1,                volume geral da música
+     ginga: 0.6,            samba: adianta de leve o 3º e o 4º passo de cada tempo (0 a 1)
+     suingue: 0.33,         jazz/xote: atrasa os passos ímpares (0.33 = tercina)
+     tom: 0,                transpõe tudo (semitons)
+     humano: 1,             imprecisão natural de tempo e força (0 = máquina)
+     interrompe: true,      só para alarmes: quando a música anterior voltar, ela continua de onde parou
+     eco: { passos: 3, volta: 0.3, filtro: 3200, vol: 0.42 },   eco estéreo; em vez de passos pode ser ms: 90 (sala curta)
+     trilhas: { ... },  secoes: { ... },  ordem: 'I [ A A B A C ]'    [ ] = trecho que repete para sempre; sem [ ] toca uma vez e acaba
+   };
+
+   TRILHAS  nome: { i: instrumento, vol: 0..1, pan: -1..1, eco: 0..1 (quanto manda para o eco), ...opções }
+     mel: true    marca a melodia (o medidor confere se ela aparece)     oit: 1  toca uma oitava acima (-1 abaixo)
+     vib: 20      vibrato em cents nas notas longas (0 desliga)          corte: 0.9  parte da nota que soa
+     a d s r      troca ataque, decaimento, sustentação e soltura (s)    dobra: 10  dobra a voz, aberta em estéreo (cents)
+     livre: true  o conferidor de harmonia ignora esta trilha            porta: 0.08  duração da ligadura entre notas (s)
+     para padrões "=": centro: 'c5' (região dos acordes), vozes: 4, aberta: true, rasg: 9 (ms entre as cordas), base: 'g3' (grau 1)
+     pecas: { surdo: { vol: 0.8, pan: 0, eco: 0, tom: -2 } }   (só na bateria) ajusta uma peça
+
+   SEÇÕES  A: { n: 8 (compassos; sai dos acordes se faltar), ac: 'acordes', tom: 2, din: 0.8 ou [0.5, 1] (crescendo), de: 'B', trilha: ..., trilha: ... }
+     de: 'B' copia a seção B e troca só o que você escrever (null cala uma trilha). Texto mais curto que a seção se repete até encher.
+     Uma trilha pode receber uma lista de textos: vozes simultâneas.
+
+   1) NOTAS      'e5:3 g5 a5:2! | [c5 e5 g5]:4 r:4 c5:8v'
+     c d e f g a b + # ou b + oitava (c4 = dó central; bb4 = si bemol). Sem oitava ou sem duração vale a da nota anterior.
+     :n duração em passos; aceita 1.5 e fração (:4/3 = tercina de colcheia).  r = pausa.  [ ] = notas juntas.
+     Depois da nota:  ! forte   ? fraca   s seca (staccato)   v vibrato   q cai no fim (metais)   z rulo/trêmulo
+                      ~ liga na próxima (mesma nota = soma; outra nota = legato)   > desliza até a próxima
+     Antes da nota:   < entra escorregando de um tom abaixo.
+     @5 força daqui em diante (1 a 9, padrão 7).  @3..9:32 cresce de 3 a 9 em 32 passos.
+     |  fecha o compasso e CONFERE a soma (erro diz música, seção, trilha e compasso).   %  repete o compasso anterior.
+     *4 logo depois de um compasso = ele toca 4 vezes no total ('r:16 *4').
+
+   2) ACORDES    ac: 'C6 | Am7 | Dm7 G7 | C6:12 G7:4'     dividem o compasso por igual, ou dê os passos com :n.  % e *n valem aqui também.
+     Tipos: C Cm C7 Cm7 C7M (ou Cmaj7) Cm7M C6 Cm6 C69 C9 Cm9 C7M9 Cadd9 Csus4 Csus2 C7sus4 Cdim Cm7(b5) C+ C7(#5) C7b5 C7(b9) C7(#9) C7(#11) C13 Cm11 C5 C/E
+            (sétima maior é C7M; "C7+" aqui quer dizer quinta aumentada)
+
+   3) PADRÃO SOBRE OS ACORDES: o texto começa com "=" e cada sinal vale um passo; as notas saem do acorde do momento.
+     x X o     acorde inteiro normal, forte, fraco (as vozes andam o mínimo entre um acorde e outro)
+     1 3 5 7 8 9 (e 2 4 6)   uma nota do acorde: baixos e arpejos.   ' sobe e , desce uma oitava (5,)   ! forte  ? fraca
+     b c       aproximação: meio tom aBaixo / aCima do baixo do próximo acorde       m  nota morta (slap, guitarra)
+     -         prolonga      .  pausa      | % *n  como nas notas
+     bx: '=1--15--51--15--b'      cav: '=X.x.Xx.X.x.X.xX.'      cor: '=x---------------'      harpa: '=1358 5318 1358 5318'
+
+   4) BATERIA    trilha com i: 'bateria'; na seção: nome de uma levada, objeto { peça: 'padrão' } ou lista que soma os dois.
+     x normal   X forte   o fraco   1..9 força   r dois toques rápidos   t três   . pausa     (padrões mais curtos repetem; | % *n valem)
+     bat: ['samba', { cuica: '..x...x...x.x...', tamborim: null, 8: 'virada', '+1': { prato: 'X...............' } }]
+       chave numérica TROCA aquele compasso da seção (8, '7-8', '4,8'); com + SOMA nele.
+     Levadas: samba batucada enredo partido bossa baiao xote frevo ijexa maracatu sambareggae marcha rock rockrapido disco funk
+              tamborzao lenta espreita relogio maquina coracao     (quase todas de 1 compasso de 16)
+     Viradas de 1 compasso: chamada (repique) virada virada2 paradinha rufo fim
+     Peças: bumbo bumbo2 (grave, eletrônico) caixa aro palmas chimbal aberto prato pratoinv (sobe; comece 8 passos antes) conducao tom1 tom2 tom3
+            surdo surdo2 surdom (abafado) repique tarol (caixa de samba) tamborim cuica cuicag (grave) agogo agogo2 (grave) pandeiro (tapa)
+            pandeirog (polegar) platinela ganza caixeta triangulo triangulof (fechado) zabumba bacalhau estalo (dedos)
+            tique taque (relógio) tecla plim (máquina de escrever) carimbo: o som do escritório
+
+   5) INSTRUMENTOS (faixa que soa melhor)
+     baixos:  slap e1-g3 · baixo e1-g3 (redondo) · baixosint e1-g3 · tuba f1-c4
+     teclas:  eletrico c2-c7 · piano a1-c7 · pianola c2-c7 (desafinado) · orgao c2-c7 · sanfona f2-f6
+     conjuntos (estéreo, notas longas): cordas g1-c7 · coro e "coruu" g2-c6 (á / u) · tapete c2-c6 · cristal c3-c7      curtas: pizz c2-c7
+     sopros:  metais a2-e6 (naipe) · trompete g3-e6 · surdina g3-e6 (cômico) · trompa e2-g5 · flauta c4-c7 · assobio g4-c7 · clarinete d3-f6 · fagote a#1-a4
+     dedilhados: violao e2-c6 · cavaco g3-a6 · limpa e2-e6 (guitarra) · harpa c2-c7 · guitarra e2-f6 (distorcida, uma nota por vez) · power a1-e4 (já é o acorde: tônica+quinta)
+     lâminas: marimba f2-c7 · vibrafone f3-a6 · sinos b4-a7      outros: golpe g2-g5 (orquestra) · timpano b1-c4 · teremim e3-f6 (desliza) · solo f2-c7 · quadrada f2-c7
+
+   6) TEMA DO KINHU (js/audio/songs.js): cite-o em todas as músicas principais.
+     const T = KA.SOM.tema;   mel: T.mel({ tom: 'g4' }), ac: T.ac({ tom: 'G' })      modo: 'maior' 'menor' 'samba' 'baiao' 'valsa'
+     tempo: 2 dobra os valores (8 compassos), 0.5 reduz à metade (2 compassos) · de: 1, ate: 2 só um pedaço · soma: 3 transpõe
+     Sua própria melodia em graus: KA.SOM.graus("5,:2 1 3:4 | 1':8 r", { tom: 'd5', modo: 'dorico', tempo: 1 })   modos: maior menor harmonica dorico mixolidio lidio frigio
+     Acordes em graus: KA.SOM.cifra('I6 | VI7 | IIm7 V7 | I6', { tom: 'D' })      Vilão: KA.SOM.catraca.mel({ tom: 'c4' }) (três notas que giram)
+
+   7) CONFERIR SEM OUVIR
+     node tools/wav.js --notas nome      compassos, notas longas fora do acorde e choques de meio tom (passagem curta pode ficar)
+     node tools/wav.js --mix nome        volume de cada trilha; a melodia deve sobrar em 80% do tempo ou mais
+     node tools/wav.js --medir nome      pico <= 0,95; volume geral perto de -17 lufs (calma -20, chefe -15)
+     node tools/wav.js nome --rolo x.png --espectro y.png saida.wav
+     Volumes que funcionam: melodia 0.85 a 1 · baixo 0.85 · bateria 0.8 · contracanto 0.4 a 0.5 · acordes de 4 vozes em "=" 0.2 a 0.3 · efeitos de cor 0.3 a 0.5.
+     Carga: as amostras são geradas na primeira vez (até 3 ms por quadro). Cena pesada pode adiantar somando KA.snd.tarefas('nome') às tarefas do preload().
+     Limite de 64 notas soando juntas. Escreva a melodia com respiro (pausas) e com uma ideia de ritmo que volta.
+
+   EXEMPLO COMPLETO
+   KA.SOM.musicas.exemplo = {
+     bpm: 112, ginga: 0.5, eco: { passos: 3, volta: 0.3, filtro: 3000, vol: 0.4 },
+     trilhas: {
+       mel: { i: 'flauta', vol: 0.9, eco: 0.35, mel: true },
+       ct: { i: 'metais', vol: 0.45, pan: 0.3, eco: 0.3 },
+       vio: { i: 'violao', vol: 0.3, pan: -0.35, centro: 'g4', rasg: 12 },
+       cor: { i: 'cordas', vol: 0.2, eco: 0.2 },
+       bx: { i: 'baixo', vol: 0.85, eco: 0 },
+       bat: { i: 'bateria', vol: 0.75, pecas: { surdo: { tom: -1 } } },
+     },
+     secoes: {
+       I: { n: 2, ac: 'G7sus4 | G7', vio: '=x..xx.x..x.xx.x.', bat: { 1: 'chamada', 2: ['samba', { pratoinv: '........x.......' }] } },
+       A: {
+         ac: 'C6 | A7 | Dm7 G7 | C6', mel: KA.SOM.tema.mel({ tom: 'c5' }), vio: '=x..xx.x..x.xx.x.', bx: '=1--15--51--15--b',
+         cor: '=x---------------|%|x-------x-------|%', bat: ['samba', { '+1': { prato: 'X...............' } }],
+       },
+       B: {
+         ac: 'F7M | Fm6 | Em7 A7 | Dm7 G7', mel: '<a5:3 c6:3 e5:2 a5:6v r:2 | ab5:3 c6 d6:2 ab5:8> | g5:4/3 a5 b5 g5:4 c#6:6s e5:2 | @5..9:16 d5:2 e5 f5 a5 b5 a5 g5:4q',
+         ct: 'r:16 | r:8 c5:2! c5:1 c5 f4:4 | r:16 | [f4 a4 d5]:4z [f4 b4 d5]:8 r:4', vio: '=..x...x...xx..x.', bx: '=1-----5,-1---5-b.', bat: ['bossa', { 4: 'virada2' }],
+       },
+       A2: { de: 'A', tom: 2, cor: '=X---------------', din: [0.8, 1] },
+     },
+     ordem: 'I [ A B A A2 ]',
+   };
+   FIM DO EXEMPLO
+
+   EFEITOS (sfx.js): KA.SOM.sfx.nome = { vol, gera(SR) → Float32Array ou [E, D], max: cópias juntas (4), varia: 0.04 (afinação ao acaso) }
+   SONS CONTÍNUOS:   KA.SOM.lacos.nome = { vol, gera(SR) } (o vetor precisa emendar sem clique)
+   ========================================================= */
 (function (root) {
   const KA = root.KA = root.KA || {}, SOM = KA.SOM = KA.SOM || {}; for (const k of ['sfx', 'lacos', 'musicas']) SOM[k] = SOM[k] || {};
   const SR = 32000, PI = Math.PI, TAU = PI * 2;                       // 32 kHz: a taxa do chip de som do SNES
@@ -22,8 +141,8 @@
   }
   const eq = (d, L) => { for (const [t, f, q, g] of L) bq(d, t, f, q, g); return d; };
   // passa-baixa que se move no tempo: fc(t) em Hz; 2 ou 4 polos
-  function varre(d, fc, q = 0.7, pol = 2) {
-    for (let v = 0; v < pol / 2; v++) { let a = 0, b = 0, a1 = 0, a2 = 0, a3 = 0; const k = 1 / q; for (let n = 0; n < d.length; n++) { if (!(n & 15)) { const g = Math.tan(PI * lim(fc(n / SR), 20, SR * 0.45) / SR); a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; } const v3 = d[n] - b, v1 = a1 * a + a2 * v3, v2 = b + a2 * a + a3 * v3; a = 2 * v1 - a; b = 2 * v2 - b; d[n] = v2; } } return d;
+  function varre(d, fc, q = 0.7, pol = 2, ate = 1e9) {
+    for (let v = 0; v < pol / 2; v++) { let a = 0, b = 0, a1 = 0, a2 = 0, a3 = 0; const k = 1 / q; for (let n = 0; n < d.length; n++) { if (!(n & 15) && n < ate) { const g = Math.tan(PI * lim(fc(n / SR), 20, SR * 0.45) / SR); a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; } const v3 = d[n] - b, v1 = a1 * a + a2 * v3, v2 = b + a2 * a + a3 * v3; a = 2 * v1 - a; b = 2 * v2 - b; d[n] = v2; } } return d;
   }
   // soma senoides que morrem: [frequência, amplitude, t60 em s, início em s, fase]
   function modos(d, L) { for (const [f, a, t, i0 = 0, fa = 0] of L) { if (!(f > 0) || f > SR * 0.47) continue; const w = TAU * f / SR, r = Math.pow(10, -3 / (t * SR)), c = 2 * r * Math.cos(w), r2 = r * r, n0 = Math.round(i0 * SR), n1 = Math.min(d.length, n0 + Math.round(t * 1.25 * SR)); let y1 = a * Math.sin(fa), y2 = a * Math.sin(fa - w) / r; for (let n = n0; n < n1; n++) { d[n] += y1; const y = c * y1 - r2 * y2; y2 = y1; y1 = y; } } return d; }
@@ -56,27 +175,28 @@
       const ph = n => inc * (n - n0) + fa + (w ? w * (Math.sin(c1 * n + f1) + 0.7 * Math.sin(c2 * n + f1 * 2.3)) : 0) + (B ? B * Math.exp(-(n - n0) / tb) : 0) + 64; let p0 = ph(n0);
       for (let n = n0; n < L; n += 16) { const p1 = ph(n + 16), st = (p1 - p0) / 16, fim = Math.min(L, n + 16); let p = p0; for (let i = n; i < fim; i++) { const q = (p - Math.floor(p)) * 2048, k = q | 0; let s = (T[k] + (T[k + 1] - T[k]) * (q - k)) * a; if (i - n0 < at) { const e = (i - n0) / at; s *= e * e * (3 - 2 * e); } d[i] += s; p += st; } p0 = p1; }
     });
-    if (o.meio) o.meio(d, fr, pre); if (o.fc) varre(d, o.fc, o.q || 0.7, o.pol || 2);
-    if (o.ar) { const r = rnd(o.ar.s || 9), B = new Float32Array(N), q = new Float32Array(L), A = o.ar; for (let i = 0; i < N; i++) B[i] = r(); for (let i = 0; i < L; i++) q[i] = B[(i - pre + 8 * N) % N]; bq(q, 'bp', A.f, A.q || 1); for (let i = 0; i < L; i++) { const t = i / SR; d[i] += q[i] * A.a * (1 + (A.c || 0) * Math.exp(-t / 0.028)) * Math.min(1, t / 0.006); } }
-    if (o.eq) eq(d, o.eq); if (o.env) for (let i = 0; i < L; i++) d[i] *= o.env(i / SR); return { d, a: pre, b: L, r: Mi(fr) };
+    if (o.meio) o.meio(d, fr, pre); if (o.fc) varre(d, o.fc, o.q || 0.7, o.pol || 2, pre);
+    if (o.ar) { const r = rnd(o.ar.s || 9), B = new Float32Array(N), q = new Float32Array(L), A = o.ar; for (let i = 0; i < N; i++) B[i] = r(); for (let i = 0, j = (8 * N - pre) % N; i < L; i++) { q[i] = B[j]; if (++j === N) j = 0; } bq(q, 'bp', A.f, A.q || 1); let e = (A.c || 0) * A.a; const ke = Math.exp(-1 / (0.028 * SR)); for (let i = 0; i < L; i++) { d[i] += q[i] * (A.a + e) * (i < 192 ? i / 192 : 1); e = i < pre ? e * ke : 0; } }
+    if (o.eq) eq(d, o.eq); if (o.env) { let e0 = o.env(0); for (let n = 0; n < L; n += 16) { const e1 = n < pre ? o.env((n + 16) / SR) : e0, fim = Math.min(L, n + 16); for (let i = n; i < fim; i++) d[i] *= e0 + (e1 - e0) * (i - n) / 16; e0 = e1; } } return { d, a: pre, b: L, r: Mi(fr) };
   }
   // transformada rápida (só para as amostras de conjunto: cordas, coro, tapete)
   const GIRO = {};
   function fft(re, im) {
-    const n = re.length; let T = GIRO[n]; if (!T) { T = GIRO[n] = new Float64Array(n); for (let i = 0; i < n / 2; i++) { T[2 * i] = Math.cos(TAU * i / n); T[2 * i + 1] = Math.sin(TAU * i / n); } }
+    const n = re.length; let T = GIRO[n]; if (!T) { T = GIRO[n] = new Float32Array(n); for (let i = 0; i < n / 2; i++) { T[2 * i] = Math.cos(TAU * i / n); T[2 * i + 1] = Math.sin(TAU * i / n); } }
     for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
-    for (let l = 2; l <= n; l <<= 1) { const h = l >> 1, p = 2 * n / l; for (let i = 0; i < n; i += l) for (let k = 0, q = 0; k < h; k++, q += p) { const r = T[q], m = T[q + 1], a = i + k, b = a + h, x = re[b] * r - im[b] * m, y = re[b] * m + im[b] * r; re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y; } }
+    for (let i = 0; i < n; i += 2) { const x = re[i + 1], y = im[i + 1]; re[i + 1] = re[i] - x; im[i + 1] = im[i] - y; re[i] += x; im[i] += y; }
+    for (let l = 4; l <= n; l <<= 1) { const h = l >> 1, p = 2 * n / l; for (let i = 0; i < n; i += l) for (let k = 0, q = 0; k < h; k++, q += p) { const r = T[q], m = T[q + 1], a = i + k, b = a + h, x = re[b] * r - im[b] * m, y = re[b] * m + im[b] * r; re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y; } }
   }
   /* Conjunto em ESTÉREO com laço perfeito (um segundo): cada harmônico vira uma faixa estreita de
      frequências vizinhas, como vinte músicos quase afinados. larg = largura em cents */
   const CIRC = new Float64Array(2048); for (let i = 0; i < 2048; i++) CIRC[i] = Math.sin(TAU * i / 2048);
   function conjunto(f, h, larg, sem = 1, lider = 0.55) {
-    const N = 32768, re = new Float64Array(N), im = new Float64Array(N), hz = SR / N, r = rnd(sem), c1 = Math.max(1, Math.round(f / hz)), fr = c1 * hz, K = Math.floor(SR * 0.44 / fr), lb = Math.pow(2, larg / 1200) - 1, bota = (b, g, mono) => { const p = (r() * 1024 + 1024) & 2047, q = mono ? p : (r() * 1024 + 1024) & 2047, cp = CIRC[(p + 512) & 2047] * g, sp = CIRC[p] * g, cq = CIRC[(q + 512) & 2047] * g, sq = CIRC[q] * g; re[b] += cp - sq; im[b] += sp + cq; re[N - b] += cp + sq; im[N - b] += cq - sp; };
+    const N = 32768, re = new Float32Array(N), im = new Float32Array(N), hz = SR / N, r = rnd(sem), c1 = Math.max(1, Math.round(f / hz)), fr = c1 * hz, K = Math.floor(SR * 0.44 / fr), lb = Math.pow(2, larg / 1200) - 1, bota = (b, g, mono) => { const p = (r() * 1024 + 1024) & 2047, q = mono ? p : (r() * 1024 + 1024) & 2047, cp = CIRC[(p + 512) & 2047] * g, sp = CIRC[p] * g, cq = CIRC[(q + 512) & 2047] * g, sq = CIRC[q] * g; re[b] += cp - sq; im[b] += sp + cq; re[N - b] += cp + sq; im[N - b] += cq - sp; };
     for (let k = 1; k <= K; k++) {
       const A = h(k, k * fr); if (A < 2e-4) continue; const c = k * c1, bw = Math.max(0.8, lb * c), M = Math.min(Math.ceil(2.4 * bw), N / 2 - 1 - c, c - 1), mono = k * fr < 180; let s = 0; for (let x = 1; x <= M; x++) { const y = x / bw; s += 2 * Math.exp(-2 * y * y); }
       const G = A * Math.sqrt((1 - lider) / (s || 1)); bota(c, A * Math.sqrt(lider), k < 3); for (let x = 1; x <= M; x++) { const y = x / bw, g = G * Math.exp(-y * y); bota(c - x, g, mono); bota(c + x, g, mono); }
     }
-    fft(re, im); return { d: Float32Array.from(re), e: Float32Array.from(im), a: 0, b: N, r: Mi(fr), solto: true };
+    fft(re, im); return { d: re, e: im, a: 0, b: N, r: Mi(fr), solto: true };
   }
   /* Corda dedilhada (Karplus-Strong afinado): pos = onde a palheta toca (0..0.5), inc = quanto os agudos
      já nascem fracos, s = quanto somem depois (0..0.5), t = duração do fundamental (t60) */
@@ -154,7 +274,7 @@
   def('sinos', ESC(70, 105, 7), { r: 0.9, solto: true, corte: 1, centro: 84 }, lamina([[1, 1, 1], [2.76, 0.42, 0.55], [5.4, 0.22, 0.3], [8.9, 0.1, 0.15]], 3, 6000, 1.6));
   // ---- efeitos orquestrais ----
   def('golpe', ESC(43, 78, 5), { r: 0.5, solto: true, corte: 1, centro: 60 }, f => {
-    const T = tabela(k => 1 / k, f * 2, 24), T2 = tabela(k => 1 / k, f, 60), d = novo(1), r = rnd(1); [[0.5, 0.8], [1, 1], [1.5, 0.5], [2, 0.9], [3, 0.3], [4, 0.45]].forEach(([x, a]) => { for (let j = 0; j < 2; j++) { const tb = x < 2 ? T2 : T, inc = f * x * Math.pow(2, (j ? 7 : -6) * (1 + r() * 0.4) / 1200) / SR * 2048; let p = Math.abs(r()) * 2047; for (let n = 0; n < 22000; n++) { const k = p | 0; d[n] += (tb[k] + (tb[k + 1] - tb[k]) * (p - k)) * a; p += inc; if (p >= 2048) p -= 2048; } } });
+    const T = tabela(k => 1 / k, f * 2, 24), T2 = tabela(k => 1 / k, f, 60), d = novo(1), r = rnd(1); [[0.5, 0.8, 1], [1, 1, 2], [1.5, 0.6, 1], [2, 0.9, 2], [3, 0.35, 1], [4, 0.55, 1]].forEach(([x, a, nj]) => { for (let j = 0; j < nj; j++) { const tb = x < 2 ? T2 : T, inc = f * x * Math.pow(2, (j ? 7 : -6) * (1 + r() * 0.4) / 1200) / SR * 2048; let p = Math.abs(r()) * 2047; for (let n = 0; n < 20000; n++) { const k = p | 0; d[n] += (tb[k] + (tb[k + 1] - tb[k]) * (p - k)) * a; p += inc; if (p >= 2048) p -= 2048; } } });
     varre(d, t => 900 + 6800 * Math.exp(-t / 0.13), 0.8, 2); const m = picoDe(d); chia(d, m * 0.5, 0.16, 6); tombo(d, 150, Math.max(55, f * 0.25), 0.03, m * 0.9, 0.4); for (let n = 0; n < d.length; n++) { const t = n / SR; d[n] *= Math.min(1, t / 0.004) * (Math.exp(-t / 0.13) * 0.85 + Math.exp(-t / 0.36) * 0.3) * lim((0.68 - t) / 0.2, 0, 1); }
     bq(d, 'hp', 45); const e = d.slice(), sala = (x, L) => { for (const [q, a] of L) { const o = Math.round(q * SR); for (let n = x.length - 1; n >= o; n--) x[n] += x[n - o] * a; } return some(x, 0.3); }; return [sala(d, [[0.031, 0.34], [0.057, 0.26], [0.093, 0.2], [0.141, 0.15]]), sala(e, [[0.026, 0.32], [0.064, 0.28], [0.101, 0.2], [0.153, 0.14]])];
   });
@@ -271,7 +391,7 @@
   // cifra → { r (0..11), bx (baixo), iv (notas), ok (notas longas permitidas), b9, s }
   function acorde(s) {
     const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(s.replace('6/9', '69')); if (!m) return null; let q = m[2].replace(/[(),\s]/g, ''); if (SIN[q] !== undefined) q = SIN[q]; const iv = TIPO[q]; if (!iv) return null; const r = md(altura(m[1]).n, 12), S = new Set(iv.map(x => x % 12)), ad = (...a) => a.forEach(x => S.add(x));
-    if (S.size < 3) ad(2, 3, 4, 5, 9, 10); else if (S.has(4) && S.has(10)) { if (!S.has(1) && !S.has(3)) ad(2); if (!S.has(8)) ad(9); } else if (S.has(4)) ad(2, 9, 11); else if (S.has(3) && S.has(6)) ad(2, 5, 8); else if (S.has(3)) ad(2, 5, 9, 10); else ad(2, 9);
+    if (S.size < 3) ad(1, 2, 3, 4, 5, 6, 8, 9, 10, 11); else if (S.has(4) && S.has(10)) { if (!S.has(1) && !S.has(3)) ad(2); if (!S.has(8)) ad(9); } else if (S.has(4)) ad(2, 9, 11); else if (S.has(3) && S.has(6)) ad(2, 5, 8); else if (S.has(3)) ad(2, 5, 9, 10); else ad(2, 9);
     return { r, bx: m[3] ? md(altura(m[3]).n, 12) : r, iv, ok: [...S], b9: S.has(1) || S.has(3) && S.has(4), s };
   }
   // corta o texto em compassos e desfaz % (repete o anterior) e *n (n vezes no total)
@@ -373,7 +493,7 @@
      Caminho: nota → envelope → posição (pan) → música → abafador do duck → mesa → filtro de 32 kHz
      → limitador suave → saída. O eco de cada música fica na própria música e some junto com ela.
      ========================================================= */
-  let cx = null, G = null, bufs = null, atual = null, vivos = [], fxs = [], lacos = new Set(), pedido = null, guardada = null, abaixo = 1, adiante = 0.16, antes = 0, parado = false, avisos = new Set();
+  let cx = null, G = null, bufs = null, atual = null, vivos = [], fxs = [], lacos = new Set(), pedido = null, guardada = null, abaixo = 1, adiante = 0.16, antes = 0, parado = false, avisos = new Set(), esperam = [];
   const A = KA.audio = KA.audio || {}, MAXV = 64, MAXFX = 22, quieto = p => { if (p && p.catch) p.catch(() => {}); };
   const avisa = s => { if (avisos.has(s)) return; avisos.add(s); if (typeof console !== 'undefined' && !root.KA_TEST) console.warn('som: ' + s); };
   const forca = v => Math.pow(lim(v, 0, 1.5), 1.4);                    // controle de volume 0..1 → ganho
@@ -386,12 +506,12 @@
     cx = c; bufs = new Map(); const sai = no(A.muted ? 0 : 1, cx.destination), limi = cx.createWaveShaper(); limi.curve = CURVA; limi.connect(sai);
     const pre = no(0.5, limi), lp = filtro('lowpass', 13500, -3, pre), mesa = filtro('highpass', 27, -3, lp); G = { sai, mesa }; G.duck = no(abaixo, mesa); G.mus = no(forca(A.vol.music), G.duck); G.fx = no(forca(A.vol.sfx), mesa); antes = cx.currentTime; adiante = 0.16; return cx;
   }
-  function fecha() { for (const T of vivos) T.fim(); for (const v of fxs) solta(v); for (const l of lacos) l._fim(); if (G) for (const k in G) try { G[k].disconnect(); } catch (e) { /* já solto */ } cx = G = bufs = atual = pedido = guardada = null; vivos = []; fxs = []; lacos.clear(); A.playing = null; A.ready = false; abaixo = 1; parado = false; }
+  function fecha() { for (const T of vivos) T.fim(); for (const v of fxs) solta(v); for (const l of lacos) l._fim(); if (G) for (const k in G) try { G[k].disconnect(); } catch (e) { /* já solto */ } cx = G = bufs = atual = pedido = guardada = null; vivos = []; fxs = []; esperam = []; lacos.clear(); A.playing = null; A.ready = false; abaixo = 1; parado = false; }
   // amostra → AudioBuffer (gerada na hora em que é pedida pela primeira vez)
   function monta(k, d, e) { const n = d.length, b = cx.createBuffer(e ? 2 : 1, n, SR); b.getChannelData(0).set(d); if (e) b.getChannelData(1).set(e.length === n ? e : e.subarray(0, n)); bufs.set(k, b); return b; }
   function buf(n, i) { const k = n + '/' + i; let q = bufs.get(k); if (!q) { const z = zona(n, i); q = { z, b: monta(k + '*', z.d, z.e) }; bufs.set(k, q); if (!root.KA_TEST) z.d = z.e = null, prontas.delete(k); } return q; }
   function solta(v) { try { v.s.stop(); } catch (e) { /* já parou */ } v.s.disconnect(); v.g.disconnect(); if (v.x) v.x.disconnect(); }
-  function mata(v, t, r = 0.02) { if (v.fim <= t) return; if (v.ta < t) v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, r / 4); v.fim = t + r * 1.8; v.s.stop(v.fim); }
+  function mata(v, t, r = 0.02) { if (v.fim <= t) return; const g = v.g.gain; g.cancelScheduledValues(t); if (t <= v.ta) g.setValueAtTime(v.ta > v.t ? v.v * lim((t - v.t) / (v.ta - v.t), 0, 1) : 0, t); g.setTargetAtTime(0, t, r / 4); v.fim = t + r * 1.8; v.s.stop(v.fim); }
   const limpa = (L, t, f) => { let j = 0; for (let i = 0; i < L.length; i++) { const v = L[i]; if (v.fim < t - 0.04) f(v); else L[j++] = v; } L.length = j; };
 
   class Tocador {
@@ -430,9 +550,9 @@
       if (e.s) { R.setValueAtTime(rt(e.n - e.s), t); R.exponentialRampToValueAtTime(hz, t + 0.075); }
       if (e.g) { let x = hz; for (const [d, n, w] of e.g) { const a = t + d * sp, b = a + (w ? w * sp : q.porta); R.setValueAtTime(x, a); x = rt(n); R.exponentialRampToValueAtTime(x, b); } } if (e.q) { const x = rt(e.g ? e.fim : e.n); R.setValueAtTime(x, t1 - 0.03); R.exponentialRampToValueAtTime(x * 0.62, t1 + 0.24); }
       let x = null; const vb = e.vb ? Math.max(q.vib, 18) : q.vib; if (vb && !pc && (e.vb || seg > 0.3)) { if (!this.lfo) { this.lfo = cx.createOscillator(); this.lfo.frequency.value = 5.7; this.lfo.start(t); } x = cx.createGain(); x.gain.value = 0; const a = t + (e.vb ? 0.07 : 0.17); x.gain.setValueAtTime(0, a); x.gain.linearRampToValueAtTime(rt(e.g ? e.fim : e.n) * vb * 0.000578, a + 0.22); this.lfo.connect(x); x.connect(R); }
-      s.connect(g); g.connect(dest); if (z.solto && z.b) s.start(t, ((e.t * 0.37 + e.n * 0.113) % 1) * (z.b / SR - 0.01)); else s.start(t); if (fim !== t + dura || z.b) s.stop(fim); const v = { s, g, x, fim, ta, v: vol }; this.vz.push(v); return v;
+      s.connect(g); g.connect(dest); if (z.solto && z.b) s.start(t, ((e.t * 0.37 + e.n * 0.113) % 1) * (z.b / SR - 0.01)); else s.start(t); if (fim !== t + dura || z.b) s.stop(fim); const v = { s, g, x, fim, t, ta, v: vol }; this.vz.push(v); return v;
     }
-    some(f) { if (this.morre < Infinity) return; const now = cx.currentTime; f = Math.max(0.012, f); if (this.t0 < 0) { this.morre = now; return; } this.sai.gain.cancelScheduledValues(now); this.sai.gain.setTargetAtTime(0, now, f / 4); this.morre = now + f * 1.3; }
+    some(f) { if (this.morre < Infinity) return; const now = cx.currentTime; f = Math.max(0.012, f); if (this.t0 < 0) { this.morre = now; return; } const S = this.sai.gain; S.cancelScheduledValues(now); S.setValueAtTime(this.m.vol * (this.fade ? lim((now - this.t0) / this.fade, 0, 1) : 1), now); S.setTargetAtTime(0, now, f / 4); this.morre = now + f * 1.3; }
     fim() { for (const v of this.vz) solta(v); this.vz.length = 0; if (this.lfo) { try { this.lfo.stop(); } catch (e) { /* já parou */ } this.lfo.disconnect(); this.lfo = null; } for (const n of this.nos) n.disconnect(); this.ca = []; }
   }
 
@@ -457,6 +577,10 @@
     let p = 0; if (m.interrompe && era && !era.m.interrompe && era.t0 >= 0) { const g = era.gr0 + (cx.currentTime - era.t0) / era.sp - era.des; guardada = { nome: era.nome, p: Math.max(0, Math.floor(g / era.m.bar) * era.m.bar) }; } else if (guardada && guardada.nome === name && era && era.m.interrompe && !o.restart) { p = Math.min(guardada.p, m.len - m.bar); guardada = null; } else if (!m.interrompe) guardada = null;
     atual = new Tocador(m, Math.max(0, p), num(o.fade, 0)); vivos.push(atual);
   }
+  function efeito(name, o) {
+    const D = SOM.sfx[name], t = cx.currentTime; if (!D) { avisa('efeito sem gravação: ' + name); return; } let n = 0, velha = null; for (const v of fxs) if (v.nome === name && v.fim > t) { n++; if (!velha || v.t < velha.t) velha = v; if (t - v.t < 0.016) return; } if (n >= (D.max || 4)) mata(velha, t, 0.012); else if (fxs.length >= MAXFX) mata(fxs.reduce((a, b) => (b.fim < a.fim ? b : a)), t, 0.012);
+    let b; try { b = bufDe('sfx', name); } catch (e) { avisa('efeito ' + name + ': ' + e.message); return; } const s = cx.createBufferSource(), g = cx.createGain(), r = lim(num(o.rate, 1) * (D.varia ? 1 + (((t * 977) % 1) - 0.5) * 2 * D.varia : 1), 0.1, 8), pan = lim(num(o.pan, 0), -1, 1); s.buffer = b; s.playbackRate.value = r; g.gain.value = (D.vol === undefined ? 0.5 : D.vol) * lim(num(o.vol, 1), 0, 3); s.connect(g); let x = null; if (pan) { x = lado(pan, G.fx); g.connect(x); } else g.connect(G.fx); s.start(t); fxs.push({ s, g, x, nome: name, t, ta: t, v: 1, fim: t + b.duration / r + 0.01 });
+  }
   const snd = KA.snd = {
     SR, I, P, solo: null, calado: false, abre, fecha, zona, zonaDe, altura, acorde, musica: compila, tocando: () => atual,
     // tarefas(nome): lista de funções curtas (1 a 8 ms) que deixam a música pronta; dá para somar ao preload() de uma cena
@@ -472,8 +596,7 @@
     play(name, o) { o = o || {}; if (this.log) this.log.push('m:' + name); if (!cx) { A.playing = name; pedido = [name, o]; return; } if (A.playing === name && atual && atual.nome === name && !o.restart) return; A.playing = name; inicia(name, o); },
     stop(fade = 0.1) { A.playing = null; pedido = null; guardada = null; atual = null; if (cx) for (const T of vivos) T.some(num(fade, 0.1)); },
     sfx(name, o) {
-      if (this.log) this.log.push(name); if (!cx || cx.state !== 'running' || parado) return; o = o || {}; const D = SOM.sfx[name], t = cx.currentTime; if (!D) { avisa('efeito sem gravação: ' + name); return; } let n = 0, velha = null; for (const v of fxs) if (v.nome === name && v.fim > t) { n++; if (!velha || v.t < velha.t) velha = v; if (t - v.t < 0.016) return; } if (n >= (D.max || 4)) mata(velha, t, 0.012); else if (fxs.length >= MAXFX) mata(fxs.reduce((a, b) => (b.fim < a.fim ? b : a)), t, 0.012);
-      let b; try { b = bufDe('sfx', name); } catch (e) { avisa('efeito ' + name + ': ' + e.message); return; } const s = cx.createBufferSource(), g = cx.createGain(), r = lim(num(o.rate, 1) * (D.varia ? 1 + (((t * 977) % 1) - 0.5) * 2 * D.varia : 1), 0.1, 8), pan = lim(num(o.pan, 0), -1, 1); s.buffer = b; s.playbackRate.value = r; g.gain.value = (D.vol === undefined ? 0.5 : D.vol) * lim(num(o.vol, 1), 0, 3); s.connect(g); let x = null; if (pan) { x = lado(pan, G.fx); g.connect(x); } else g.connect(G.fx); s.start(t); fxs.push({ s, g, x, nome: name, t, ta: t, v: 1, fim: t + b.duration / r + 0.01 });
+      if (this.log) this.log.push(name); if (!cx || parado) return; if (cx.state !== 'running') { esperam.push([name, o, agora()]); if (esperam.length > 4) esperam.shift(); return; } efeito(name, o || {});
     },
     loop(name, o) { const l = new Laco(name, o || {}); lacos.add(l); if (cx) l._abre(); return l; },
     tempo(k) { if (atual) atual.tempo(num(k, 1)); },
@@ -483,7 +606,7 @@
     suspend() { parado = true; if (cx) quieto(cx.suspend()); }, resume() { parado = false; if (cx) quieto(cx.resume()); },
     update() {
       if (!cx) return; A.ready = cx.state === 'running'; if (atual && atual.fila.length) { const t = agora(); do { const z = atual.fila.shift(); buf(z[0], z[1]); } while (atual.fila.length && agora() - t < 3); }      // no máximo ~3 ms de amostras por quadro
-      if (cx.state !== 'running') return; const now = cx.currentTime, vao = now - antes; antes = now; adiante = lim(Math.max(adiante * 0.997, vao * 2.2 + 0.1), 0.16, 0.9);
+      if (cx.state !== 'running') return; if (esperam.length) { const L = esperam; esperam = []; for (const [n, o, t] of L) if (agora() - t < 350) efeito(n, o || {}); } const now = cx.currentTime, vao = now - antes; antes = now; adiante = lim(Math.max(adiante * 0.997, vao * 2.2 + 0.1), 0.16, 0.9);
       for (const T of vivos) { T.agenda(now); if (now >= T.morre || now >= T.acaba) { T.fim(); T.foi = true; if (atual === T) { atual = null; A.playing = null; } } } if (vivos.some(T => T.foi)) vivos = vivos.filter(T => !T.foi);
       limpa(fxs, now, solta); for (const l of lacos) { if (!l.vivo && l.s && now > l.fim + 0.05) { l._fim(); lacos.delete(l); } else if (l.vivo) l._atualiza(now); }
     },

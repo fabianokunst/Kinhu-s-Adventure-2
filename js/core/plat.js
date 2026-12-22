@@ -156,7 +156,7 @@
     }
     sprite() { if (this.climb && !this.pose) return this.actor.at('climb', this.at, 180); const an = this.actor.anim(this.anim); if (this.anim === 'throw' || this.anim === 'airthrow') return this.actor.get(this.anim, U.clamp((14 - this.throwT) / 14, 0, 0.99), this.face > 0 ? YAW : -YAW); const y = Math.abs(this.yaw) === YAW ? this.yaw : this.anim === 'idle' ? (this.yaw > 14 ? 28 : this.yaw < -14 ? -28 : 0) : this.face > 0 ? YAW : -YAW; return this.actor.at(this.anim, this.at, y, this.extra); }
     draw(g, cam) {
-      for (const s of this.shots) s.draw(g, cam); if (!this.visible) return;
+      for (const s of this.shots) s.draw(g, cam); if (!this.visible) return; KA.ui.heroi = { x: this.x - cam.ix, y: this.y - cam.iy, q: KA.ui.q };
       if (this.dead) { const k = this.deadT; g.sprEx(this.actor.get('hurt', 0, this.face * YAW), this.dx - cam.ix, this.dy - cam.iy, { s: this.ds, rot: this.drot }); return; }
       if (this.inv > 0 && this.hurtT <= 0 && (this.t >> 1) & 1) return;
       const b = this.sprite(), sq = Math.abs(this.sx - 1) + Math.abs(this.sy - 1) > 0.03, x = this.x - cam.ix, y = this.y - cam.iy + 1;

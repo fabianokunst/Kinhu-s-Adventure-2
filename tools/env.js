@@ -37,6 +37,8 @@ function boot(files, o = {}) {
     if (!fs.existsSync(p)) { if (!boot.quiet && !o.all) console.warn('(ainda não existe: ' + f + ')'); continue; }
     vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
   }
+  // recado do coordenador para quem está fazendo a cena (pasta fora do Git; quem leu apaga o arquivo)
+  if (o.scene && !boot.recado) { boot.recado = true; const r = path.join(ROOT, '.claude', 'recados', o.scene + '.txt'); try { console.warn('\n===== RECADO DO COORDENADOR (' + o.scene + ') =====\n' + fs.readFileSync(r, 'utf8').trim() + '\nLido? Apague .claude/recados/' + o.scene + '.txt\n=====\n'); } catch (e) { /* sem recado */ } }
   return global.KA;
 }
 // folha de sprites: junta vários Bmp numa imagem só

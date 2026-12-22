@@ -5,7 +5,7 @@
    de som do Super Nintendo: timbres "amostrados" guardados em
    vetores, envelope, ruído com relógio, filtro que fecha e eco curto.
 
-   KA.SOM.sfx[nome]   = { vol, max, gera(SR) } → Float32Array ou [E, D]
+   KA.SOM.sfx[nome]   = { vol, max, varia, gera(SR) } → Float32Array ou [E, D]
    KA.SOM.lacos[nome] = { vol, gera(SR) }      → vetor que emenda sem clique
 
    COMO LER UMA RECEITA: m é a "mesa" (o vetor final) e cada linha põe
@@ -17,7 +17,7 @@
      sat saturação · k curvatura da queda (0 = reta)
    Nada aqui depende de outro arquivo nem de AudioContext.
    ========================================================= */
-(function (root) {
+(function fabrica(root) {
   const KA = root.KA = root.KA || {}, SOM = KA.SOM = KA.SOM || { sfx: {}, lacos: {}, musicas: {} };
   SOM.sfx = SOM.sfx || {}; SOM.lacos = SOM.lacos || {};
 
@@ -182,7 +182,7 @@
     /* voz sintetizada: pulsos da glote → formantes em série.
        fo [t, 'A', t, 'O'...] vogais · esc tamanho da cabeça (1 = adulto) · ar sopro · vz voz (0 = só sopro)
        rouco 0..1 rouquidão · jit tremor da corda vocal · oq abertura · bri brilho (Hz) · niv 0..1 iguala a força das vogais
-       · pre reforço dos agudos acima de 1,7 kHz (0 = conversa, 3 = berro) */
+       · pre reforço dos agudos acima de 1,7 kHz (0 = conversa, 2 = fala alta, [3, 3] = dois estágios, berro) */
     voz(o) {
       const k = this._ini(o), x = rasc(0, k), F = this._alt(o, k), S = new Float64Array(20), C = new Float64Array(21), G = new Float64Array(6), esc = o.esc || 1, fo = o.fo, P = new Float64Array(11), nz = 2 * Math.exp(-Math.PI * 90 / sr); let pk = 1e-9;
       const coef = (j, f, b) => { const c = -Math.exp(-TAU * b / sr), B = 2 * Math.exp(-Math.PI * b / sr) * Math.cos(TAU * Math.min(f, sr * 0.46) / sr); C[j] = 1 - B - c; C[j + 1] = B; C[j + 2] = c; };
@@ -193,7 +193,7 @@
         for (let j = 0; j < 11; j++) P[j] = A[j] + (B[j] - A[j]) * u; for (let j = 0; j < 5; j++) coef(j * 3, P[j * 2] * esc, P[j * 2 + 1] * (1 + rg * 0.5)); C[19] = nz * Math.cos(TAU * P[10] * esc / sr); C[18] = 1 / (1 - C[19] - C[20]);
         const q = pregas(x, i, Math.min(k, i + 48), F, S, C, G); if (q > pk) pk = q;
       }
-      if (o.pre) { const c = 1 - Math.exp(-TAU * 1700 / sr), g = o.pre; let l = 0; pk = 1e-9; for (let i = 0; i < k; i++) { l += c * (x[i] - l); const v = x[i] += g * (x[i] - l), q = v < 0 ? -v : v; if (q > pk) pk = q; } }
+      if (o.pre) for (const g of [].concat(o.pre)) { const c = 1 - Math.exp(-TAU * 1700 / sr); let l = 0; pk = 1e-9; for (let i = 0; i < k; i++) { l += c * (x[i] - l); const v = x[i] += g * (x[i] - l), q = v < 0 ? -v : v; if (q > pk) pk = q; } }
       if (o.niv) { // blocos de 12 ms puxados para a mesma força, com passagem suave entre eles
         const W = Math.round(0.012 * sr), N = Math.ceil(k / W), g = new Float64Array(N + 2); let mx = 1e-9; for (let b = 0; b < N; b++) { let q = 0; const e = Math.min(k, (b + 1) * W); for (let i = b * W; i < e; i++) q += x[i] * x[i]; g[b] = Math.sqrt(q / Math.max(1, e - b * W)); if (g[b] > mx) mx = g[b]; }
         for (let b = 0; b < N; b++) g[b] = Math.pow(mx / Math.max(g[b], mx * 0.05), o.niv); g[N] = g[N + 1] = g[N - 1]; pk = 1e-9; for (let i = 0; i < k; i++) { const h = Math.max(0, i / W - 0.5), b = h | 0, v = x[i] *= g[b] + (g[b + 1] - g[b]) * (h - b), q = v < 0 ? -v : v; if (q > pk) pk = q; }
@@ -240,9 +240,14 @@
     const g = (o.pico || 0.9) / pk; for (const x of L) for (let i = 0; i < n; i++) x[i] *= g; return m.D ? [m.E, m.D] : m.E;
   }
   function faz(SR, nome, dur, fn, o, circ) { sr = SR || 32000; base(); let h = 7; for (let i = 0; i < nome.length; i++) h = (Math.imul(h, 31) + nome.charCodeAt(i)) | 0; sem = h; const m = new Mesa(dur, o.st, circ); fn(m); return acaba(m, o); }
+  // sons que o ajudante (seção 12) já deixou prontos: são entregues uma vez e esquecidos, para não ocupar memória em dobro
+  const PRONTO = new Map(), FEITO = new Set();
+  const pega = (ch, SR, f) => { const v = PRONTO.get(ch); PRONTO.delete(ch); FEITO.add(ch); return v && SR === 32000 ? v : f(); };
+  // o que se repete muito muda um tiquinho de altura a cada toque (0.05 = até 5% para cima ou para baixo), para não virar metralhadora
+  const VARIA = { type: 0.045, step: 0.09, land: 0.06, throw: 0.05, catch: 0.05, tac: 0.06, bump: 0.05, climb: 0.06, swim: 0.07, splash: 0.05, eat: 0.05, box: 0.06, break: 0.06, stomp: 0.03, hit: 0.06, kill: 0.04, shoot: 0.03, zap: 0.05, explode: 0.07, bark: 0.05, whine: 0.04, pigeon: 0.07, paper: 0.08, glass: 0.05, metal: 0.05, hole: 0.06, coffee: 0.05, polyhit: 0.05, sizzle: 0.05, fireworks: 0.08, groan: 0.05, whoosh: 0.04 };
   // som(nome, volume, duração, receita, { st: estéreo, max: cópias ao mesmo tempo, sai: fim suave })
-  const som = (nome, vol, dur, fn, o = {}) => { SOM.sfx[nome] = { vol, max: o.max || 3, gera(SR) { return faz(SR, nome, dur, fn, o, false); } }; };
-  const laco = (nome, vol, dur, fn, o = {}) => { SOM.lacos[nome] = { vol, gera(SR) { return faz(SR, nome, dur, fn, o, true); } }; };
+  const som = (nome, vol, dur, fn, o = {}) => { SOM.sfx[nome] = { vol, max: o.max || 3, varia: VARIA[nome] || 0, gera(SR) { return pega('sfx:' + nome, SR, () => faz(SR, nome, dur, fn, o, false)); } }; };
+  const laco = (nome, vol, dur, fn, o = {}) => { SOM.lacos[nome] = { vol, gera(SR) { return pega('lacos:' + nome, SR, () => faz(SR, nome, dur, fn, o, true)); } }; };
 
   /* =========================================================
      2. TIMBRES QUE SE REPETEM (n = nota MIDI, 60 = dó central)
@@ -263,18 +268,18 @@
   /* =========================================================
      3. INTERFACE
      ========================================================= */
-  som('move', 0.4, 0.08, m => { m.osc({ f: [0, 1500, 0.012, 1175, 0.08, 1165], w: 'tri', a: [0, 0, 0.0015, 1, 0.075, 0], k: 5 }); m.osc({ f: 2350, a: [0, 0, 0.001, 1, 0.03, 0], v: 0.2 }); m.ruido({ a: [0, 0, 0.0005, 1, 0.007, 0], hp: 3000, v: 0.1 }); }, { max: 2 });
+  som('move', 0.57, 0.08, m => { m.osc({ f: [0, 1500, 0.012, 1175, 0.08, 1165], w: 'tri', a: [0, 0, 0.0015, 1, 0.075, 0], k: 5 }); m.osc({ f: 2350, a: [0, 0, 0.001, 1, 0.03, 0], v: 0.2 }); m.ruido({ a: [0, 0, 0.0005, 1, 0.007, 0], hp: 3000, v: 0.1 }); }, { max: 2 });
   som('ok', 0.44, 0.46, m => { pulso(m, 0, 86, 0.5, 0.07, -0.25); pulso(m, 0.055, 93, 0.5, 0.17, 0.25); sino(m, 0.055, 93, 0.4, 0.32); sino(m, 0.055, 90, 0.22, 0.3, 0.3); m.eco(0.09, 0.3, 0.2, 3600); }, { st: 1, max: 2 });
-  som('back', 0.33, 0.2, m => { tecla(m, 0, 81, 0.7, 0.08); tecla(m, 0.055, 74, 0.85, 0.14); }, { max: 2 });
+  som('back', 0.37, 0.2, m => { tecla(m, 0, 81, 0.7, 0.08); tecla(m, 0.055, 74, 0.85, 0.14); }, { max: 2 });
   som('pause', 0.48, 0.52, m => { for (const [t, n, v, d] of [[0, 86, 0.6, 0.08], [0.07, 86, 0.6, 0.08], [0.17, 81, 0.75, 0.2]]) { pulso(m, t, n, v * 0.55, d); sino(m, t, n, v * 0.55, d * 1.3); } m.eco(0.1, 0.32, 0.26, 2800); }, { st: 1, max: 1 });
   // voz de teclado dos diálogos: uma sílaba arredondada (toca 15 vezes por segundo)
-  som('type', 0.35, 0.052, m => { m.osc({ f: [0, 380, 0.014, 445, 0.052, 415], w: 'tri', a: [0, 0, 0.007, 1, 0.022, 0.85, 0.052, 0], k: 1.4 }); m.osc({ f: [0, 380, 0.014, 445, 0.052, 415], w: 'p25', a: [0, 0, 0.007, 1, 0.045, 0], k: 1.6, bp: 1050, q: 1.6, v: 0.5 }); }, { max: 2, ent: 0.002, sai: 0.008 });
+  som('type', 0.59, 0.052, m => { m.osc({ f: [0, 380, 0.014, 445, 0.052, 415], w: 'tri', a: [0, 0, 0.007, 1, 0.022, 0.85, 0.052, 0], k: 1.4 }); m.osc({ f: [0, 380, 0.014, 445, 0.052, 415], w: 'p25', a: [0, 0, 0.007, 1, 0.045, 0], k: 1.6, bp: 1050, q: 1.6, v: 0.5 }); }, { max: 2, ent: 0.002, sai: 0.008 });
   som('radio', 0.21, 0.27, m => { m.ruido({ a: [0, 0, 0.002, 1, 0.025, 0.5, 0.045, 0], bp: 1900, q: 1.2, clk: 9000, v: 0.9 }); m.osc({ t: 0.045, f: 1245, w: 'quad', a: [0, 0, 0.003, 1, 0.05, 0.8, 0.06, 0], bp: 1700, q: 0.8, v: 0.55 }); m.osc({ t: 0.11, f: 1661, w: 'quad', a: [0, 0, 0.003, 1, 0.07, 0.7, 0.085, 0], bp: 1900, q: 0.8, v: 0.55 }); m.ruido({ t: 0.19, a: [0, 0, 0.004, 1, 0.07, 0], bp: 2300, q: 1, clk: 8000, v: 0.4 }); }, { max: 2 });
   som('save', 0.32, 0.95, m => { [79, 83, 86, 91].forEach((n, i) => sino(m, i * 0.075, n, 0.5 + i * 0.08, i === 3 ? 0.6 : 0.3, [-0.4, 0.3, -0.2, 0.1][i])); m.osc({ t: 0.22, f: nt(79), w: 'tri', a: [0, 0, 0.03, 1, 0.5, 0], v: 0.3 }); m.eco(0.12, 0.35, 0.25, 3200); }, { st: 1, max: 1 });
   som('erro', 0.39, 0.27, m => { for (const t of [0, 0.13]) { m.osc({ t, f: [0, 168, 0.11, 156], w: 'p25', a: [0, 0, 0.004, 1, 0.08, 0.8, 0.11, 0], k: 1.5, lp: 1900, v: 0.7 }); m.osc({ t, f: [0, 238, 0.11, 221], w: 'quad', a: [0, 0, 0.004, 1, 0.08, 0.7, 0.11, 0], k: 1.5, lp: 1500, v: 0.45 }); } }, { max: 1 });
   // carimbo de verdade: mola, pancada na mesa, papel e a mola voltando
   som('stamp', 0.56, 0.42, m => { clique(m, 0, 1900, 0.25); tambor(m, 0.012, 185, 60, 0.18, 1, 2.2); m.ruido({ t: 0.012, a: [0, 0, 0.001, 1, 0.055, 0], lp: [0, 6000, 0.055, 1100], v: 1.1 }); m.modos({ t: 0.012, f: 262, m: [[1, 1, 0.13], [1.93, 0.9, 0.09], [3.17, 0.8, 0.06], [5.4, 0.5, 0.04]], v: 0.75 }); m.ruido({ t: 0.035, a: [0, 0, 0.008, 1, 0.09, 0], bp: 1300, q: 1.4, v: 0.4 }); clique(m, 0.15, 1450, 0.25); m.sat(1.9); m.sala(0.22, 0.2, 2400); }, { max: 2 });
-  som('count', 0.59, 0.05, m => { m.modos({ f: 2280, m: [[1, 1, 0.03], [1.62, 0.55, 0.018], [2.31, 0.4, 0.012]] }); m.osc({ f: 1175, w: 'tri', a: [0, 0, 0.001, 1, 0.035, 0], v: 0.6 }); }, { max: 2 });
+  som('count', 0.93, 0.05, m => { m.modos({ f: 2280, m: [[1, 1, 0.03], [1.62, 0.55, 0.018], [2.31, 0.4, 0.012]] }); m.osc({ f: 1175, w: 'tri', a: [0, 0, 0.001, 1, 0.035, 0], v: 0.6 }); }, { max: 2 });
   // nota do cartão de ponto: acorde de orquestra com prato e brilho
   som('rank', 0.61, 1.5, m => { tambor(m, 0, 140, 73, 0.3, 0.8); prato(m, 0, 0.5, 0.9, 0.3); metais(m, 0, [[50, 0.5], [57, 0.4, -0.3], [62, 0.45, 0.3], [66, 0.42, -0.5], [69, 0.42, 0.5], [74, 0.4]], 0.9, 1.35); m.sat(1.7); [86, 90, 93, 98].forEach((n, i) => sino(m, 0.05 + i * 0.06, n, 0.3, 0.6, i & 1 ? 0.6 : -0.6)); m.eco(0.13, 0.36, 0.24, 2800); }, { st: 1, max: 1, sai: 0.1 });
   som('whoosh', 0.43, 0.42, m => { m.ruido({ a: [0, 0, 0.15, 1, 0.38, 0], k: 2, bp: [0, 260, 0.17, 2300, 0.38, 420], q: 1.7, v: 1, p: -0.7 }); m.ruido({ t: 0.045, a: [0, 0, 0.14, 1, 0.37, 0], k: 2, bp: [0, 320, 0.16, 2900, 0.37, 520], q: 1.7, v: 1, p: 0.7 }); m.ruido({ a: [0, 0, 0.17, 1, 0.36, 0], k: 2, lp: 480, v: 0.8 }); }, { st: 1, max: 2, sai: 0.03 });
@@ -296,8 +301,8 @@
      ========================================================= */
   // pulo: sobe uma oitava e pouco com corpo macio e um sopro de pano
   som('jump', 0.31, 0.21, m => { const f = [0, 300, 0.03, 372, 0.2, 790]; m.osc({ f, w: 'p25', a: [0, 0, 0.004, 1, 0.07, 0.72, 0.2, 0], k: 2, lp: [0, 1500, 0.2, 3300], v: 0.62 }); m.osc({ f, a: [0, 0, 0.004, 1, 0.09, 0.8, 0.2, 0], k: 1.8, v: 0.6 }); m.ruido({ a: [0, 0, 0.008, 1, 0.07, 0], bp: [0, 700, 0.07, 1800], q: 1, v: 0.3 }); }, { max: 2 });
-  som('land', 0.34, 0.12, m => { tambor(m, 0, 210, 84, 0.09, 0.8, 1.8); m.ruido({ a: [0, 0, 0.001, 1, 0.045, 0], lp: 1600, v: 0.9 }); m.modos({ f: 372, m: [[1, 1, 0.06], [1.9, 0.6, 0.04]], v: 0.4 }); m.ruido({ t: 0.014, a: [0, 0, 0.001, 1, 0.02, 0], bp: 2100, q: 0.9, v: 0.6 }); m.sat(1.3); }, { max: 2 });
-  som('step', 0.53, 0.06, m => { m.osc({ f: [0, 210, 0.04, 105], a: [0, 0, 0.002, 1, 0.045, 0], v: 0.7 }); m.ruido({ a: [0, 0, 0.002, 1, 0.03, 0], bp: 950, q: 0.9, v: 0.9 }); m.ruido({ t: 0.014, a: [0, 0, 0.001, 1, 0.014, 0], bp: 2600, q: 1.2, v: 0.28 }); }, { max: 2 });
+  som('land', 0.43, 0.12, m => { tambor(m, 0, 210, 84, 0.09, 0.8, 1.8); m.ruido({ a: [0, 0, 0.001, 1, 0.045, 0], lp: 1600, v: 0.9 }); m.modos({ f: 372, m: [[1, 1, 0.06], [1.9, 0.6, 0.04]], v: 0.4 }); m.ruido({ t: 0.014, a: [0, 0, 0.001, 1, 0.02, 0], bp: 2100, q: 0.9, v: 0.6 }); m.sat(1.3); }, { max: 2 });
+  som('step', 0.8, 0.06, m => { m.osc({ f: [0, 210, 0.04, 105], a: [0, 0, 0.002, 1, 0.045, 0], v: 0.7 }); m.ruido({ a: [0, 0, 0.002, 1, 0.03, 0], bp: 950, q: 0.9, v: 0.9 }); m.ruido({ t: 0.014, a: [0, 0, 0.001, 1, 0.014, 0], bp: 2600, q: 1.2, v: 0.28 }); }, { max: 2 });
   // chinelo girando no ar: sopro picotado que sobe
   som('throw', 0.42, 0.21, m => { m.ruido({ a: [0, 0, 0.03, 1, 0.2, 0], k: 2.2, bp: [0, 800, 0.09, 2900, 0.2, 1500], q: 1.8, trem: [34, 0.75], v: 1.1 }); m.osc({ f: [0, 330, 0.07, 690, 0.18, 520], w: 'tri', a: [0, 0, 0.01, 1, 0.17, 0], k: 2.5, trem: [34, 0.5], v: 0.5 }); }, { max: 3 });
   som('catch', 0.65, 0.11, m => { m.osc({ f: [0, 300, 0.03, 470, 0.1, 500], w: 'tri', a: [0, 0, 0.002, 1, 0.095, 0], k: 4, v: 0.8 }); m.ruido({ a: [0, 0, 0.001, 1, 0.022, 0], bp: 1500, q: 0.9, v: 0.8 }); tambor(m, 0, 190, 110, 0.05, 0.5); }, { max: 2 });
@@ -316,14 +321,14 @@
   som('scream', 0.73, 1.95, m => {
     const f = [0, 178, 0.05, 198, 0.12, 268, 0.2, 335, 0.5, 405, 0.84, 512, 0.95, 556, 0.962, 712, 1, 655, 1.012, 486, 1.1, 398, 1.25, 322, 1.42, 192], a = [0, 0, 0.02, 0.36, 0.075, 0.44, 0.12, 1, 0.3, 0.86, 0.85, 1, 1.1, 0.92, 1.27, 0.66, 1.42, 0];
     const fo = [0, 'n', 0.075, 'n', 0.13, 'G', 0.97, 'G', 1.12, 'O', 1.3, 'O', 1.42, 'u'], r = [0, 0, 0.45, 0.05, 0.8, 0.24, 0.95, 0.5, 1.1, 0.8, 1.42, 1], ar = [0, 0.03, 0.4, 0.06, 0.95, 0.2, 1.42, 0.5];
-    m.voz({ d: 1.42, f, vib: [[0, 5.5, 0.9, 7.2], [0, 0, 0.3, 0.15, 0.93, 1.05, 1.42, 0.7]], a, k: 1.2, fo, esc: 1.1, rouco: r, ar, oq: 0.42, bri: 9000, jit: 0.014, niv: 0.75, pre: 8, sat: 1.9, v: 0.8, p: -0.22 });
-    m.voz({ t: 0.013, d: 1.42, f: f.map((q, i) => (i & 1 ? q * 1.009 : q)), vib: [[0, 5.1, 0.9, 6.6], [0, 0, 0.3, 0.2, 0.93, 1.2, 1.42, 0.9], 0.3], a, k: 1.2, fo, esc: 1.04, rouco: r, ar, oq: 0.46, bri: 7000, jit: 0.02, niv: 0.75, pre: 3, sat: 1.9, v: 0.55, p: 0.4 });
+    m.voz({ d: 1.42, f, vib: [[0, 5.5, 0.9, 7.2], [0, 0, 0.3, 0.15, 0.93, 1.05, 1.42, 0.7]], a, k: 1.2, fo, esc: 1.1, rouco: r, ar, oq: 0.42, bri: 9000, jit: 0.014, niv: 0.75, pre: [3.4, 3.4], sat: 1.9, v: 0.8, p: -0.22 });
+    m.voz({ t: 0.013, d: 1.42, f: f.map((q, i) => (i & 1 ? q * 1.009 : q)), vib: [[0, 5.1, 0.9, 6.6], [0, 0, 0.3, 0.2, 0.93, 1.2, 1.42, 0.9], 0.3], a, k: 1.2, fo, esc: 1.04, rouco: r, ar, oq: 0.46, bri: 7000, jit: 0.02, niv: 0.75, pre: [2, 2], sat: 1.9, v: 0.55, p: 0.4 });
     m.hp(150); m.eco(0.125, 0.4, 0.28, 2800); m.sat(1.25);
   }, { st: 1, max: 1, sai: 0.2 });
   // poder! arpejo que dispara para cima e abre num acorde
   som('power', 0.66, 1.35, m => { [62, 66, 69, 74, 78, 81, 86, 90, 93].forEach((n, i) => { pulso(m, i * 0.045, n, 0.45, 0.09, i & 1 ? 0.35 : -0.35); sino(m, i * 0.045, n + 12, 0.16, 0.2, i & 1 ? -0.4 : 0.4); }); [[74, 0.3], [78, 0.26], [81, 0.26], [86, 0.3]].forEach(([n, v], i) => m.osc({ t: 0.405, f: nt(n), vib: [6, 0.18], w: 'p25', a: [0, 0, 0.01, 1, 0.2, 0.75, 0.6, 0], k: 2.4, lp: [0, 1400, 0.16, 5200, 0.6, 1400], v, p: (i - 1.5) * 0.4 })); m.ruido({ a: [0, 0, 0.4, 1, 0.75, 0], bp: [0, 900, 0.42, 6500, 0.75, 8000], q: 1.4, v: 0.16 }); tambor(m, 0.4, 150, 73, 0.2, 0.5); m.eco(0.11, 0.38, 0.24, 3600); }, { st: 1, max: 1, sai: 0.12 });
   som('slide', 0.32, 0.46, m => { m.ruido({ a: [0, 0, 0.02, 1, 0.14, 0.75, 0.44, 0], k: 2, bp: [0, 2600, 0.44, 850], q: 0.9, onda: [38, 0.55], v: 1 }); m.ruido({ a: [0, 0, 0.02, 1, 0.4, 0], k: 2, lp: 420, v: 0.6 }); m.osc({ f: [0, 1150, 0.1, 900, 0.3, 640], w: 'tri', acaso: [45, 1.4], a: [0, 0, 0.03, 1, 0.3, 0], k: 2, v: 0.1 }); }, { max: 2, sai: 0.03 });
-  som('climb', 0.61, 0.17, m => { [[0, 1, 0.9], [0.07, 1.18, 0.65]].forEach(([t, r, v]) => { m.modos({ t, f: 392 * r, m: [[1, 1, 0.07], [2.71, 0.45, 0.05], [5.1, 0.2, 0.03]], v }); m.ruido({ t, a: [0, 0, 0.001, 1, 0.018, 0], bp: 1300, q: 0.9, v: v * 0.55 }); }); }, { max: 2 });
+  som('climb', 0.92, 0.17, m => { [[0, 1, 0.9], [0.07, 1.18, 0.65]].forEach(([t, r, v]) => { m.modos({ t, f: 392 * r, m: [[1, 1, 0.07], [2.71, 0.45, 0.05], [5.1, 0.2, 0.03]], v }); m.ruido({ t, a: [0, 0, 0.001, 1, 0.018, 0], bp: 1300, q: 0.9, v: v * 0.55 }); }); }, { max: 2 });
   som('splash', 0.68, 0.8, m => { m.ruido({ a: [0, 0, 0.004, 1, 0.09, 0.45, 0.6, 0], k: 3, bp: [0, 900, 0.05, 3200, 0.6, 1500], q: 0.6, v: 1, p: -0.3 }); m.ruido({ t: 0.03, a: [0, 0, 0.02, 1, 0.5, 0], k: 3.4, hp: 2600, onda: [60, 0.8], v: 0.5, p: 0.4 }); tambor(m, 0, 190, 70, 0.16, 0.7); for (let i = 0; i < 11; i++) bolha(m, 0.05 + i * 0.05 + R() * 0.03, entre(420, 1500), entre(0.03, 0.07), 0.3 * (1 - i / 13), entre(-0.8, 0.8)); }, { st: 1, max: 2, sai: 0.06 });
   som('swim', 0.45, 0.3, m => { m.ruido({ a: [0, 0, 0.05, 1, 0.24, 0], k: 2, bp: [0, 380, 0.1, 900, 0.24, 420], q: 1.2, v: 0.8 }); bolha(m, 0.05, 330, 0.07, 0.8); bolha(m, 0.12, 480, 0.06, 0.6); bolha(m, 0.185, 690, 0.05, 0.4); }, { max: 2, sai: 0.03 });
   // NHAC-nhac: duas mordidas crocantes com a boca cheia
@@ -350,7 +355,7 @@
   // porta: trinco, rangidinho e a folha batendo
   som('door', 0.53, 0.46, m => { m.modos({ f: 640, m: [[1, 1, 0.04], [2.4, 0.7, 0.025], [4.1, 0.5, 0.015]], v: 0.6 }); clique(m, 0.022, 1500, 0.35); m.osc({ t: 0.05, f: [0, 300, 0.06, 430, 0.13, 350], w: 'serra', acaso: [70, 1.5], a: [0, 0, 0.03, 1, 0.1, 0.7, 0.14, 0], bp: 1250, q: 2.4, v: 0.26 }); m.ruido({ t: 0.05, a: [0, 0, 0.1, 1, 0.16, 0], lp: 700, v: 0.3 }); tambor(m, 0.195, 180, 72, 0.16, 0.8, 2); m.ruido({ t: 0.195, a: [0, 0, 0.001, 1, 0.055, 0], lp: 2600, v: 0.95 }); m.modos({ t: 0.195, f: 246, m: [[1, 1, 0.12], [1.72, 1, 0.09], [2.9, 0.8, 0.07]], v: 0.75 }); clique(m, 0.225, 1100, 0.35); m.sat(1.5); m.sala(0.2, 0.18, 2200); }, { max: 2 });
   som('locked', 0.52, 0.32, m => { [[0, 1, 1], [0.07, 0.94, 0.75], [0.155, 1.03, 0.95]].forEach(([t, r, v]) => { m.modos({ t, f: 590 * r, m: [[1, 1, 0.06], [1.93, 0.75, 0.045], [3.31, 0.5, 0.03]], v: v * 0.8 }); m.ruido({ t, a: [0, 0, 0.001, 1, 0.02, 0], bp: 1700, q: 0.9, v: v * 0.6 }); tambor(m, t, 175, 112, 0.05, v * 0.6); }); m.sat(1.8); }, { max: 1 });
-  som('switch', 1, 0.12, m => { clique(m, 0, 1650, 0.9); m.osc({ f: [0, 290, 0.03, 190], w: 'tri', a: [0, 0, 0.001, 1, 0.03, 0], v: 0.5 }); clique(m, 0.05, 2350, 0.65); m.modos({ t: 0.05, f: 820, m: [[1, 1, 0.03], [2.2, 0.5, 0.02]], v: 0.4 }); }, { max: 2 });
+  som('switch', 0.64, 0.12, m => { clique(m, 0, 1650, 0.9); m.osc({ f: [0, 290, 0.03, 190], w: 'tri', a: [0, 0, 0.001, 1, 0.03, 0], v: 0.5 }); clique(m, 0.05, 2350, 0.65); m.modos({ t: 0.05, f: 820, m: [[1, 1, 0.03], [2.2, 0.5, 0.02]], v: 0.4 }); m.sat(3); }, { max: 2 });
   // caixa de papelão: oca e surda
   som('box', 0.62, 0.2, m => { tambor(m, 0, 225, 102, 0.12, 0.8); m.ruido({ a: [0, 0, 0.001, 1, 0.05, 0], lp: 1500, v: 0.85 }); m.modos({ f: 172, m: [[1, 1, 0.12], [1.52, 0.7, 0.08], [2.68, 0.45, 0.05]], v: 0.7 }); m.ruido({ t: 0.02, a: [0, 0, 0.004, 1, 0.04, 0], bp: 2700, q: 1, v: 0.22 }); m.sat(1.3); }, { max: 3 });
   som('break', 0.57, 0.55, m => { m.ruido({ a: [0, 0, 0.001, 1, 0.05, 0.5, 0.2, 0], k: 3, clk: [0, 11000, 0.2, 3000], lp: [0, 6500, 0.2, 1300], v: 0.9 }); tambor(m, 0, 210, 62, 0.14, 0.8, 2); for (let i = 0; i < 11; i++) { const t = Math.pow(R(), 1.5) * 0.34, r = entre(480, 1650); m.modos({ t, f: r, m: [[1, 1, 0.04], [2.13, 0.5, 0.025], [3.4, 0.3, 0.015]], v: entre(0.25, 0.6) * (1 - t) }); } m.estalos({ t: 0.03, n: [0, 900, 0.45, 80], a: [0, 0, 0.01, 1, 0.48, 0], k: 2, bp: 2600, q: 0.6, v: 0.8 }); m.sat(1.3); }, { max: 3, sai: 0.03 });
@@ -388,7 +393,7 @@
   som('whine', 0.28, 1.02, m => { const g = [[0, 0.2, [0, 760, 0.07, 990, 0.2, 860], 0.7], [0.27, 0.7, [0, 820, 0.12, 1230, 0.32, 1160, 0.7, 640], 1]]; for (const [t, d, f, v] of g) { const a = [0, 0, d * 0.22, 1, d * 0.55, 0.8, d, 0]; m.osc({ t, f, vib: [7.5, [0, 0.1, d, 0.55]], w: 'tri', a, k: 1.8, v: v * 0.75 }); m.voz({ t, d, f, vib: [7.5, [0, 0.1, d, 0.55]], a, k: 1.8, fo: [0, 'n', d, 'u'], esc: 1.45, ar: 0.12, jit: 0.02, niv: 0.6, v: v * 0.4 }); m.ruido({ t, a, k: 1.8, bp: f, q: 4, v: v * 0.12 }); } m.eco(0.09, 0.25, 0.14, 2200); }, { max: 1, sai: 0.06 });
   // pombo: pru-prruuuu
   som('pigeon', 0.25, 0.78, m => { [[0, 0.14, [0, 330, 0.14, 385], 0], [0.18, 0.44, [0, 365, 0.12, 470, 0.44, 350], 0.75]].forEach(([t, d, f, tr]) => { const a = [0, 0, 0.03, 1, d * 0.7, 0.9, d, 0]; m.osc({ t, f, a, k: 1.5, trem: [27, tr], v: 0.8 }); m.osc({ t, f, w: 'orgao', a, k: 1.5, lp: 900, trem: [27, tr], v: 0.3 }); m.ruido({ t, a, bp: 700, q: 1.4, trem: [27, tr], v: 0.18 }); }); for (let i = 0; i < 3; i++) m.ruido({ t: 0.56 + i * 0.065, a: [0, 0, 0.012, 1, 0.05, 0], bp: 900 + i * 160, q: 0.8, v: 0.4 - i * 0.07 }); }, { max: 2, sai: 0.03 });
-  som('paper', 0.52, 0.36, m => { const a = [0, 0, 0.02, 0.8, 0.09, 0.4, 0.17, 1, 0.34, 0]; m.ruido({ a, k: 2, bp: [0, 2200, 0.17, 4600, 0.34, 2600], q: 0.7, onda: [75, 0.95], v: 0.8 }); m.estalos({ n: [0, 1200, 0.17, 2600, 0.34, 500], a, k: 2, hp: 1700, v: 1 }); m.ruido({ t: 0.12, a: [0, 0, 0.03, 1, 0.12, 0], lp: 600, v: 0.35 }); }, { max: 3, sai: 0.03 });
+  som('paper', 0.62, 0.36, m => { const a = [0, 0, 0.02, 0.8, 0.09, 0.4, 0.17, 1, 0.34, 0]; m.ruido({ a, k: 2, bp: [0, 2200, 0.17, 4600, 0.34, 2600], q: 0.7, onda: [75, 0.95], v: 0.8 }); m.estalos({ n: [0, 1200, 0.17, 2600, 0.34, 500], a, k: 2, hp: 1700, v: 1 }); m.ruido({ t: 0.12, a: [0, 0, 0.03, 1, 0.12, 0], lp: 600, v: 0.35 }); }, { max: 3, sai: 0.03 });
   som('glass', 0.56, 1.05, m => { m.ruido({ a: [0, 0, 0.0008, 1, 0.04, 0], hp: 3000, v: 0.8 }); m.modos({ f: 1460, m: [[1, 1, 0.08], [1.71, 0.8, 0.06], [2.83, 0.7, 0.05]], v: 0.6 }); for (let i = 0; i < 30; i++) { const u = R(), t = u * u * 0.6, f = entre(2100, 7200); m.modos({ t, f, m: [[1, 1, entre(0.06, 0.26)], [1.62, 0.35, 0.07]], v: entre(0.2, 0.6) * (1 - t), p: entre(-0.9, 0.9) }); } m.estalos({ t: 0.02, n: [0, 1500, 0.6, 100], a: [0, 0, 0.01, 1, 0.65, 0], k: 2, hp: 4200, v: 0.55, p: 0.3 }); }, { st: 1, max: 2, sai: 0.08 });
   // chapa de ferro: CLANG
   som('metal', 0.49, 1.05, m => { const M = [[1, 0.8, 0.9], [2.32, 0.9, 0.75], [3.41, 0.7, 0.55], [4.87, 0.6, 0.4], [6.28, 0.45, 0.28], [8.13, 0.3, 0.18]]; m.modos({ f: 262, m: M, v: 0.5 }); m.modos({ f: 263.7, m: M, v: 0.35 }); m.ruido({ a: [0, 0, 0.0008, 1, 0.03, 0], bp: 2600, q: 0.7, v: 0.9 }); tambor(m, 0, 210, 84, 0.12, 0.8); m.sat(1.2); }, { max: 3, sai: 0.1 });
@@ -408,7 +413,7 @@
   // buraco: roda da frente, roda de trás e a lataria chocalhando
   som('hole', 0.62, 0.42, m => { [[0, 1], [0.115, 0.8]].forEach(([t, v]) => { tambor(m, t, 175, 58, 0.15, v * 0.85, 2.6); m.ruido({ t, a: [0, 0, 0.001, 1, 0.055, 0], lp: 2100, v }); m.modos({ t, f: 345, m: [[1, 1, 0.09], [2.2, 0.8, 0.07], [3.6, 0.7, 0.05]], v: v * 0.7 }); }); for (let i = 0; i < 6; i++) m.modos({ t: 0.03 + i * 0.05 + R() * 0.02, f: entre(900, 1700), m: [[1, 1, 0.06], [2.3, 0.6, 0.035]], v: 0.34 - i * 0.03 }); m.sat(1.6); }, { max: 2, sai: 0.03 });
   // radar: diafragma da câmera e o flash recarregando
-  som('radar', 0.8, 0.62, m => { m.osc({ f: 2093, w: 'quad', a: [0, 0, 0.002, 1, 0.035, 0.8, 0.042, 0], k: 1, lp: 5000, v: 0.35 }); clique(m, 0.055, 2500, 0.8); m.ruido({ t: 0.055, a: [0, 0, 0.001, 1, 0.022, 0], bp: 4200, q: 0.9, v: 0.6 }); clique(m, 0.105, 1700, 0.9); m.ruido({ t: 0.105, a: [0, 0, 0.001, 1, 0.035, 0], bp: 2600, q: 0.8, v: 0.8 }); m.osc({ t: 0.13, f: [0, 1500, 0.42, 4800], a: [0, 0, 0.05, 1, 0.3, 0.7, 0.45, 0], k: 1.5, v: 0.1 }); m.osc({ t: 0.13, f: [0, 300, 0.12, 190], w: 'p25', a: [0, 0, 0.003, 1, 0.16, 0], lp: 1500, v: 0.3 }); }, { max: 1, sai: 0.03 });
+  som('radar', 1, 0.62, m => { m.osc({ f: 2093, w: 'quad', a: [0, 0, 0.002, 1, 0.035, 0.8, 0.042, 0], k: 1, lp: 5000, v: 0.35 }); clique(m, 0.055, 2500, 0.8); m.ruido({ t: 0.055, a: [0, 0, 0.001, 1, 0.022, 0], bp: 4200, q: 0.9, v: 0.6 }); clique(m, 0.105, 1700, 0.9); m.ruido({ t: 0.105, a: [0, 0, 0.001, 1, 0.035, 0], bp: 2600, q: 0.8, v: 0.8 }); m.osc({ t: 0.13, f: [0, 1500, 0.42, 4800], a: [0, 0, 0.05, 1, 0.3, 0.7, 0.45, 0], k: 1.5, v: 0.1 }); m.osc({ t: 0.13, f: [0, 300, 0.12, 190], w: 'p25', a: [0, 0, 0.003, 1, 0.16, 0], lp: 1500, v: 0.3 }); }, { max: 1, sai: 0.03 });
   // passou no controle: +20!
   som('lap', 0.69, 0.95, m => { [[0, 79, 0.07], [0.085, 84, 0.07], [0.17, 83, 0.07], [0.255, 88, 0.42]].forEach(([t, n, d], i) => { pulso(m, t, n, 0.5, d, i & 1 ? 0.3 : -0.3); pulso(m, t, n - 12, 0.32, d, i & 1 ? -0.3 : 0.3, 'quad'); sino(m, t, n, 0.24, d * 1.5); }); pulso(m, 0.255, 91, 0.3, 0.42, 0.4); tambor(m, 0.255, 180, 82, 0.16, 0.5); prato(m, 0.255, 0.16, 0.4); m.eco(0.1275, 0.35, 0.22, 3200); }, { st: 1, max: 1, sai: 0.08 });
   som('countdown', 0.4, 0.34, m => { m.osc({ f: nt(72), w: 'quad', a: [0, 0, 0.003, 1, 0.13, 0.75, 0.2, 0], k: 2, lp: 3000, v: 0.6 }); m.osc({ f: nt(60), w: 'tri', a: [0, 0, 0.003, 1, 0.2, 0], k: 2, v: 0.5 }); m.osc({ f: nt(84), a: [0, 0, 0.002, 1, 0.12, 0], v: 0.25 }); m.ruido({ a: [0, 0, 0.001, 1, 0.012, 0], bp: 2400, q: 1, v: 0.3 }); m.eco(0.08, 0.3, 0.15, 2000); }, { max: 1 });
@@ -456,7 +461,7 @@
   // portal: espiral que sobe girando de um lado para o outro
   som('warp', 0.66, 1.6, m => { const a = [0, 0, 0.12, 0.5, 0.95, 1, 1.18, 0.9, 1.42, 0]; for (const s of [-1, 1]) m.fm({ f: [0, 92, 1.15, 920, 1.42, 1500], r: 1.5 + s * 0.006, i: [0, 0.6, 0.6, 3.2, 1.42, 0.8], vib: [[0, 3, 1.4, 13], 1.2, s > 0 ? 0 : 0.5], a, k: 1.4, v: 0.55, p: s * 0.75 }); m.ruido({ a, k: 1.4, bp: [0, 260, 1.2, 4600, 1.42, 7000], q: 3, trem: [[0, 3, 1.4, 13], 0.7], v: 0.6 }); m.osc({ f: [0, 46, 1.2, 180], w: 'tri', a, k: 1.4, v: 0.5 }); m.eco(0.013, 0.55, 0.5, 5200); [98, 103, 107].forEach((n, i) => sino(m, 1.2 + i * 0.05, n, 0.14, 0.3, i - 1)); }, { st: 1, max: 1, sai: 0.08 });
   // giro da cadeira: vrum-vrum de vento dando a volta na cabeça
-  som('barrel', 0.78, 0.56, m => { [[0, -0.85, 1], [0.15, 0.85, 1.12], [0.3, -0.3, 0.95]].forEach(([t, p, r]) => { m.ruido({ t, a: [0, 0, 0.09, 1, 0.23, 0], k: 1.8, bp: [0, 420 * r, 0.09, 2100 * r, 0.23, 560 * r], q: 1.8, v: 1, p }); m.osc({ t, f: [0, 300 * r, 0.09, 640 * r, 0.23, 330 * r], w: 'tri', a: [0, 0, 0.08, 1, 0.22, 0], k: 2, v: 0.36, p }); }); }, { st: 1, max: 2, sai: 0.03 });
+  som('barrel', 0.92, 0.56, m => { [[0, -0.85, 1], [0.15, 0.85, 1.12], [0.3, -0.3, 0.95]].forEach(([t, p, r]) => { m.ruido({ t, a: [0, 0, 0.09, 1, 0.23, 0], k: 1.8, bp: [0, 420 * r, 0.09, 2100 * r, 0.23, 560 * r], q: 1.8, v: 1, p }); m.osc({ t, f: [0, 300 * r, 0.09, 640 * r, 0.23, 330 * r], w: 'tri', a: [0, 0, 0.08, 1, 0.22, 0], k: 2, v: 0.36, p }); }); }, { st: 1, max: 2, sai: 0.03 });
   som('lockon', 0.26, 0.34, m => { [[0, 1568, 0.04], [0.07, 1568, 0.04], [0.14, 2093, 0.15]].forEach(([t, f, d]) => { m.osc({ t, f, w: 'quad', a: [0, 0, 0.002, 1, d * 0.75, 0.8, d, 0], k: 1, lp: 4200, v: 0.45 }); m.osc({ t, f: f / 2, w: 'tri', a: [0, 0, 0.002, 1, d, 0], k: 1.6, v: 0.45 }); }); m.eco(0.06, 0.25, 0.12, 2600); }, { max: 2, sai: 0.02 });
   // polígono atingido: digital, quadradão, com quina
   som('polyhit', 0.45, 0.2, m => { m.fm({ f: [0, 420, 0.04, 420, 0.041, 640, 0.08, 640, 0.081, 240, 0.17, 170], r: 1.41, i: [0, 5, 0.17, 1.2], a: [0, 0, 0.001, 1, 0.18, 0], k: 2.6, v: 0.7 }); m.ruido({ a: [0, 0, 0.001, 1, 0.12, 0], k: 3, clk: [0, 5200, 0.12, 1100], v: 0.6 }); tambor(m, 0, 240, 88, 0.09, 0.6); m.sat(1.5); }, { max: 4 });
@@ -486,34 +491,50 @@
   // curva sorteada que termina onde começou (K pontos, até `oit` oitavas para cada lado)
   const vaga = (T, K, f, oit) => { const p = []; let v0 = 0; for (let i = 0; i <= K; i++) { const v = i === K ? v0 : f * Math.pow(2, oit * (R() * 2 - 1)); if (!i) v0 = v; p.push(i * T / K, v); } return p; };
   // o POSSANTE: quatro cilindros cansados (um deles falha), escapamento, válvulas e correia
-  laco('engine', 0.47, 1, m => {
+  laco('engine', 0.74, 1, m => {
     const N = 60, cil = [1, 0.8, 0.93, 0.56], ex = (y, k) => { for (let j = 0; j < N; j++) { const i0 = Math.round(((j + 0.55) / N + (R() - 0.5) * 0.0011) * sr), a = cil[j & 3] * entre(0.9, 1.08), q = Math.exp(-1 / (0.0021 * sr)), L = Math.round(0.013 * sr), s = (R() * NB) | 0; let z = a; for (let i = 0; i < L; i++) { y[(i0 + i + k) % k] += z * (0.75 + 0.6 * BR[(s + i) & MB]); z *= q; } } };
     m.vias({}, ex, [{ bp: 92, q: 1.6, v: 1.1 }, { bp: 188, q: 2.4, v: 1.4 }, { bp: 395, q: 2.8, v: 1.7 }, { bp: 830, q: 2.6, v: 1.5 }, { bp: 1720, q: 2, v: 0.9 }]);
     m.estalos({ n: 900, bp: 2900, q: 1.3, trem: [30, 0.85], v: 0.45 }); m.osc({ f: 660, w: 'tri', acaso: [12, 0.12], trem: [15, 0.3], v: 0.035 }); m.ruido({ lp: 700, trem: [60, 0.7], v: 0.16 }); m.sat(2);
   });
   // motor elétrico: zumbido redondo, engrenagem e escovas (drone, elevador, máquina)
-  laco('motor', 0.29, 1, m => { m.osc({ f: 120, w: 'tri', acaso: [7, 0.1], v: 0.42 }); m.osc({ f: 240, w: 'oco', acaso: [7, 0.1], trem: [30, 0.15], v: 0.5 }); m.osc({ f: 960, w: 'tri', acaso: [9, 0.1], trem: [60, 0.35], v: 0.3 }); m.osc({ f: 1440, acaso: [9, 0.1], trem: [60, 0.5], v: 0.15 }); m.osc({ f: 2880, acaso: [9, 0.1], trem: [120, 0.5], v: 0.05 }); m.ruido({ bp: 2400, q: 1.1, trem: [120, 0.75], v: 0.32 }); m.ruido({ bp: 600, q: 1, trem: [30, 0.4], v: 0.22 }); });
+  laco('motor', 0.48, 1, m => { m.osc({ f: 120, w: 'tri', acaso: [7, 0.1], v: 0.42 }); m.osc({ f: 240, w: 'oco', acaso: [7, 0.1], trem: [30, 0.15], v: 0.5 }); m.osc({ f: 960, w: 'tri', acaso: [9, 0.1], trem: [60, 0.35], v: 0.3 }); m.osc({ f: 1440, acaso: [9, 0.1], trem: [60, 0.5], v: 0.15 }); m.osc({ f: 2880, acaso: [9, 0.1], trem: [120, 0.5], v: 0.05 }); m.ruido({ bp: 2400, q: 1.1, trem: [120, 0.75], v: 0.32 }); m.ruido({ bp: 600, q: 1, trem: [30, 0.4], v: 0.22 }); });
   // pneu cantando no asfalto
-  laco('skid', 0.35, 1.2, m => { [[930, 0.5], [1210, 0.42], [1555, 0.24], [1990, 0.1]].forEach(([f, v]) => m.osc({ f, w: 'tri', acaso: [26, 0.85], onda: [31, 0.6], v })); m.ruido({ bp: 1350, q: 1, onda: [40, 0.55], v: 0.95 }); m.ruido({ lp: 380, onda: [18, 0.4], v: 0.7 }); });
+  laco('skid', 0.49, 1.2, m => { [[930, 0.5], [1210, 0.42], [1555, 0.24], [1990, 0.1]].forEach(([f, v]) => m.osc({ f, w: 'tri', acaso: [26, 0.85], onda: [31, 0.6], v })); m.ruido({ bp: 1350, q: 1, onda: [40, 0.55], v: 0.95 }); m.ruido({ lp: 380, onda: [18, 0.4], v: 0.7 }); });
   // aspirador: turbina, sopro e a sujeira batendo no cano
-  laco('vacuum', 0.43, 1.6, m => { m.osc({ f: 228, w: 'serra', acaso: [5, 0.1], lp: 1500, v: 0.34 }); m.osc({ f: 456, w: 'tri', acaso: [5, 0.1], v: 0.22 }); m.osc({ f: 1824, acaso: [6, 0.1], trem: [15, 0.3], v: 0.07 }); m.ruido({ bp: 900, q: 0.6, onda: [9, 0.2], v: 0.75 }); m.ruido({ hp: 2600, lp: 7500, onda: [12, 0.25], v: 0.28 }); m.ruido({ lp: 210, trem: [30, 0.5], v: 0.7 }); m.estalos({ n: 26, bp: 1300, q: 2.2, v: 3 }); });
+  laco('vacuum', 0.61, 1.6, m => { m.osc({ f: 228, w: 'serra', acaso: [5, 0.1], lp: 1500, v: 0.34 }); m.osc({ f: 456, w: 'tri', acaso: [5, 0.1], v: 0.22 }); m.osc({ f: 1824, acaso: [6, 0.1], trem: [15, 0.3], v: 0.07 }); m.ruido({ bp: 900, q: 0.6, onda: [9, 0.2], v: 0.75 }); m.ruido({ hp: 2600, lp: 7500, onda: [12, 0.25], v: 0.28 }); m.ruido({ lp: 210, trem: [30, 0.5], v: 0.7 }); m.estalos({ n: 26, bp: 1300, q: 2.2, v: 3 }); });
   // vento que nunca se repete igual ao ouvido: duas correntes e um assobio de fresta
-  laco('windloop', 0.35, 4.5, m => { m.ruido({ bp: vaga(4.5, 8, 430, 0.75), q: 1.3, onda: [1.4, 0.55], v: 1, p: -0.6 }); m.ruido({ bp: vaga(4.5, 7, 520, 0.75), q: 1.3, onda: [1.6, 0.55], v: 1, p: 0.6 }); m.ruido({ lp: 210, onda: [1, 0.5], v: 1 }); m.ruido({ bp: vaga(4.5, 6, 1080, 0.45), q: 14, onda: [1.2, 0.9], v: 0.8, p: 0.2 }); }, { st: 1 });
+  laco('windloop', 0.47, 4.5, m => { m.ruido({ bp: vaga(4.5, 8, 430, 0.75), q: 1.3, onda: [1.4, 0.55], v: 1, p: -0.6 }); m.ruido({ bp: vaga(4.5, 7, 520, 0.75), q: 1.3, onda: [1.6, 0.55], v: 1, p: 0.6 }); m.ruido({ lp: 210, onda: [1, 0.5], v: 1 }); m.ruido({ bp: vaga(4.5, 6, 1080, 0.45), q: 14, onda: [1.2, 0.9], v: 0.8, p: 0.2 }); }, { st: 1 });
   // mar de papel subindo: ronco embaixo, ondas de folhas por cima
-  laco('flood', 0.38, 4, m => { m.ruido({ lp: 190, onda: [3, 0.45], v: 1.4 }); m.ruido({ bp: vaga(4, 8, 440, 0.6), q: 1, onda: [2, 0.65], v: 0.55, p: -0.5 }); m.ruido({ bp: vaga(4, 7, 560, 0.6), q: 1, onda: [2.25, 0.65], v: 0.55, p: 0.5 }); for (let i = 0; i < 52; i++) { const d = entre(0.08, 0.2); m.ruido({ t: i * 4 / 52 + R() * 0.06, a: [0, 0, d * 0.25, 1, d, 0], k: 2, bp: entre(1000, 2900), q: 1, trem: [entre(24, 46), 0.95], v: entre(0.7, 2.2), p: entre(-0.9, 0.9) }); } m.estalos({ n: 300, bp: 2600, q: 0.6, onda: [5, 0.75], v: 0.6 }); m.sat(1.2); }, { st: 1 });
+  laco('flood', 0.44, 4, m => { m.ruido({ lp: 190, onda: [3, 0.45], v: 1.4 }); m.ruido({ bp: vaga(4, 8, 440, 0.6), q: 1, onda: [2, 0.65], v: 0.55, p: -0.5 }); m.ruido({ bp: vaga(4, 7, 560, 0.6), q: 1, onda: [2.25, 0.65], v: 0.55, p: 0.5 }); for (let i = 0; i < 52; i++) { const d = entre(0.08, 0.2); m.ruido({ t: i * 4 / 52 + R() * 0.06, a: [0, 0, d * 0.25, 1, d, 0], k: 2, bp: entre(1000, 2900), q: 1, trem: [entre(24, 46), 0.95], v: entre(0.7, 2.2), p: entre(-0.9, 0.9) }); } m.estalos({ n: 300, bp: 2600, q: 0.6, onda: [5, 0.75], v: 0.6 }); m.sat(1.2); }, { st: 1 });
   // alarme da cozinha: UÉÉÉ-UÓÓÓ
-  laco('alarm', 0.27, 1.2, m => { [[0, 784, 1.07], [0.6, 587, 0.94]].forEach(([t, f, g]) => { const a = [0, 0, 0.02, 1, 0.5, 0.92, 0.57, 0], s = [0, f / g, 0.07, f, 0.57, f]; m.osc({ t, f: s, w: 'quad', a, k: 1, lp: 2500, v: 0.55 }); m.osc({ t, f: s.map((q, i) => (i & 1 ? q * 1.007 : q)), w: 'p25', a, k: 1, lp: 2900, v: 0.4 }); m.osc({ t, f: s.map((q, i) => (i & 1 ? q / 2 : q)), w: 'tri', a, k: 1, v: 0.4 }); }); });
+  laco('alarm', 0.48, 1.2, m => { [[0, 784, 1.07], [0.6, 587, 0.94]].forEach(([t, f, g]) => { const a = [0, 0, 0.02, 1, 0.5, 0.92, 0.57, 0], s = [0, f / g, 0.07, f, 0.57, f]; m.osc({ t, f: s, w: 'quad', a, k: 1, lp: 2500, v: 0.55 }); m.osc({ t, f: s.map((q, i) => (i & 1 ? q * 1.007 : q)), w: 'p25', a, k: 1, lp: 2900, v: 0.4 }); m.osc({ t, f: s.map((q, i) => (i & 1 ? q / 2 : q)), w: 'tri', a, k: 1, v: 0.4 }); }); });
   // geladeira: 60 Hz da tomada, compressor cansado e uma grade que vibra
-  laco('fridge', 0.14, 3, m => { m.osc({ f: 60, w: 'tri', v: 0.6 }); m.osc({ f: 120, v: 0.8, onda: [1.3, 0.2] }); m.osc({ f: 180, v: 0.22 }); m.osc({ f: 240.333, v: 0.28, onda: [2, 0.4] }); m.osc({ f: 360, v: 0.22 }); m.osc({ f: 480, v: 0.1, onda: [1.6, 0.5] }); m.ruido({ lp: 380, trem: [30, 0.4], v: 0.35 }); m.ruido({ bp: 1500, q: 1.4, trem: [60, 0.8], onda: [2.3, 0.8], v: 0.3 }); });
-  laco('rain', 0.17, 4, m => { m.ruido({ hp: 1100, lp: 7000, onda: [2, 0.18], v: 0.42, p: -0.7 }); m.ruido({ hp: 1100, lp: 7000, onda: [2.25, 0.18], v: 0.42, p: 0.7 }); m.ruido({ bp: 420, q: 0.7, onda: [1.5, 0.3], v: 0.3 }); m.estalos({ n: 420, bp: 3600, q: 0.8, v: 1.3, p: -0.5 }); m.estalos({ n: 380, bp: 2700, q: 0.8, v: 1.3, p: 0.5 }); for (let i = 0; i < 46; i++) bolha(m, R() * 3.9, entre(900, 2600), entre(0.012, 0.03), entre(0.06, 0.2), entre(-0.9, 0.9), 1.35); m.sat(2.2); }, { st: 1 });
+  laco('fridge', 0.5, 3, m => { m.osc({ f: 60, w: 'tri', v: 0.6 }); m.osc({ f: 120, v: 0.8, onda: [1.3, 0.2] }); m.osc({ f: 180, v: 0.22 }); m.osc({ f: 240.333, v: 0.28, onda: [2, 0.4] }); m.osc({ f: 360, v: 0.22 }); m.osc({ f: 480, v: 0.1, onda: [1.6, 0.5] }); m.ruido({ lp: 380, trem: [30, 0.4], v: 0.35 }); m.ruido({ bp: 1500, q: 1.4, trem: [60, 0.8], onda: [2.3, 0.8], v: 0.3 }); });
+  laco('rain', 0.19, 4, m => { m.ruido({ hp: 1100, lp: 7000, onda: [2, 0.18], v: 0.42, p: -0.7 }); m.ruido({ hp: 1100, lp: 7000, onda: [2.25, 0.18], v: 0.42, p: 0.7 }); m.ruido({ bp: 420, q: 0.7, onda: [1.5, 0.3], v: 0.3 }); m.estalos({ n: 420, bp: 3600, q: 0.8, v: 1.3, p: -0.5 }); m.estalos({ n: 380, bp: 2700, q: 0.8, v: 1.3, p: 0.5 }); for (let i = 0; i < 46; i++) bolha(m, R() * 3.9, entre(900, 2600), entre(0.012, 0.03), entre(0.06, 0.2), entre(-0.9, 0.9), 1.35); m.sat(2.2); }, { st: 1 });
   // plateia ao fundo: conversa, torcida e palmas perdidas
-  laco('crowdloop', 0.18, 3.6, m => {
+  laco('crowdloop', 0.21, 3.6, m => {
     const G = [gente(0.24, [0, 128, 0.1, 142, 0.24, 118], [0, 'a', 0.12, 'e', 0.24, 'i'], 1), gente(0.28, [0, 212, 0.1, 245, 0.28, 196], [0, 'e', 0.14, 'o', 0.28, 'u'], 1.15), gente(0.2, [0, 116, 0.2, 104], [0, 'o', 0.2, 'A'], 0.96), gente(0.26, [0, 226, 0.13, 208, 0.26, 268], [0, 'i', 0.13, 'a', 0.26, 'a'], 1.18), gente(0.22, [0, 152, 0.1, 168, 0.22, 140], [0, 'u', 0.1, 'e', 0.22, 'e'], 1.04), gente(0.3, [0, 188, 0.12, 236, 0.3, 180], [0, 'n', 0.08, 'a', 0.3, 'o'], 1.12), gente(0.7, [0, 170, 0.2, 238, 0.7, 176], [0, 'e', 0.7, 'e'], 1.05)];
     for (let i = 0; i < 112; i++) { const u = i % 28 === 27; m.grao(G[u ? 6 : i % 6], i * 3.6 / 112 + R() * 0.05, u ? 0.5 : entre(0.22, 0.75), entre(-0.95, 0.95), entre(0.86, 1.18)); }
     m.ruido({ bp: vaga(3.6, 9, 850, 0.4), q: 0.6, onda: [5, 0.5], v: 0.12 }); m.estalos({ n: 40, bp: 1450, q: 1.3, onda: [2, 0.7], v: 2.4, p: -0.5 }); m.estalos({ n: 36, bp: 1900, q: 1.3, onda: [2.2, 0.7], v: 2.4, p: 0.5 }); m.sat(1.3);
   }, { st: 1 });
   // coração: TUM-tum
-  laco('heartbeat', 0.56, 0.95, m => { [[0.03, 118, 52, 0.17, 1], [0.29, 140, 64, 0.14, 0.72]].forEach(([t, f0, f1, d, v]) => { m.osc({ t, f: [0, f0, d * 0.5, f1, d, f1 * 0.92], w: 'tri', a: [0, 0, 0.006, 1, d, 0], k: 2.4, sat: 3, v: v * 0.62 }); m.ruido({ t, a: [0, 0, 0.004, 1, 0.08, 0], lp: 700, v: v * 1.2 }); m.modos({ t, f: 238, m: [[1, 1, 0.1], [1.6, 0.8, 0.08], [2.4, 0.5, 0.06]], v: v * 0.85 }); }); m.sat(2); });
+  laco('heartbeat', 0.78, 0.95, m => { [[0.03, 118, 52, 0.17, 1], [0.29, 140, 64, 0.14, 0.72]].forEach(([t, f0, f1, d, v]) => { m.osc({ t, f: [0, f0, d * 0.5, f1, d, f1 * 0.92], w: 'tri', a: [0, 0, 0.006, 1, d, 0], k: 2.4, sat: 3, v: v * 0.62 }); m.ruido({ t, a: [0, 0, 0.004, 1, 0.08, 0], lp: 700, v: v * 1.2 }); m.modos({ t, f: 238, m: [[1, 1, 0.1], [1.6, 0.8, 0.08], [2.4, 0.5, 0.06]], v: v * 0.85 }); }); m.sat(2); });
   // pernilongo no ouvido: altura que passeia e asas batendo
-  laco('fly', 0.23, 3, m => { const f = vaga(3, 14, 540, 0.17); m.osc({ f, w: 'serra', fase: 0.5, lp: 3800, hp: 480, onda: [6, 0.55], v: 0.6 }); m.osc({ f: f.map((q, i) => (i & 1 ? q * 2 : q)), w: 'tri', onda: [7, 0.7], v: 0.28 }); m.ruido({ bp: 2300, q: 1.6, onda: [8, 0.6], v: 0.07 }); });
+  laco('fly', 0.56, 3, m => { const f = vaga(3, 14, 540, 0.17); m.osc({ f, w: 'serra', fase: 0.5, lp: 3800, hp: 480, onda: [6, 0.55], v: 0.6 }); m.osc({ f: f.map((q, i) => (i & 1 ? q * 2 : q)), w: 'tri', onda: [7, 0.7], v: 0.28 }); m.ruido({ bp: 2300, q: 1.6, onda: [8, 0.6], v: 0.07 }); });
+
+  /* =========================================================
+     12. AJUDANTE: adianta o serviço
+     Cada som leva de 1 a 40 ms para nascer. Para não engasgar na primeira
+     vez que toca, no meio da fase, um Worker (outro núcleo do computador)
+     gera todos logo que a página abre. Ele é feito a partir deste mesmo
+     código, sem carregar arquivo, então também serve em file://. Se o
+     navegador recusar, nada muda: o som nasce na hora em que for pedido.
+     ========================================================= */
+  if (root.document && root.Worker && root.Blob && root.URL && root.URL.createObjectURL && (root.AudioContext || root.webkitAudioContext) && !root.KA_TEST) {
+    try {
+      const fala = "for (const t of ['sfx', 'lacos']) for (const n in KA.SOM[t]) { const v = KA.SOM[t][n].gera(32000); postMessage([t + ':' + n, v], [].concat(v).map(x => x.buffer)); } postMessage(0);";
+      const url = root.URL.createObjectURL(new root.Blob(["'use strict';\n(" + fabrica + ')(self);\n' + fala], { type: 'text/javascript' })), w = new root.Worker(url), fim = () => { w.terminate(); root.URL.revokeObjectURL(url); };
+      w.onmessage = e => { if (!e.data) fim(); else if (!FEITO.has(e.data[0])) PRONTO.set(e.data[0], e.data[1]); }; w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); fim(); };
+    } catch (e) { /* sem ajudante: gera na hora */ }
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -30,6 +30,11 @@
     ac(o = {}) { const m = o.modo || 'maior'; return SOM.cifra(T._corta(T.cifras[m], o), { tom: o.tom, tempo: o.tempo, soma: o.soma, compasso: o.compasso || (m === 'valsa' ? 12 : 16) }); },
   };
 
+  /* MOTIVO DO SR. CATRACA: três notas (1, b5, b2) que se revezam como os três braços da roleta,
+     sempre no ritmo "claque, claque, CLONC". Dois compassos, seco e mecânico; combina com acorde sem terça
+     (ac: 'C5') ou pedal no baixo. SOM.catraca.mel({ tom: 'c4', tempo, soma }) */
+  SOM.catraca = { graus: "1:2s b5:2s b2':4! b5:2s b2':2s 1':4! | b2':2s 1':2s b5:4! b3:2s 2:2s 1:4!", mel: (o = {}) => SOM.graus(SOM.catraca.graus, { tom: o.tom, tempo: o.tempo, soma: o.soma, compasso: o.compasso, modo: 'maior' }) };
+
   /* ---------------------------------------------------------
      TÍTULO: samba-enredo heroico. Introdução (chamada de repique e batida do carimbo no 2º compasso)
      e depois A (tema) B (resposta) A2 (tema com naipe e coro) C (samba-funk e subida) em laço.

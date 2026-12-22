@@ -129,7 +129,7 @@ Eixos: x direita, y cima, z para o observador. `yaw` 0 = de frente, 90 = virado 
 ### Interface — `KA.ui`
 
 - `KA.ui.say([['kinhu', 'susto', 'Texto com *destaque*.'], { who, emo, text, sfx, shake, music, top }], { id: 'f1-inicio', done: fn, top, live })` — modal; com `id` só aparece uma vez por partida (não repete ao morrer).
-- `KA.ui.radio('bia', 'Dica rápida.', { id, emo, y })` — não para o jogo.
+- `KA.ui.radio('bia', 'Dica rápida.', { id, emo, y })` — não para o jogo. A caixa desvia do Kinhu sozinha (sobe ou desce) quando ele é um `KA.Hero`; quem desenha o Kinhu de outro jeito pode avisar a cada quadro com `KA.ui.heroi = { x, y, q: KA.ui.q }` (x, y = pés dele na tela).
 - `KA.ui.banner('CHEFE!', { kind: 'zoom'|'slam'|'slide'|'spin', sub, t, y, h })`, `KA.ui.toast(...)`.
 - `KA.ui.hud(g, { stress: true, weapon: { icon, n }, bar: { label, v, max, c }, boss: { name, hp, max }, clock, hearts, vales, score, figs })` — chame no fim do `draw` (a tremida de tela é aplicada nele). O topo da tela (y < 38) é do HUD.
 - `KA.ui.box(g, x, y, w, h, 'azul'|'papel'|'escuro'|'verde'|'vermelho'|'branco')`, `KA.ui.key(g, 'Z', x, y)`.

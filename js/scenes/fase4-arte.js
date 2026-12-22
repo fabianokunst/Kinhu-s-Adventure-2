@@ -497,7 +497,7 @@
   // quadro escolhido na mão (t de 0 a 1)
   F.poseT = (at, an, t, ang) => at.get(an, t, F.foto5(ang));
   const Y5 = [0, 45, 90, 135, 180];
-  F.gente = () => { const L = [], p = (n, as, ys = Y5) => L.push(...F.at[n].tasks(as, ys)); p('kinhu', ['sneak', 'run', 'para', 'frio']); p('kinhu', ['empurra', 'assobio', 'pega'], Y5); p('kinhu', ['hurt', 'tonto', 'levanta', 'medo'], [0]); p('kinhu', ['torre'], [45, 90, 135]); p('disf', ['sneak', 'para']); p('disf', ['run', 'assobio'], Y5); for (const n of ['arlindo', 'juca', 'dita', 'nivaldo', 'osmar']) { p(n, ['anda', 'para', 'corre', 'golpe', 'olha']); p(n, ['susto', 'tonto'], [0]); } p('dita', ['come']); p('neide', ['anda', 'para', 'corre', 'golpe', 'olha']); p('neide', ['susto', 'tonto', 'ri'], [0]); p('neide', ['joga', 'ri'], [45, 90, 135]); return L; };
+  F.gente = () => { const L = [], p = (n, as, ys = Y5) => L.push(...F.at[n].tasks(as, ys)); p('kinhu', ['sneak', 'run', 'para']); for (const n of ['arlindo', 'juca', 'dita', 'nivaldo', 'osmar', 'neide']) p(n, ['anda', 'para']); return L; }; // o resto nasce na hora (cerca de 1 ms cada)
 
   /* ---------------------------------------------------------
      12. MIUDEZAS: olhos no escuro, garrafa térmica, vapor, neblina, estrelas
@@ -559,5 +559,27 @@
     b.ellipse(24, 27, 3, 2.4, '#ffd060'); return b; }));
   def('picole', () => { const s = F.at.kinhu.get('medo', 0, 0).tint('#8cd0ff', 0.6), b = new Bmp(46, 56, 23, 50), g = X.gelo; b.roundRect(3, 2, 40, 50, 7, (x, y) => D.pick(g, 0.78 - (x - 3) * 0.008 - (y - 2) * 0.006 + ((x + y) % 17 < 3 ? 0.22 : 0), x, y)); b.paste(s, 23 - s.ox, 48 - s.oy, { alpha: 0.92 }); b.rect(8, 6, 3, 26, '#ffffff'); b.rect(12, 6, 2, 12, '#ffffff'); return b.outline('auto', { k: 0.8 }); });
   // cristais nas bordas da tela: lista de pixels com o "quanto de frio" que cada um pede
-  def('borda', () => { const L = []; for (let y = 32; y < 216; y++) for (let x = 0; x < 384; x++) { const d = Math.min(x, 383 - x, 215 - y, y - 22), n = U.fbm(x / 13, y / 13, 4, 77), r = Math.abs(Math.sin((x + y) * 0.09 + n * 9)); const q = d / 74 + (n - 0.5) * 0.9 + r * 0.12 + 0.16; if (q < 0.72) L.push([y * 384 + x, q, n + r * 0.3]); } return { i: Int32Array.from(L, q => q[0]), q: Float32Array.from(L, q => q[1]), c: Uint32Array.from(L, q => C.of(q[2] > 0.72 ? '#ffffff' : q[2] > 0.56 ? '#d8f4ff' : '#a4dcfa')) }; });
+  def('borda', () => { const L = []; for (let y = 32; y < 216; y++) for (let x = 0; x < 384; x++) { const d = Math.min(x, 383 - x, 215 - y, y - 22); if (d > 66) continue; const n = U.fbm(x / 13, y / 13, 3, 77), r = Math.abs(Math.sin((x + y) * 0.09 + n * 9)); const q = d / 74 + (n - 0.5) * 0.9 + r * 0.12 + 0.16; if (q < 0.72) L.push([y * 384 + x, q, n + r * 0.3]); } return { i: Int32Array.from(L, q => q[0]), q: Float32Array.from(L, q => q[1]), c: Uint32Array.from(L, q => C.of(q[2] > 0.72 ? '#ffffff' : q[2] > 0.56 ? '#d8f4ff' : '#a4dcfa')) }; });
+
+  /* ---------------------------------------------------------
+     16. FUGA: trechos que emendam (512 x 224), rolo industrial, portão de enrolar
+     --------------------------------------------------------- */
+  const trechoF = (id, tema, dec, o) => def('fuga:' + id, () => { const b = F.constroi(Object.assign({ w: 34, h: 14, tema, vazio: [[0, 5, 34, 8]], dec: dec.map(d => [d[0], d[1] + 16, d[2]]) }, o)).crop(16, 0, 512, 224); // soleira de metal onde um trecho encontra o outro
+    b.rect(0, 80, 7, 128, (x, y) => D.pick(X.aco, 0.8 - x * 0.09 + ((y >> 2) & 1 ? 0.06 : 0), x, y)); b.rect(0, 28, 7, 52, (x, y) => D.pick(X.aco, 0.9 - x * 0.1, x, y)); b.rect(7, 28, 1, 180, PAL.out); b.opaque = true; return b; });
+  trechoF('vip', 'vip', [['luminaria', 60, 44], ['chefeMes', 130, 38], ['luminaria', 220, 44], ['prat', 300, 42], ['luminaria', 420, 44]], { luz: [[90, 120, 70, 40, '#ffc860', 0.3], [250, 120, 70, 40, '#ffc860', 0.3], [450, 120, 70, 40, '#ffc860', 0.3]] });
+  trechoF('cozinha', 'cozinha', [['coifa', 40, 32], ['panelas', 130, 38], ['facas', 220, 40], ['luzQ', 290, 40], ['toalhas', 340, 42], ['vapor', 420, 38], ['cano', 440, 44]]);
+  trechoF('cozinha2', 'cozinha', [['relogio', 30, 38], ['coifa', 90, 32], ['coifa', 170, 32], ['monta', 270, 40], ['alavanca', 312, 48], ['prat', 360, 42], ['extintor', 450, 46]]);
+  trechoF('deposito', 'deposito', [['zelo', 30, 44], ['prat', 120, 42], ['cano', 200, 44], ['avisos', 290, 36], ['extintor', 360, 46], ['chefeMes', 410, 36]]);
+  trechoF('fria', 'fria', [['termo', 40, 40], ['dutoW', 110, 42], ['casaco', 190, 44], ['dutoW', 300, 42], ['cano', 370, 40]]);
+  trechoF('corredor', 'corredor', [['janela', 30, 36], ['avisos', 110, 38], ['regra', 190, 44], ['janela', 300, 36], ['extintor', 370, 46], ['meta', 420, 38]], { sol: [[56, 84, 44, 74], [326, 84, 44, 74]] });
+  trechoF('corredor2', 'corredor', [['cardapio', 30, 33], ['janela', 130, 36], ['toalhas', 210, 42], ['relogio', 280, 38], ['janela', 330, 36], ['refeitorio', 410, 40]], { sol: [[156, 84, 44, 74], [356, 84, 44, 74]] });
+  def('fuga:saida', () => { const b = F.constroi({ w: 33, h: 14, tema: 'corredor', vazio: [[0, 5, 29, 8]], dec: [['regra', 66, 44], ['janela', 166, 36], ['toalhas', 236, 42], ['extintor', 446, 46]], sol: [[192, 84, 44, 74]], luz: [[406, 110, 70, 50, '#fff0b0', 0.35]] }).crop(16, 0, 512, 224); b.rect(0, 80, 7, 128, (x, y) => D.pick(X.aco, 0.8 - x * 0.09, x, y)); b.rect(7, 28, 1, 180, PAL.out); b.rect(268, 42, 70, 16, PAL.out); b.rect(269, 43, 68, 14, (x, y) => D.pick(X.verde, 0.8 - (y - 43) * 0.02, x, y)); b.text('SAÍDA  ►', 303, 46, '#ffffff', { align: 'center' }); b.opaque = true; return b; });
+  // portão largo de enrolar: moldura + lâminas (a cena desce a chapa)
+  def('portao', () => { const b = new Bmp(84, 58, 42, 58); b.rect(0, 0, 84, 58, (x, y) => D.pick(X.verm, 0.7 - x * 0.002, x, y)); b.rect(0, 0, 84, 58, (x, y) => (x < 5 || x > 78 || y < 7 ? (((x + y) >> 3) & 1 ? X.ouro[3] : X.preto[1]) : PAL.out)); b.rect(6, 8, 72, 50, (x, y) => D.pick(R('#5a90d8', '#8ac0f0', '#c0e4ff', '#f4fcff'), 0.3 + (y - 8) * 0.014, x, y)); b.rect(6, 40, 72, 18, (x, y) => D.pick(X.verde, 0.5 + (y - 40) * 0.02, x, y)); return b; });
+  def('chapaP', () => { const b = new Bmp(72, 50); return b.rect(0, 0, 72, 50, (x, y) => (y > 46 ? D.pick(X.ouro, 0.8, x, y) : D.pick(X.aco, 0.86 - (y % 6) * 0.13 - x * 0.002, x, y))); });
+  // rolo industrial em fatias de 8 px (4 fases do giro); a fatia de cima e a de baixo têm os cabos
+  def('roloG', () => [0, 1, 2, 3].map(q => { const b = new Bmp(26, 128, 13, 0); b.rect(4, 6, 18, 116, (x, y) => { const u = (x - 4) / 17, z = Math.sin(u * Math.PI), n = U.fbm(((u * 2 + q * 0.5) % 2) * 6, y / 26, 3, 8); return D.pick(X.mad, 0.25 + z * 0.62 - u * 0.24 + (n - 0.5) * 0.7, x, y); }); b.rect(10, 0, 6, 6, (x) => D.pick(X.madEsc, 1 - (x - 10) * 0.14, x, 1)); b.rect(10, 122, 6, 6, (x) => D.pick(X.madEsc, 1 - (x - 10) * 0.14, x, 1)); b.outline('auto', { k: 0.8 }); return Array.from({ length: 16 }, (_, i) => { const s = b.crop(0, i * 8, 26, 8); s.ox = 13; s.oy = 8; return s; }); }));
+  // comidas da torre: aparadas e centradas pela base
+  F.TORRE = ['frango', 'bolo', 'queijo', 'abacaxi', 'melancia', 'pao', 'bananas', 'presunto', 'alface', 'ovos', 'linguica', 'panVerm'];
+  def('torreI', () => { const o = {}; for (const n of F.TORRE) { const b = com(n).clone().trim(); b.ox = b.w >> 1; b.oy = b.h; o[n] = b; } const c = KA.item.get('coxinha').scale(0.9).trim(); c.ox = c.w >> 1; c.oy = c.h; o.cox = c; const p = get('pudim').clone().trim(); p.ox = p.w >> 1; p.oy = p.h; o.pudim = p; return o; });
 })(typeof window !== 'undefined' ? window : globalThis);

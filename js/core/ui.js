@@ -18,9 +18,9 @@
   const big = (s, o) => { const k = s + JSON.stringify(o || 0); let b = bigs.get(k); if (!b) { if (bigs.size > 140) bigs.clear(); b = KA.big(s, o); bigs.set(k, b); } return b; };
 
   const ui = KA.ui = {
-    big, STY, dlg: null, radios: [], banners: [], toasts: [], seen: new Set(), auto: false,
+    big, STY, dlg: null, radios: [], banners: [], toasts: [], seen: new Set(), auto: false, q: 0, heroi: null, barraQ: -99,
     get busy() { return !!(ui.dlg && !ui.dlg.live); },
-    reset() { ui.dlg = null; ui.radios.length = 0; ui.banners.length = 0; },
+    reset() { ui.dlg = null; ui.radios.length = 0; ui.banners.length = 0; ui.heroi = null; ui.barraQ = -99; },
 
     /* ---------- janela estilo RPG de SNES ---------- */
     boxBmp(w, h, style = 'azul') {
@@ -65,8 +65,12 @@
     /* ---------- rádio/chat: fala sem parar o jogo ----------
        KA.ui.radio('bia', 'Cuidado com o *drone*!', { emo, t: ticks, id }) */
     radio(who, text, o = {}) { if (o.id) { if (ui.seen.has(o.id)) return; ui.seen.add(o.id); } ui.radios.push({ who, emo: o.emo || 'normal', wr: KA.font.wrap(text, 176), t: 0, n: 0, len: text.length, dur: o.t || 80 + text.length * 3.4, y: o.y }); },
-    _updRadio() { const r = ui.radios[0]; if (!r) return; if (r.t === 0) KA.audio.sfx('radio', { vol: 0.6 }); r.t++; if (r.t > 10 && r.n < r.len) { r.n += 0.9; if (Math.floor(r.n) % 4 === 0) KA.audio.sfx('type', { rate: (KA.cast[r.who] || {}).voz || 1, vol: 0.25 }); } if (r.t > r.dur) ui.radios.shift(); },
-    _drawRadio(g) { const r = ui.radios[0]; if (!r) return; const k = r.t < 12 ? E.outBack(r.t / 12) : r.t > r.dur - 10 ? (r.dur - r.t) / 10 : 1, w = 224, h = Math.max(38, 16 + r.wr.length * 11), x = Math.round(W - (w + 6) * k), y = r.y === undefined ? 34 : r.y; ui.box(g, x, y, w, h, r.who === 'catraca' ? 'vermelho' : 'azul'); const p = KA.portrait(r.who, r.emo, r.n < r.len && (r.t >> 2) & 1 ? 1 : 0, 28); g.rect(x + 5, y + 5, 30, 30, PAL.out); g.spr(p, x + 6, y + 6); let n = Math.floor(r.n); r.wr.forEach((s, i) => { if (n > 0) g.text(s, x + 40, y + 8 + i * 11, '#ffffff', { max: n }); n -= s.length; }); },
+    /* a caixa do rádio não tapa o Kinhu: KA.Hero avisa sozinho onde ele está na tela; quem desenha o Kinhu de outro
+       jeito pode avisar com KA.ui.heroi = { x, y, q: KA.ui.q } (x, y = pés, a cada quadro). Tapou, ela troca de lado */
+    _desviaRadio(r) { r.h = Math.max(38, 16 + r.wr.length * 11); const p = ui.heroi, a = r.y === undefined ? 34 : r.y, b = a > H / 2 ? 34 : H - r.h - (ui.barraVisivel ? 32 : ui.toasts.length ? 28 : 8), tapa = y => p && ui.q - p.q < 4 && p.x + 13 > W - 230 && p.y > y && p.y - 42 < y + r.h; if (r.outro === undefined) { r.outro = !!tapa(a) && !tapa(b); r.yy = r.outro ? b : a; r.tapou = 0; return; } r.tapou = tapa(r.outro ? b : a) && !tapa(r.outro ? a : b) ? r.tapou + 1 : 0; if (r.tapou > 8) { r.outro = !r.outro; r.tapou = 0; } const em = r.outro ? b : a; r.yy = Math.abs(em - r.yy) < 1 ? em : r.yy + (em - r.yy) * 0.22; },
+    get barraVisivel() { return ui.q - ui.barraQ < 4; },
+    _updRadio() { const r = ui.radios[0]; if (!r) return; if (r.t === 0) KA.audio.sfx('radio', { vol: 0.6 }); ui._desviaRadio(r); r.t++; if (r.t > 10 && r.n < r.len) { r.n += 0.9; if (Math.floor(r.n) % 4 === 0) KA.audio.sfx('type', { rate: (KA.cast[r.who] || {}).voz || 1, vol: 0.25 }); } if (r.t > r.dur) ui.radios.shift(); },
+    _drawRadio(g) { const r = ui.radios[0]; if (!r) return; const k = r.t < 12 ? E.outBack(r.t / 12) : r.t > r.dur - 10 ? (r.dur - r.t) / 10 : 1, w = 224, h = Math.max(38, 16 + r.wr.length * 11), x = Math.round(W - (w + 6) * k), y = Math.round(r.yy === undefined ? (r.y === undefined ? 34 : r.y) : r.yy); ui.box(g, x, y, w, h, r.who === 'catraca' ? 'vermelho' : 'azul'); const p = KA.portrait(r.who, r.emo, r.n < r.len && (r.t >> 2) & 1 ? 1 : 0, 28); g.rect(x + 5, y + 5, 30, 30, PAL.out); g.spr(p, x + 6, y + 6); let n = Math.floor(r.n); r.wr.forEach((s, i) => { if (n > 0) g.text(s, x + 40, y + 8 + i * 11, '#ffffff', { max: n }); n -= s.length; }); },
 
     /* ---------- faixa: letras gigantes com escala/rotação ----------
        KA.ui.banner('CHEFE!', { kind: 'zoom'|'slam'|'slide'|'spin', sub, t, y, h, fill:[cores], sfx }) */
@@ -82,7 +86,7 @@
     },
     // aviso pequeno no rodapé
     toast(s, o = {}) { ui.toasts.push({ s, t: 0, dur: o.t || 110, icon: o.icon }); if (ui.toasts.length > 3) ui.toasts.shift(); },
-    _drawToast(g) { ui.toasts.forEach((q, i) => { const k = q.t < 8 ? q.t / 8 : q.t > q.dur - 8 ? (q.dur - q.t) / 8 : 1, w = KA.font.width(q.s) + (q.icon ? 30 : 16), y = H - 22 * k - i * 20; ui.box(g, (W - w) / 2, y, w, 18, 'escuro'); if (q.icon) g.spr(KA.icon(q.icon), (W - w) / 2 + 7, y + 4); g.text(q.s, (W - w) / 2 + (q.icon ? 22 : 8), y + 5, '#ffffff'); }); },
+    _drawToast(g) { ui.toasts.forEach((q, i) => { const k = q.t < 8 ? q.t / 8 : q.t > q.dur - 8 ? (q.dur - q.t) / 8 : 1, w = KA.font.width(q.s) + (q.icon ? 30 : 16), barra = ui.barraVisivel, r = ui.radios[0], x = Math.round((W - w) / 2 + (barra ? (1 - k) * W : 0)), y = barra ? 36 + (r && r.yy < H / 2 ? r.h + 4 : 0) + i * 20 : Math.round(H - 22 * k) - i * 20; ui.box(g, x, y, w, 18, 'escuro'); if (q.icon) g.spr(KA.icon(q.icon), x + 7, y + 4); g.text(q.s, x + (q.icon ? 22 : 8), y + 5, '#ffffff'); }); }, // com barra de chefe embaixo, o aviso vai para cima
 
     /* ---------- HUD padrão ----------
        KA.ui.hud(g, { clock: '09:20' | false, hearts: false, vales: false, score: false, stress: true (medidor do GRITO),
@@ -100,7 +104,7 @@
       if (o.clock !== false) { const s = o.clock || G.clock(), w = 46; g.rect(W / 2 - w / 2, 4, w, 14, PAL.out); g.rect(W / 2 - w / 2 + 1, 5, w - 2, 12, '#3a0c14'); g.text((ui._ht >> 5) & 1 ? s : s.replace(':', ' '), W / 2 - KA.font.width(s) / 2, 7, o.clockC || '#ff6a50', { shadow: null }); }
       if (o.boss) ui.bossBar(g, o.boss); g.origin(ox, oy);
     },
-    bossBar(g, b) { const w = 200, x = (W - w) / 2, y = H - 16; ui._bk = ui._bk === undefined || ui._bn !== b.name ? 0 : ui._bk; ui._bn = b.name; const k = U.clamp01(b.hp / b.max); ui._bk = ui._bk < k ? Math.min(k, ui._bk + 0.012) : U.approach(ui._bk, k, 0.006); g.text(b.name, W / 2, y - 10, '#ffffff', { align: 'center', outline: true }); g.rect(x - 2, y - 1, w + 4, 9, PAL.out); g.rect(x - 1, y, w + 2, 7, '#5c5674'); g.rect(x, y + 1, w, 5, '#2a0610'); g.rect(x, y + 1, Math.round(w * ui._bk), 5, '#ffd0a0'); const q = Math.round(w * Math.min(k, ui._bk)); g.rect(x, y + 1, q, 5, '#e23040'); g.rect(x, y + 1, q, 2, '#ff8a70'); for (let i = 1; i < b.max && b.max <= 24; i++) g.rect(x + Math.round((w * i) / b.max), y + 1, 1, 5, '#2a0610'); },
+    bossBar(g, b) { ui.barraQ = ui.q; const w = 200, x = (W - w) / 2, y = H - 16; ui._bk = ui._bk === undefined || ui._bn !== b.name ? 0 : ui._bk; ui._bn = b.name; const k = U.clamp01(b.hp / b.max); ui._bk = ui._bk < k ? Math.min(k, ui._bk + 0.012) : U.approach(ui._bk, k, 0.006); g.text(b.name, W / 2, y - 10, '#ffffff', { align: 'center', outline: true }); g.rect(x - 2, y - 1, w + 4, 9, PAL.out); g.rect(x - 1, y, w + 2, 7, '#5c5674'); g.rect(x, y + 1, w, 5, '#2a0610'); g.rect(x, y + 1, Math.round(w * ui._bk), 5, '#ffd0a0'); const q = Math.round(w * Math.min(k, ui._bk)); g.rect(x, y + 1, q, 5, '#e23040'); g.rect(x, y + 1, q, 2, '#ff8a70'); for (let i = 1; i < b.max && b.max <= 24; i++) g.rect(x + Math.round((w * i) / b.max), y + 1, 1, 5, '#2a0610'); },
 
     /* ---------- menu de lista ----------
        new KA.ui.Menu([{ label, val: () => 'texto', ok: fn, left: fn, right: fn, off: () => bool }], { back: fn, w, style }) */
@@ -120,7 +124,7 @@
       }
     },
 
-    update() { if (ui.dlg) ui._updDlg(); if (!ui.busy) { ui._updRadio(); } ui._updBan(); for (const q of ui.toasts) q.t++; ui.toasts = ui.toasts.filter(q => q.t < q.dur); },
+    update() { ui.q++; if (ui.dlg) ui._updDlg(); if (!ui.busy) { ui._updRadio(); } ui._updBan(); for (const q of ui.toasts) q.t++; ui.toasts = ui.toasts.filter(q => q.t < q.dur); },
     draw(g) { ui._drawBan(g); if (ui.radios.length && !ui.busy) ui._drawRadio(g); if (ui.dlg) ui._drawDlg(g); ui._drawToast(g); },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
