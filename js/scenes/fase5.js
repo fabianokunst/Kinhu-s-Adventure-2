@@ -143,7 +143,7 @@
   }
   // panorama (cidade pela janela ou céu do sonho): coluna u de cada coluna da tela
   function preparaCeu() { const p = M.pano; if (!p) return; const k = p.w / (p.volta || TAU); for (let x = 0; x < W; x++) pu[x] = U.mod(Math.floor((cam.a + angCol[x]) * k + (M.panoX || 0)), p.w); }
-  function ceu(y0, y1) { const p = M.pano, px = p.px, off = p.hy - Math.round(cam.hor); for (let y = y0; y < y1; y++) { const r = U.clamp(y + off, 0, p.h - 1) * p.w; for (let x = 0, di = y * W; x < W; x++, di++) fb[di] = px[r + pu[x]]; } }
+  function ceu(y0, y1) { const p = M.pano, px = p.px, off = p.hy - Math.round(cam.hor); for (let y = y0; y < y1; y++) { const r = Math.min(p.h - 1, Math.abs(y + off)) * p.w; /* acima da imagem o céu espelha: nada de estrela esticada */ for (let x = 0, di = y * W; x < W; x++, di++) fb[di] = px[r + pu[x]]; } }
 
   // pinta as colunas de trás para a frente
   function colunas() {
@@ -243,8 +243,8 @@
       '##.....#...o...b....o...C#######',
       '##@..j.D..o.......o..e..########',
       '##.....#...............?#s..f.##',
-      '##g.mr.#.....a...f.ss..fD....+##',
-      '########...........mo...#m.d.o##',
+      '##g.mr.#.......a.f.ss...D....+##',
+      '########...........mo..f#m.d.o##',
       '########..........o.a...#soo..##',
       '########g...d..........r########',
       '#########D#####A####C###########',
@@ -310,7 +310,7 @@
     emerg: [[10, 15], [16, 16], [22, 15], [28, 16], [25, 8], [11, 10], [24, 19], [18, 12], [8, 19]],
     vidros: [[15, 15, 17, 15], [18, 15, 21, 15]],
     dorm: [['s', 16.9, 9.62, 's'], ['r', 18.8, 9.62, 's'], ['r', 17.2, 12.38, 'n'], ['s', 19.1, 12.38, 'n']],
-    placas: [['descaf', 10.5, 14, 'n'], ['copa', 13.99, 9, 'o'], ['silencio', 9.5, 16.99, 's'], ['energia', 18, 9, 's'], ['email', 27, 15, 's'], ['dias', 12.5, 17, 'n'], ['travesseiro', 20, 19.5, 'l'], ['trabalhe', 3.9, 17, 'n']],
+    placas: [['descaf', 12.4, 14, 'n'], ['copa', 13.99, 9, 'o'], ['silencio', 7.5, 18, 's'], ['energia', 18, 9, 's'], ['email', 27, 15, 's'], ['dias', 12.5, 17, 'n'], ['travesseiro', 20, 19.5, 'l'], ['trabalhe', 3.9, 17, 'n']],
     letreiros: [['pCPD', 25.5, 15.25, 'y'], ['pCopa', 10.5, 15.25, 'y'], ['pReuniao', 17.5, 15.25, 'y'], ['pVigia', 23.5, 16.75, 'y'], ['pSoneca', 9.5, 16.75, 'y'], ['pElev', 7.3, 15.5, 'x']],
     sai: [3, 10, 4, 11],
     onda: [['a', 9.5, 15.5], ['d', 13.5, 16.4], ['h', 7.6, 16.5], ['b', 17.5, 16.5]],
@@ -358,7 +358,7 @@
     faixa: [[2, 13, 8, 14], [16, 17, 20, 21], [26, 17, 27, 19]],
     dorm: [], placas: [['arquivo', 6.6, 13, 's'], ['silencio', 2, 17, 'l'], ['dias', 28, 15, 'o'], ['travesseiro', 13.5, 26, 'n'], ['email', 23, 26, 'n'], ['palestra', 28, 20.4, 'o'], ['palestra', 28, 16.6, 'o']],
     letreiros: [['pXerox', 13.5, 14.2, 'y'], ['pAudit', 26.6, 18.5, 'x']],
-    onda: [['e', 21.6, 14.5], ['d', 23.5, 19.5], ['t', 25.4, 17.5], ['a', 14.5, 17.5], ['h', 26.4, 23.6]],
+    onda: [['e', 21.6, 14.5], ['d', 23.5, 19.5], ['t', 26.5, 18.5], ['a', 14.5, 17.5], ['h', 26.4, 23.6]],
   };
   const AUD = '######....................######';
   ANDARES[4] = {
@@ -539,6 +539,16 @@
   const ARMAS = { cafe: { cad: 20, v: 0.2, g: 0.0026, dano: 1, nome: 'CAFÉ' }, expresso: { cad: 7, v: 0.28, g: 0.0018, dano: 1, nome: 'EXPRESSO' }, cappuccino: { cad: 32, v: 0.15, g: 0.0044, dano: 3, area: 1.75, nome: 'CAPPUCCINO' } };
   const municao = () => (P.arma === 'expresso' ? P.exp : P.arma === 'cappuccino' ? P.cap : P.cafe);
   function troca(a) { if (P.arma !== a) { P.arma = a; P.troca = 16; sfx('switch', { vol: 0.6 }); } }
+  // B segurado corre; um toque rápido troca de bebida (igual no teclado, no controle e no toque). 1, 2 e 3 escolhem direto
+  const temOutra = () => ['cafe', 'expresso', 'cappuccino'].filter(a => a !== P.arma && (a === 'cafe' || (a === 'expresso' ? P.exp : P.cap) > 0));
+  function trocaRapida() {
+    if (S.trava) { P.bt = 0; return; }
+    if (I.pressed('b')) { P.bt = 1; P.bUsa = !!S.perto || M.portas.some(p => { const dx = p.x + 0.5 - P.x, dy = p.y + 0.5 - P.y, d = hyp(dx, dy); return !p.alvo && d < 1.45 && 'DAYSU'.includes(p.c) && (dx * cos(P.a) + dy * sin(P.a)) / d > 0.4; }); } // de frente para porta ou painel, B é só "abrir"
+    else if (I.down('b')) { if (P.bt) P.bt++; }
+    else { if (P.bt > 0 && P.bt < 12 && !P.bUsa && P.enche <= 0) { const L = ['cafe', 'expresso', 'cappuccino'], ok = temOutra(); for (let i = 1; i < 3; i++) { const a = L[(L.indexOf(P.arma) + i) % 3]; if (ok.includes(a)) { troca(a); P.trocou = true; aviso(ARMAS[a].nome + '!', '#ffd090', 40); break; } } } P.bt = 0; }
+  }
+  // garrafa seca de tudo: ninguém fica preso sem café, a raspa do fundo sempre rende mais uns goles
+  function raspa() { if (P.cafe + P.exp + P.cap > 0 || P.enche > 0 || S.trava || S.viagem) { P.seco = 0; return; } if (++P.seco < 200) return; P.seco = 0; P.cafe = 4; P.vazio = 0; sfx('gulp', { vol: 0.7 }); aviso('RASPA DO FUNDO DA GARRAFA! +4', '#ffd090', 90); cara('feliz', 50); }
   // ajuda leve: o tiro procura quem está quase no meio da tela
   function miraAlvo() {
     let best = null, bk = 1; const ver = (x, y, z, r, ref) => { const dx = x - P.x, dy = y - P.y, d = hyp(dx, dy); if (d > 13 || d < 0.1) return; const a = Math.atan2(dy, dx), q = Math.abs(U.angDiff(P.a, a)), lim = Math.max(0.085, Math.atan(r / d) * 1.15); if (q < lim && q / lim + d * 0.03 < bk) { bk = q / lim + d * 0.03; best = { a, d, z, ref }; } };
@@ -551,7 +561,7 @@
     if (P.cool > 0) P.cool--; if (P.troca > 0) P.troca--; if (P.vazio > 0) P.vazio--; if (P.tranco > 0) P.tranco--; P.desde++; P.mira = miraAlvo();
     if (I.key && I.key('Digit1')) troca('cafe'); if (I.key && I.key('Digit2') && P.exp) troca('expresso'); if (I.key && I.key('Digit3') && P.cap) troca('cappuccino');
     if (S.trava || P.enche > 0) return; const quer = I.pressed('a') || (I.down('a') && (P.arma === 'expresso' || I.held.a > 12)); if (!quer || P.cool || P.troca > 6) return;
-    if (municao() <= 0) { if (P.arma !== 'cafe') { troca('cafe'); return; } P.vazio = 22; P.cool = 24; sfx('empty'); cara('susto', 40); aviso(S.n === 4 ? 'SEM CAFÉ! CORRA ATÉ A CALDEIRA' : 'SEM CAFÉ! ACHE UMA CAFETEIRA', '#ff9a80'); return; }
+    if (municao() <= 0) { const o = P.arma !== 'cafe' && P.cafe > 0 ? 'cafe' : P.exp ? 'expresso' : P.cap ? 'cappuccino' : 'cafe'; if (o !== P.arma) { troca(o); return; } P.vazio = 22; P.cool = 24; sfx('empty'); cara('susto', 40); aviso(S.n === 4 ? 'SEM CAFÉ! CORRA ATÉ A CALDEIRA' : S.jr ? 'SEM CAFÉ! SIGA A SETA ATÉ A CAFETEIRA' : 'SEM CAFÉ! ESPERE A RASPA DO FUNDO', '#ff9a80'); return; }
     const w = ARMAS[P.arma], m = P.mira, a = m ? m.a : P.a, d = m ? m.d : longe(a), t = Math.max(2, d / w.v), z0 = 0.41, zt = m ? m.z : 0.25; if (P.arma === 'expresso') P.exp--; else if (P.arma === 'cappuccino') P.cap--; else P.cafe--;
     P.cool = P.dur = w.cad; P.desde = 0; P.tranco = 6; P.seq++; S.atirou = T; sfx('throw', { rate: P.arma === 'expresso' ? 1.5 : P.arma === 'cappuccino' ? 0.75 : 1, vol: 0.75 });
     const q = { x: P.x + cos(a) * 0.12, y: P.y + sin(a) * 0.12, z: z0, vx: cos(a) * w.v, vy: sin(a) * w.v, vz: (zt - z0) / t + 0.5 * w.g * t, g: w.g, tipo: P.arma, t: 0, meu: true }; tiros.push(q);
@@ -634,7 +644,12 @@
       case 'garrafao': case 'cafezinho': P.cafe = Math.min(CAFE_MAX, P.cafe + (i.tipo === 'garrafao' ? 12 : 4)); sfx('gulp', { vol: 0.7 }); if (i.tipo === 'garrafao') aviso('CAFÉ FRESCO! +12', '#ffd090'); brilha(CAF); break;
       case 'cartao': if (i.cor === 'A') P.cA = true; else P.cY = true; sfx('key'); G.score(500); brilha(); cara('feliz', 90); aviso(i.cor === 'A' ? 'CARTÃO AZUL!' : 'CARTÃO AMARELO!', i.cor === 'A' ? '#8ad0ff' : '#ffe070', 130); pegouCartao(); break;
     }
-    if (i.id) S.pegos.add(i.id);
+    if (i.id) S.pegos.add(i.id); if ((i.tipo === 'expresso' || i.tipo === 'cappuccino') && !KA.ui.seen.has('f5tro')) S.ensinaTroca = 100;
+  }
+  // o andar ensina cada botão na hora em que ele passa a servir para alguma coisa
+  function ensina() {
+    if (S.ensinaTroca > 0 && --S.ensinaTroca === 0) { if (S.dica || S.trava) S.ensinaTroca = 30; else { KA.ui.seen.add('f5tro'); P.trocou = false; dica([[I.label('b'), 'TOQUE RÁPIDO: TROCA DE BEBIDA']], () => P.trocou || S.dica.t > 260); } }
+    if (G.stress >= 100 && !S.dica && !S.trava && !S.viagem && !KA.ui.seen.has('f5gri')) { KA.ui.seen.add('f5gri'); dica([[I.label('c'), 'ESTRESSE CHEIO: GRITE E ACORDE GERAL!']], () => G.stress < 100 || S.dica.t > 280); }
   }
   function atualizaItens() {
     for (const i of itens) { i.t++; if (i.voa) { const dx = P.x - i.x, dy = P.y - i.y, d = hyp(dx, dy), v = Math.min(0.02 + i.t * 0.004, 0.16); if (i.t > 16) { i.x += (dx / d) * v; i.y += (dy / d) * v; } i.z = U.lerp(i.z, 0.32, 0.08); if (d < 0.32) pega(i); continue; } if (i.vz !== undefined) { i.z += i.vz; i.vz -= 0.0022; if (i.z < ITEM[i.tipo].z) { i.z = ITEM[i.tipo].z; i.vz = undefined; } } if (hyp(P.x - i.x, P.y - i.y) < 0.52 && i.t > 6 && !P.morto && !(i.tipo === 'pao' && G.hp >= G.maxHp)) pega(i); }
@@ -643,7 +658,7 @@
   // cafeteiras de parede (e a caldeira do auditório): encostou, encheu
   function cafeteiras() {
     if (P.enche > 0) { P.enche--; if (P.enche % 3 === 0 && P.cafe < CAFE_MAX) P.cafe++; const f = S.fonte; if (P.enche % 5 === 0) parte(f.x + (f.nx || 0) * 0.1, f.y + (f.ny || 0) * 0.1, 0.45, { b: A5('vapor'), dur: 26, un: 0.0115, vz: 0.006, claro: 1 }); if (P.enche === 0) { P.cafe = CAFE_MAX; sfx('ok'); aviso('GARRAFA CHEIA!', '#ffd090', 70); cara('feliz', 50); } return; }
-    if (P.cafe >= CAFE_MAX || S.trava) return; for (const f of S.cald ? [S.cald] : M.cafs) { const lim = f.cald ? 1.2 : 0.95; if (hyp(P.x - f.x - (f.nx || 0) * 0.3, P.y - f.y - (f.ny || 0) * 0.3) < lim && f.pronto !== false) { P.enche = Math.min(66, (CAFE_MAX - P.cafe) * 3 + 6); S.fonte = f; if (f.cald) { f.pronto = false; f.t = G.by(420, 560, 700); P.enche = 30; P.cafe = Math.max(P.cafe, CAFE_MAX - 9); } sfx('coffee'); break; } }
+    if (P.cafe >= CAFE_MAX || S.trava) return; for (const f of S.cald ? [S.cald] : M.cafs) { const lim = f.cald ? 1.2 : 0.95; if (hyp(P.x - f.x - (f.nx || 0) * 0.3, P.y - f.y - (f.ny || 0) * 0.3) < lim && f.pronto !== false) { P.enche = Math.min(66, (CAFE_MAX - P.cafe) * 3 + 6); S.fonte = f; if (f.cald) { f.pronto = false; f.t = G.by(420, 560, 700); P.enche = 30; P.cafe = Math.max(P.cafe, CAFE_MAX - 9); } P.enche0 = P.enche; sfx('coffee'); break; } }
   }
 
   /* =========================================================
@@ -827,6 +842,10 @@
     S.carneiros = S.carneiros.filter(q => !q.fim);
     const s = S.slide; if (s) { s.t++; if (s.espera > 0) { s.espera--; if (s.espera === 0) sfx('laser', { rate: 0.7 }); } else { s.y += s.v; const fora = P.x < s.gx + 0.12 || P.x > s.gx + s.w - 0.12; if (Math.abs(P.y - s.y) < 0.2 && fora) { if (leva(1, P.x, s.y - 1)) P.ky = 0.09; } if (s.y > Y1 + 0.1) { S.slide = null; limpaPiso(); } } }
   }
+  // Kinhu levanta os olhos quando o chefe chega perto: o rosto dele sempre cabe embaixo do HUD
+  function levantaOlhos() {
+    const c = S.chefe; let q = 0; if (c && !P.morto) { const d = Math.max(1.3, hyp(c.x - P.x, c.y - P.y)); if (Math.abs(U.angDiff(P.a, Math.atan2(c.y - P.y, c.x - P.x))) < 0.8) q = U.clamp(78 + (c.z + (c.an === 'caido' ? 0.7 : 1.24) - 0.52) * FOC / d - 103, 0, S.fim ? 62 : 40); } P.olhos = U.lerp(P.olhos || 0, q, 0.07);
+  }
   function desenhaChefe(L) {
     const c = S.chefe; if (!c) return; const D3 = (x, y, f) => L.push([prof(x, y), f]);
     D3(c.x, c.y, () => { const b = F5.chefe(c.an, (Math.floor((c.at * F5.chefeF(c.an)) / 60) % F5.chefeN(c.an)) / F5.chefeN(c.an)), x = c.x + (c.dx || 0), o = {}; if (c.pisca) o.tint = ['#fff4c0', 0.5]; o.luz = 50; if (c.an === 'puxa') o.sx = 1 + Math.min(0.1, c.at * 0.002); if (c.inv > 0 && !c.fim && (T >> 2) & 1) o.tint = ['#c8a8ff', 0.4]; if (!c.fim || c.z > 0.05) { sprite(A5('haloV'), x, c.y, c.z + 0.78, 0.04 + Math.sin(T * 0.06) * 0.004, { claro: 1, blend: 'add', alpha: 0.7 }); } sombra(x, c.y, 0.5, 0.5); sprite(b, x, c.y, c.z, b.un, o); if (c.an === 'boia') { const k = 0.35 + Math.abs(Math.sin(T * 0.05)) * 0.75, q = A5('bolha'); sprite(q, x + 0.17, c.y + 0.12, c.z + 1.12, q.un * 0.36 * k, { claro: 1 }); } });
@@ -848,7 +867,7 @@
   // povoa o andar n. cp = estado salvo (ou nada)
   function popula(n, cp) {
     const A = M.A, base = n * 1000, ac = new Set((cp && cp.ac) || []), pg = new Set((cp && cp.pg) || []); gente = []; itens = []; objs = []; tiros = []; partes = []; letras = []; decal = [];
-    S = { n, trava: false, viagem: false, pegos: pg, carneiros: [], cercas: [], slide: null, chefe: null, cald: null, ia: null, acord: 0, total: 0, aviso: null, dica: null, apaga: 0, mosaico: 0, luz: n !== 2 || !!(cp && cp.luz), al: !!(cp && cp.al), jr: n > 1 || !!(cp && cp.jr), sg: !!(cp && cp.sg), pt: !!(cp && cp.pt), alerta: false, acertos: 0, fim: false, vigia: null, perto: null, ponto: null };
+    S = { n, trava: false, viagem: false, andou: 0, pegos: pg, carneiros: [], cercas: [], slide: null, chefe: null, cald: null, ia: null, acord: 0, total: 0, aviso: null, dica: null, apaga: 0, mosaico: 0, luz: n !== 2 || !!(cp && cp.luz), al: !!(cp && cp.al), jr: n > 1 || !!(cp && cp.jr), sg: !!(cp && cp.sg), pt: !!(cp && cp.pt), alerta: false, acertos: 0, fim: false, vigia: null, perto: null, ponto: null };
     M.ent.forEach((q, i) => {
       const id = base + i, c = q.c; if (TIPOS[c]) { const e = novo(c, q.x, q.y, id); if (c === 'j') { e.ang = PI; e.imovel = true; } if (ac.has(id)) { e.ok = true; e.st = 'oi'; e.falou = true; e.imovel = false; e.hp = 0; } } else if (c === 'o') { if (!guarda.vales.has(id)) solta('vale', q.x, q.y, { id }); } else if (c === '*') { if (!guarda.vales.has(id)) solta('figura', q.x, q.y, { id }); } else if (c === 'i') { if (!guarda.vales.has(id)) solta('vida', q.x, q.y, { id }); }
       else if ('+!%='.includes(c)) { if (!pg.has(id)) solta({ '+': 'pao', '!': 'expresso', '%': 'cappuccino', '=': 'garrafao' }[c], q.x, q.y, { id }); } else if (c === '~') { if (!pg.has(id)) solta('cartao', q.x, q.y, { id, cor: A.cartao }); }
@@ -869,23 +888,26 @@
       S.palp = 1; for (const [a, k] of [[1, 0.55], [0.55, 0.9], [0.9, 0.2], [0.2, 0.7], [0.7, 0]]) yield* KA.tween(k < a ? 17 : 11, t => { S.palp = a + (k - a) * t; }); S.palp = 0; yield 24; dica([['▲▼', 'ANDA'], ['◄►', 'GIRA'], [I.label('l') + ' ' + I.label('r'), 'DE LADO']], () => S.jr || S.dica.t > 230 || (S.andou > 2.2 && S.dica.t > 90)); yield 60;
       KA.ui.radio('neide', 'Kinhu, é a Neide! Escondi *café de verdade* nas cafeteiras vermelhas. Acorda esse povo!', { id: 'f5n1', emo: 'bravo' }); yield () => S.jr || S.dica === null; if (!S.jr) dica([[I.label('a'), 'JOGA CAFÉ NO JÚNIOR!']], () => S.jr);
     } else if (n === 1) KA.ui.radio('bia', 'O elevador abre com o *cartão azul*. Tá na sala de reunião, a de vidro.', { id: 'f5b1' });
-    else if (n === 2 && !S.luz) { yield 90; KA.ui.radio('neide', 'Ih, caiu a *luz*! O quadro fica no *CPD*, à direita, no fim do corredor. Segue a luz laranja.', { id: 'f5n2', emo: 'susto' }); }
-    else if (n === 3 && !S.al) { yield 90; KA.ui.radio('neide', 'Arquivo morto... de *sono*! Tem uma *alavanca* que arrasta as estantes. O auditório fica atrás delas.', { id: 'f5n3', emo: 'pensa' }); }
+    else if (n === 2 && !S.luz) { yield 136; /* depois do letreiro */ KA.ui.radio('neide', 'Ih, caiu a *luz*! O quadro fica no *CPD*, à direita, no fim do corredor. Segue a luz laranja.', { id: 'f5n2', emo: 'susto' }); }
+    else if (n === 3 && !S.al) { yield 136; KA.ui.radio('neide', 'Arquivo morto... de *sono*! Tem uma *alavanca* que arrasta as estantes. O auditório fica atrás delas.', { id: 'f5n3', emo: 'pensa' }); }
   }
   function acordouJunior(e) {
     S.jr = true; S.dica = null; roteiro((function* () {
-      S.trava = true; yield 46; KA.ui.say([['junior', 'susto', 'Hã?! Eu não tava dormindo! Tava *pensando com os olhos fechados*!'], ['kinhu', 'malandro', 'Pensando e *babando no crachá*, né, Júnior?'], ['junior', 'feliz', 'Toma o *mapa do andar*! O elevador só abre com o *cartão azul*, lá na sala de vidro.', { }]], { id: 'f5jr' }); yield 2;
-      S.trava = false; e.alvo = [5.5, 7.4]; e.imovel = false; S.mapaT = 60; sfx('radar'); for (const p of M.portas) if (p.tr === 'junior') abre(p); aviso('MAPA LIGADO!', '#8af0a0'); yield 70; dica([[I.label('b'), 'SEGURE PARA CORRER']], () => S.dica.t > 210 || (P.corre && S.dica.t > 60)); yield 80; KA.ui.radio('bia', 'Eles não mordem, mas o *abraço dá sono*! Bocejou de braço aberto? *Recua* e joga café!', { id: 'f5b2' });
+      S.trava = true; yield 46; KA.ui.say([['junior', 'susto', 'Hã?! Eu não tava dormindo! Tava *pensando com os olhos fechados*!'], ['kinhu', 'malandro', 'Pensando e *babando no crachá*, né, Júnior?'], ['junior', 'feliz', 'Toma o *mapa*! E a *seta* lá em cima mostra o caminho. O elevador só abre com o *cartão azul*, na sala de vidro.', { }]], { id: 'f5jr' }); yield 2;
+      S.trava = false; e.alvo = [5.5, 7.4]; e.imovel = false; guardaChave(); S.mapaT = 60; sfx('radar'); for (const p of M.portas) if (p.tr === 'junior') abre(p); aviso('MAPA LIGADO!', '#8af0a0'); yield 70; dica([[I.label('b'), 'SEGURE PARA CORRER']], () => S.dica.t > 210 || (P.corre && S.dica.t > 60)); yield 80; KA.ui.radio('bia', 'Eles não mordem, mas o *abraço dá sono*! Bocejou de braço aberto? *Recua* e joga café!', { id: 'f5b2' });
     })());
   }
+  // cartão, luz e alavanca ficam guardados na hora: quem cochilar depois volta ao último relógio, mas não refaz a tarefa
+  function guardaChave() { const q = estado(), c = G.cp; if (c && c.an === S.n) { q.x = c.x; q.y = c.y; q.a = c.a; q.pt = c.pt; } G.checkpoint(q, true); }
   function pegouCartao() {
+    roteiro((function* () { yield 2; guardaChave(); })());
     if (S.n === 1) roteiro((function* () { S.alerta = true; yield 26; sfx('dun'); aviso('REUNIÃO SURPRESA!', '#ff9a80', 120); fx.shake(3, 18); Au.play('alerta'); KA.ui.radio('bia', 'É *reunião surpresa*! Eles só levantam quando é pra te segurar na sala!', { id: 'f5b3', emo: 'susto' }); })());
     if (S.n === 2) roteiro((function* () { const ninja = S.vigia !== 'bravo'; if (ninja) { yield 50; G.score(1500); aviso('NINJA DO EXPEDIENTE! +1500', '#ffe070', 140); sfx('tada'); } yield 70; KA.ui.radio('bia', 'O leitor amarelo fica no *fim do corredor, à esquerda*. Vai!', { id: 'f5b4' }); })());
   }
   // quadro de luz (4º andar) e alavanca (5º andar)
   function mexeNoQuadro() {
     const q = M.q; S.perto = null; if (!q || (S.n === 2 ? S.luz : S.al) || S.trava) return; const d = hyp(P.x - q.x, P.y - q.y), olha = Math.abs(U.angDiff(P.a, Math.atan2(-q.ny, -q.nx))) < 0.9; if (d > 1.25 || !olha) return;
-    S.perto = { k: I.label('b'), s: S.n === 2 ? 'LIGAR A LUZ' : 'PUXAR A ALAVANCA' }; if (!I.pressed('b')) return; S.perto = null; if (S.n === 2) { S.luz = true; roteiro(acendeLuz()); } else { S.al = true; roteiro(arrastaEstantes()); }
+    S.perto = { k: I.label('b'), s: S.n === 2 ? 'LIGAR A LUZ' : 'PUXAR A ALAVANCA' }; if (!I.pressed('b')) return; S.perto = null; if (S.n === 2) { S.luz = true; roteiro(acendeLuz()); } else { S.al = true; roteiro(arrastaEstantes()); } guardaChave();
   }
   function* acendeLuz() {
     dTex[M.q.d] = tid('quadroLuz1'); sfx('switch'); fx.shake(2, 10); cara('feliz', 80); chuvisco(M.q.x, M.q.y + 0.1, 0.5, 12, FAI, { claro: 1 }); yield 22; sfx('power'); Au.play('fase5'); const L = M.luzes.filter(l => l.z.escuro).sort((a, b) => hyp(a.x - M.q.x, a.y - M.q.y) - hyp(b.x - M.q.x, b.y - M.q.y));
@@ -920,10 +942,10 @@
     const RX = { kind: 'slam', h: 25, t: 104, fill: LILAS }; KA.ui.banner('COORDENADOR', Object.assign({ y: 78, sfx: 'dun' }, RX)); yield 7; KA.ui.banner('SONÂMBULO', Object.assign({ y: 114, sfx: null }, RX)); Au.play('chefe'); som('roar', c.x, c.y, 1, 1.2); fx.shake(4, 30); yield 40; S.olha = null; yield 30; S.trava = false; S.luta = true; S.ia = KA.co(chefeIA()); aviso('A CALDEIRA NO MEIO ENCHE A GARRAFA', '#ffd090', 150);
   }
   // Kinhu anda sozinho até ficar a tantos passos de alguém (contornando a caldeira)
-  function* chega(c, perto) { for (let i = 0; i < 170; i++) { const dx = c.x - P.x, dy = c.y - P.y, d = hyp(dx, dy); if (d < perto) break; let vx = (dx / d) * 0.05, vy = (dy / d) * 0.05; const x0 = P.x, y0 = P.y; anda(P, vx, vy, 0.22); if (hyp(P.x - x0, P.y - y0) < 0.02) anda(P, (P.x < CX ? -0.05 : 0.05), 0, 0.22); P.passo += 0.23; P.balanco = U.lerp(P.balanco, 1, 0.1); if (i % 16 === 8) sfx('step', { vol: 0.25 }); yield 1; } P.balanco = 0; }
+  function* chega(c, perto) { for (let i = 0; i < 170; i++) { const dx = c.x - P.x, dy = c.y - P.y, d = hyp(dx, dy), re = d < perto - 0.3 ? -1 : 1; if (d < perto && re > 0) break; /* perto demais: dá uns passos para trás, para o rosto dele caber na tela */ const vx = (dx / d) * 0.05 * re, vy = (dy / d) * 0.05 * re, x0 = P.x, y0 = P.y; anda(P, vx, vy, 0.22); if (hyp(P.x - x0, P.y - y0) < 0.02) { if (re < 0) break; anda(P, (P.x < CX ? -0.05 : 0.05), 0, 0.22); } P.passo += 0.23; P.balanco = U.lerp(P.balanco, 1, 0.1); if (i % 16 === 8) sfx('step', { vol: 0.25 }); yield 1; } P.balanco = 0; }
   function* fimDoChefe() {
     const c = S.chefe; c.fim = true; S.fim = true; S.trava = true; S.dica = null; Au.stop && Au.stop(0.3); sfx('bossdie'); pose('apanha'); fx.hitstop(16); fx.flash('#ffffff', 24, 0.8); fx.shake(8, 60); penas(30); S.olha = c;
-    const z0 = c.z; for (let i = 1; i <= 54; i++) { c.dx = Math.sin(i * 0.7) * 0.1; c.z = Math.max(0, z0 + Math.sin((i / 54) * PI) * 0.45 - (i / 54) * z0); if (i % 9 === 0) penas(3); yield 1; } c.dx = 0; c.z = 0; pose('caido'); fx.shake(7, 26); sfx('crash'); chuvisco(c.x, c.y, 0.1, 18, LA, { v: 0.06, claro: 1 }); yield 30; yield* chega(c, 2.5); yield 10;
+    const z0 = c.z; for (let i = 1; i <= 54; i++) { c.dx = Math.sin(i * 0.7) * 0.1; c.z = Math.max(0, z0 + Math.sin((i / 54) * PI) * 0.45 - (i / 54) * z0); if (i % 9 === 0) penas(3); yield 1; } c.dx = 0; c.z = 0; pose('caido'); fx.shake(7, 26); sfx('crash'); chuvisco(c.x, c.y, 0.1, 18, LA, { v: 0.06, claro: 1 }); yield 30; yield* chega(c, 3.1); yield 10;
     KA.ui.say([['chefe', 'tonto', 'Zzz... alguma... *dúvida*...?'], ['kinhu', 'malandro', 'Uma só, chefia: com *açúcar* ou *sem*?']], { id: 'f5f1' }); yield 2; P.arma = 'cafe'; P.desde = 0; P.dur = 24; P.tranco = 6; sfx('throw', { rate: 0.7 });
     const d = hyp(c.x - P.x, c.y - P.y); for (let i = 1; i <= 26; i++) { const k = i / 26; parte(P.x + (c.x - P.x) * k, P.y + (c.y - P.y) * k, 0.42 + Math.sin(k * PI) * (0.3 + d * 0.06), { b: A5('gota'), un: 0.015, dur: 5, loop: 1 }); yield 1; }
     respingo(c.x, c.y, 0.6, 'cafe', 2.4); sfx('wake'); sfx('splash'); fx.flash('#fff4d8', 26, 0.9); fx.shake(5, 24); pose('acorda'); S.acord++; if (!guarda.gratos.has('chefe')) { guarda.gratos.add('chefe'); G.stats.kills++; }
@@ -952,6 +974,20 @@
     if (S.n === 3) return !S.al ? ['PUXE', 'A ALAVANCA', '', M.q.x, M.q.y + 0.4] : ['VÁ ATÉ', 'O AUDITÓRIO', '', 28.5, 18.5]; return ['ACORDE', 'O COORDENADOR', '', S.chefe ? S.chefe.x : 16, S.chefe ? S.chefe.y : 8];
   }
 
+  // bússola: aponta o CAMINHO (contornando paredes) até o objetivo; sem café, aponta a cafeteira mais perto
+  const campoO = new Int16Array(N * N), passaO = c => M.nav[c] === 1 || (M.nav[c] === 2 && (dAb[M.cel[c]] > 0.7 || !'ST'.includes((M.A.m[c >> 5] || '')[c & 31])));
+  function bussola() {
+    S.bus = null; if (S.n > 3 || S.trava || S.viagem || P.morto || S.palp > 0) return; const o = objetivo(); let gx = o[3], gy = o[4], cafe = false;
+    if (S.jr && M.cafs.length && P.cafe + P.exp + P.cap <= 1) { campo(campoO, P.x, P.y, passaO); let m = 1e9; for (const f of M.cafs) { const x = f.x + f.nx * 0.5, y = f.y + f.ny * 0.5, d = campoO[(y | 0) * N + (x | 0)]; if (d >= 0 && d < m) { m = d; gx = x; gy = y; cafe = true; } } }
+    campo(campoO, gx, gy, passaO); let c = (P.y | 0) * N + (P.x | 0), tx = gx, ty = gy; if (hyp(gx - P.x, gy - P.y) > 1) for (let i = 0; i < 9; i++) { const q = desce(campoO, c); if (q < 0) { if (i && reto(P.x, P.y, gx, gy, 0.18)) { tx = gx; ty = gy; } break; } const x = (q & 31) + 0.5, y = (q >> 5) + 0.5; if (i && !reto(P.x, P.y, x, y, 0.18)) break; tx = x; ty = y; c = q; }
+    S.bus = { a: Math.atan2(ty - P.y, tx - P.x), cafe };
+  }
+  function desenhaBussola(g) {
+    if (!S.bus || P.enche > 0) { S.busA = undefined; return; } const q = S.bus.cafe, alvo = U.angDiff(P.a, S.bus.a); S.busA = S.busA === undefined ? alvo : U.lerpAng(S.busA, alvo, 0.22); const a = S.busA, ca = cos(a), sa = sin(a), y0 = 28 - Math.abs(sin(T * 0.09)) * 1.5, p = (x, y) => [192 + x * ca - y * sa, y0 + (x * sa + y * ca) * 0.86], s = S.objT > 0 ? 1.25 : 1;
+    g.poly([[0, -11], [9, 1], [4.4, 2], [4.4, 9], [-4.4, 9], [-4.4, 2], [-9, 1]].map(v => p(v[0] * s, v[1] * s)), '#20101c'); g.poly([[0, -8.6], [0, 7], [-2.6, 7], [-2.6, 0], [-6, 0]].map(v => p(v[0] * s, v[1] * s)), q ? '#ff9a70' : '#fff0a0'); g.poly([[0, -8.6], [6, 0], [2.6, 0], [2.6, 7], [0, 7]].map(v => p(v[0] * s, v[1] * s)), q ? '#d83a30' : '#f0a020');
+    if (q) g.spr(A5('icoCafe'), 206, 18);
+  }
+
   /* =========================================================
      8. DESENHO: mundo, mãos e painel
      ========================================================= */
@@ -959,7 +995,7 @@
   const mip = (b, d) => (d > 6.5 ? b.m2 : d > 3.2 ? b.m1 : b);
   // cartaz na parede: lado = para onde ele olha (n s l o)
   function cartazes() {
-    for (const [n, x, y, l] of M.A.placas || []) { const d = hyp(x - cam.x, y - cam.y); if (d > 15 || prof(x, y) < -1) continue; const b = F5.placa(n), w = (b.w * PLU) / 2, h = b.h * PLU, z0 = M.alt > 1 ? 0.52 : 0.55 - h / 2 + 0.06, m = mip(b, d), q = 0.012; if (l === 'o') placa(m, x - q, y - w, x - q, y + w, z0, z0 + h); else if (l === 'l') placa(m, x + q, y + w, x + q, y - w, z0, z0 + h); else if (l === 's') placa(m, x - w, y + q, x + w, y + q, z0, z0 + h); else placa(m, x + w, y - q, x - w, y - q, z0, z0 + h); }
+    for (const [n, x, y, l] of M.A.placas || []) { const d = hyp(x - cam.x, y - cam.y); if (d > 15 || prof(x, y) < -1 || (l === 'o' ? cam.x > x : l === 'l' ? cam.x < x : l === 's' ? cam.y < y : cam.y > y)) continue; /* de trás não se vê cartaz */ const b = F5.placa(n), w = (b.w * PLU) / 2, h = b.h * PLU, z0 = M.alt > 1 ? 0.52 : 0.55 - h / 2 + 0.06, m = mip(b, d), q = 0.012; if (l === 'o') placa(m, x - q, y - w, x - q, y + w, z0, z0 + h); else if (l === 'l') placa(m, x + q, y + w, x + q, y - w, z0, z0 + h); else if (l === 's') placa(m, x - w, y + q, x + w, y + q, z0, z0 + h); else placa(m, x + w, y - q, x - w, y - q, z0, z0 + h); }
     if (S.n === 4) { const b = F5.placa('telao'); if (!S.slide) placa(b, 12.9, 4.98 + 0.03, 19.1, 5.01, 0.62, 1.9, { claro: 1 }); else placa(F5.slide(S.slide.k), 12.9, 5.01, 19.1, 5.01, 0.62, 1.9, { claro: 1 }); }
     for (const k of decal) { const r = 0.17; if (k.e === 1) placa(k.b, k.x, k.y - r, k.x, k.y + r, k.z - r, k.z + r); else placa(k.b, k.x - r, k.y, k.x + r, k.y, k.z - r, k.z + r); }
   }
@@ -978,12 +1014,12 @@
     if (S.ponto) D3(S.ponto.x, S.ponto.y, () => { const p = S.ponto, q = A5(p.ok ? 'pontoOk' : 'ponto'), b = q[p.ok ? (T >> 3) & 3 : 0]; sombra(p.x, p.y, 0.2, 0.5); sprite(b, p.x, p.y, 0, b.un, { luz: 30 }); if (!p.ok) sprite(A5('haloA'), p.x, p.y, 0.62, 0.011, { claro: 1, blend: 'add', alpha: 0.35 + 0.25 * Math.sin(T * 0.08) }); });
     for (const i of itens) D3(i.x, i.y, () => { const K = ITEM[i.tipo], b = K.b(i), un = (K.un || b.un) * (K.k || 1), alto = i.tipo === 'cartao' || i.tipo === 'figura', z = i.z + Math.abs(Math.sin(T * 0.06 + i.x * 3)) * 0.035; if (!i.voa) sombra(i.x, i.y, 0.11, 0.4); if (alto || i.tipo === 'expresso' || i.tipo === 'cappuccino') sprite(A5(i.tipo === 'cappuccino' ? 'haloA' : i.cor === 'A' ? 'haloA' : 'halo'), i.x, i.y, z + (alto ? 0.12 : 0.1), alto ? 0.013 : 0.009, { claro: 1, blend: 'add', alpha: 0.55 }); sprite(b, i.x, i.y, z, un, { luz: 60, flip: false }); if ((T + (i.id || 0) * 13) % 97 < 9) parte(i.x + (rv() - 0.5) * 0.12, i.y, z + 0.06 + rv() * 0.1, { c: LUZ[0], s: 0.022, dur: 12, claro: 1 }); });
     for (const e of gente) D3(e.x, e.y, () => desenhaGente(e));
-    for (const q of tiros) if (!(q.espera > 0)) D3(q.x, q.y, () => { const n = { cafe: 'gota', expresso: 'gota', cappuccino: 'espuma' }[q.tipo] || q.tipo, A = A5(n), b = A[n === 'letraZ' ? q.cor : (T >> 2) & 3], z = q.tipo === 'letraZ' ? Math.max(q.chao, q.z) + Math.sin(q.t * 0.12) * 0.05 : q.z; if (!q.meu) { sprite(A5(q.tipo === 'letraZ' ? 'haloV' : 'haloR'), q.x, q.y, z + (q.tipo === 'letraZ' ? 0.05 : 0), 0.0105, { claro: 1, blend: 'add', alpha: 0.6 }); sombra(q.x, q.y, 0.12, 0.4); } const k = q.tipo === 'letraZ' ? Math.min(1, 0.35 + q.t * 0.03) * (1 + Math.sin(q.t * 0.2) * 0.08) : q.tipo === 'expresso' ? 0.75 : 1; sprite(b, q.x, q.y, z, b.un * k, { claro: q.meu ? 0 : 1, luz: 40, flip: q.tipo === 'letraZ' && false }); });
+    for (const q of tiros) if (!(q.espera > 0)) D3(q.x, q.y, () => { const n = { cafe: 'gota', expresso: 'gota', cappuccino: 'espuma' }[q.tipo] || q.tipo, A = A5(n), b = A[n === 'letraZ' ? q.cor : (T >> 2) & 3], z = q.tipo === 'letraZ' ? Math.max(q.chao, q.z) + Math.sin(q.t * 0.12) * 0.05 : q.z; if (!q.meu) { sprite(A5(q.tipo === 'letraZ' ? 'haloV' : 'haloR'), q.x, q.y, z + (q.tipo === 'letraZ' ? 0.05 : 0), 0.0105, { claro: 1, blend: 'add', alpha: 0.6 }); sombra(q.x, q.y, 0.12, 0.4); } const k = q.tipo === 'letraZ' ? Math.min(1, 0.35 + q.t * 0.03) * (1 + Math.sin(q.t * 0.2) * 0.08) : (q.tipo === 'expresso' ? 0.75 : 1) * (q.meu ? U.clamp(prof(q.x, q.y) / 1.7, 0.1, 1) : 1); /* saindo do copo ele nasce pequeno, em vez de tapar a tela */ sprite(b, q.x, q.y, z, b.un * k, { claro: q.meu ? 0 : 1, luz: 40, flip: q.tipo === 'letraZ' && false }); });
     desenhaChefe(L);
-    for (const p of partes) D3(p.x, p.y, () => { const k = p.t / p.dur; if (p.b) { const b = p.b[p.loop ? (T >> 2) % p.b.length : Math.min(p.b.length - 1, (k * p.b.length) | 0)], o = { claro: p.claro || p.add ? 1 : 0 }; if (p.add) { o.blend = 'add'; o.alpha = 1 - k; } else if (p.alpha !== undefined) o.alpha = p.alpha; else if (p.plana) o.sx = Math.max(0.2, Math.abs(Math.sin(p.t * 0.12 + p.x * 9))); sprite(b, p.x + (p.cresce ? Math.sin(p.t * 0.1) * 0.03 : 0), p.y, p.z, (p.un || b.un) * (p.cresce ? 0.6 + k * 0.9 : 1), o); return; } const q = projeta(p.x, p.y, p.z); if (!q || !q.vis || q.y < 0 || q.y >= VH) return; if (q.d < 0.45) return; const s = U.clamp(Math.round(q.s * p.s * (1 - k * 0.6)), 1, 6); g.rect(q.x - s / 2, q.y - s / 2, s, Math.min(s, VH - q.y + s / 2), p.c); });
+    for (const p of partes) D3(p.x, p.y, () => { const k = p.t / p.dur; if (p.b) { const b = p.b[p.loop ? (T >> 2) % p.b.length : Math.min(p.b.length - 1, (k * p.b.length) | 0)], o = { claro: p.claro || p.add ? 1 : 0 }; if (p.add) { o.blend = 'add'; o.alpha = 1 - k; } else if (p.alpha !== undefined) o.alpha = p.alpha; else if (p.plana) o.sx = Math.max(0.2, Math.abs(Math.sin(p.t * 0.12 + p.x * 9))); sprite(b, p.x + (p.cresce ? Math.sin(p.t * 0.1) * 0.03 : 0), p.y, p.z, (p.un || b.un) * (p.cresce ? 0.6 + k * 0.9 : 1) * Math.min(1, prof(p.x, p.y) / (p.loop ? 1.7 : 0.8)), o); return; } const q = projeta(p.x, p.y, p.z); if (!q || !q.vis || q.y < 0 || q.y >= VH) return; if (q.d < 0.45) return; const s = U.clamp(Math.round(q.s * p.s * (1 - k * 0.6)), 1, 6); g.rect(q.x - s / 2, q.y - s / 2, s, Math.min(s, VH - q.y + s / 2), p.c); });
     L.sort((a, b) => b[0] - a[0]); for (const l of L) l[1]();
     // falas que sobem sobre as cabeças
-    for (const l of letras) { const q = projeta(l.x, l.y, l.z + Math.min(0.12, l.t * 0.004)); if (!q || !q.vis || q.d > 11) continue; const w = KA.font.width(l.s) / 2, y = Math.max(40, Math.round(q.y - 8)), x = U.clamp(Math.round(q.x), w + 4, W - w - 4); if (l.t > l.dur - 14 && l.t & 1) continue; const n = Math.min(l.s.length, 1 + (l.t >> 1)); g.text(l.s, x - w, y, l.c, { outline: true, max: n }); }
+    for (const l of letras) { const q = projeta(l.x, l.y, l.z + Math.min(0.12, l.t * 0.004)); if (!q || !q.vis || q.d > 11) continue; const w = KA.font.width(l.s) / 2, y = Math.max(S.luta ? 58 : 40, Math.round(q.y - 8)), x = U.clamp(Math.round(q.x), w + 4, W - w - 4); if (l.t > l.dur - 14 && l.t & 1) continue; const n = Math.min(l.s.length, 1 + (l.t >> 1)); g.text(l.s, x - w, y, l.c, { outline: true, max: n }); }
   }
 
   /* ---------- mãos ---------- */
@@ -992,20 +1028,31 @@
     if (P.morto > 40 || S.cracha) { if (S.cracha) { const b = A5('cracha'), k = U.ease.outBack(Math.min(1, S.cracha / 20)); g.clip(0, 0, W, VH); g.sprEx(b, 292, 106 + (1 - k) * 90, { s: k * 1.3, rot: Math.sin(T * 0.05) * 0.06 }); g.clip(); } return; }
     const lz = M.lm[((((P.y * 8) | 0) & 255) << 8) | (((P.x * 8) | 0) & 255)], ne = lz > 120 ? 0 : lz > 88 ? 1 : lz > 60 ? 2 : 3, bx = sin(P.passo) * 6 * (P.balanco || 0), by = Math.abs(cos(P.passo)) * 5 * (P.balanco || 0) + sin(T * 0.045) * 1.4, vira = -P.va * 170, D = P.dur, t = P.desde;
     if (P.troca === 8 || P.vis === undefined || (P.troca === 0 && P.vis !== P.arma)) P.vis = P.arma; const tr = P.troca ? (1 - Math.abs(P.troca - 8) / 8) * 92 : 0, mo = P.morto ? P.morto * 3 : 0;
-    let cx = 168, cy = 158, gx = 306, gy = 196, tilt = 0, copo = 0, fio = false, vazio = P.vis === 'cafe' && P.cafe <= 0;
-    if (P.enche > 0) { const k = Math.min(1, P.enche / 8, 1); cy += 70 * k; gx -= 86 * k; gy -= 12 * k + Math.sin(T * 0.3) * 1.5; }
+    // garrafa: poses 0 (de pé) a 4 (servindo) e 5 (de pé, sem tampa). serve = 0..1 enquanto o café cai no copinho
+    let cx = 168, cy = 158, gx = 306, gy = 196, tilt = 0, copo = 0, serve = -1, bica = 0, some = false, vazio = P.vis === 'cafe' && P.cafe <= 0; const suave = q => { q = U.clamp01(q); return q * q * (3 - 2 * q); };
+    if (P.enche > 0) { const k = suave(Math.min(P.enche / 8, (P.enche0 - P.enche + 1) / 9)); cy += 84 * k; gx -= 104 * k; gy += 2 * k + sin(T * 0.5) * 1.2; tilt = k > 0.5 ? 5 : 0; bica = k; }
     else if (t < D) {
-      const k = t / D; if (P.vis === 'expresso') { copo = t < 4 ? 1 : 0; cy -= t < 4 ? 14 - t * 2 : (D - t) * 1.6; cx += 6; gy += 26; }
+      const k = t / D; if (P.vis === 'expresso') { copo = t < 4 ? 1 : 0; cy -= t < 4 ? 14 - t * 2 : (D - t) * 1.6; cx += 6; }
       else if (k < 0.28) { const q = k / 0.28; copo = 1; cy -= sin(q * PI) * 20 - 2; cx += 12 * sin(q * PI * 0.8); }
-      else if (k < 0.45) { const q = (k - 0.28) / 0.17; vazio = true; cx += 22 * q; cy += 44 * q; tilt = q > 0.4 ? 1 : 0; gx -= 14 * q; gy -= 6 * q; }
-      else if (k < 0.8) { vazio = true; cx += 22; cy += 44; tilt = 2; gx -= 22; gy -= 14; fio = P.cafe > 0; }
-      else { const q = 1 - (k - 0.8) / 0.2; cx += 22 * q; cy += 44 * q; tilt = q > 0.5 ? 1 : 0; gx -= 14 * q; gy -= 8 * q; }
+      else if (P.vis === 'cafe') { const q = suave((k - 0.26) / 0.2) - suave((k - 0.8) / 0.2); cx += 22 * q; cy += 44 * q; gx -= 22 * q; gy -= 14 * q; tilt = Math.round(q * 4); vazio = k < 0.76 || P.cafe <= 0; if (P.cafe > 0 && k > 0.44 && k < 0.8) serve = (k - 0.44) / 0.32; }
+      else { const q = (k - 0.28) / 0.72; copo = q < 0.5 ? 1 : 0; cy += sin(q * PI) * 104; gy += sin(q * PI) * 10; } // cappuccino: a mão desce e volta com outro canecão
     }
-    const gole = P.parado > 480 ? (P.parado - 480) % 700 : 999; if (gole < 84 && P.vis === 'cafe' && P.cafe > 0 && t >= D) { const k = sin((gole / 84) * PI); cx += 20 * k; cy -= 58 * k; }
-    if (P.vazio) { gx += sin(T * 1.9) * 5; gy -= 10 + cos(T * 1.9) * 4; vazio = true; } g.clip(0, 0, W, VH);
-    const Bg = A5('garrafa')[tilt], Bc = vazio && P.vis === 'cafe' ? A5('copoVazio') : A5('copo:' + P.vis)[copo], yg = gy + by + tr + mo, yc = cy + by * 1.2 + tr + mo; if (fio) { const px = gx + vira - 103 + bx * 0.6, py = yg - 36; g.rect(px, py, 3, Math.max(4, yc - 42 - py), '#5a2814'); g.rect(px + 1, py, 1, Math.max(4, yc - 42 - py), '#b46c2c'); }
-    g.spr(noEscuro(Bg, ne), Math.round(gx + bx * 0.6 + vira), Math.round(yg)); g.spr(noEscuro(Bc, ne), Math.round(cx - bx + vira * 0.8), Math.round(yc));
-    if (t < 8 && P.vis !== 'x') { const J = A5('jato')[t >> 1]; g.spr(J, Math.round(cx + 18 + vira * 0.5), Math.round(cy - 26 - t * 2)); } g.clip();
+    P.abaixa = U.lerp(P.abaixa || 0, P.vis === 'expresso' && t < 14 ? 26 : 0, 0.2); gy += P.abaixa;
+    const gole = P.parado > 480 ? (P.parado - 480) % 700 : 999; if (gole < 84 && P.vis === 'cafe' && P.cafe > 0 && t >= D) { const k = sin((gole / 84) * PI); cx += 20 * k; cy -= 58 * k; some = true; }
+    if (P.vazio) { gx += sin(T * 1.9) * 5; gy -= 10 + cos(T * 1.9) * 4; vazio = true; }
+    if (P.dirT > 0) { const k = sin(P.dirT * 0.7) * P.dirT * 0.14; cx += k; cy += Math.abs(k) * 1.4; gx += k * 1.3; gy += Math.abs(k); } // levou uma: as mãos sacodem
+    if (G.screamT > 0) { const k = suave(G.screamT / 14); cy -= 22 * k; gy -= 26 * k; cx += sin(T * 2.3) * 2.4 * k; gx -= sin(T * 2.1) * 2.4 * k; }
+    g.clip(0, 0, W, VH); const Bg = A5('garrafa')[tilt], Bc = vazio && P.vis === 'cafe' && !copo ? A5('copoVazio') : A5('copo:' + P.vis)[copo], yg = Math.round(gy + by + tr * 0.3 + mo), yc = Math.round(cy + by * 1.2 + tr + mo), xg = Math.round(gx + bx * 0.6 + vira), xc = Math.round(cx - bx + vira * 0.8);
+    if (bica > 0) { const y = Math.round(-14 + 74 * bica), h = yg - 92 - y; g.rect(xg - 8, 0, 16, y - 8, '#141a2a'); g.rect(xg - 7, 0, 14, y - 9, '#7c8ea8'); g.rect(xg - 6, 0, 4, y - 9, '#e2ecf8'); g.rect(xg - 11, y - 9, 22, 10, '#141a2a'); g.rect(xg - 10, y - 8, 20, 8, '#4e5e7a'); g.rect(xg - 9, y - 8, 18, 3, '#b0c0d4'); if (bica > 0.9 && h > 0) cafeCai(g, xg, y, xg, yg - 90, 5); }
+    g.spr(noEscuro(Bg, ne), xg, yg); g.spr(noEscuro(Bc, ne), xc, yc);
+    if (serve >= 0) { const q = Math.min(1, serve * 1.15); g.oval(xc + 1, yc - 40, 5 + 10 * q, 2 + 2.6 * q, '#4a2010'); g.oval(xc + 1, yc - 40 + 0.6, 3 + 8 * q, 1 + 1.6 * q, '#8a4a20'); cafeCai(g, xg - 87, yg - 55, xc + 1, yc - 40, 4); }
+    else if (!vazio && !copo && !some && tr < 1 && P.vis !== 'cappuccino' && P.enche <= 0) g.sprEx(A5('vapor')[(T >> 3) & 3], xc + 1, yc - (P.vis === 'expresso' ? 34 : 42), { alpha: 0.34 });
+    if (t < 8) { const J = A5(P.vis === 'cappuccino' ? 'jatoEsp' : 'jato')[t >> 1]; g.spr(J, Math.round(cx + 18 + vira * 0.5), Math.round(cy - 26 - t * 2)); } g.clip();
+  }
+  // fio de café caindo de (x0, y0) até (x1, y1): sai de lado e cai, com brilho e gotinhas
+  function cafeCai(g, x0, y0, x1, y1, w) {
+    const h = y1 - y0; for (let y = 0; y < h; y++) { const q = y / h, x = Math.round(x0 + (x1 - x0) * Math.sqrt(q) + sin(y * 0.5 - T * 0.9) * 0.6), l = Math.max(2, Math.round(w * (1 - q * 0.35))); g.rect(x - (l >> 1), y0 + y, l, 1, '#3a180c'); g.rect(x - (l >> 1) + 1, y0 + y, Math.max(1, l - 2), 1, (y - T * 3) & 7 ? '#94501f' : '#eab264'); }
+    for (let i = 0; i < 4; i++) { const k = ((T * 0.11 + i * 0.27) % 1), a = i * 1.9 + 0.6; g.rect(Math.round(x1 + cos(a) * k * 11), Math.round(y1 - sin(k * PI) * 9), k < 0.6 ? 2 : 1, k < 0.6 ? 2 : 1, i & 1 ? '#b46c2c' : '#74381a'); }
   }
 
   /* ---------- painel ---------- */
@@ -1019,7 +1066,7 @@
     // munição: ícone, número grande e a reserva de café em grãos
     const pouco = P.arma === 'cafe' && P.cafe <= 4 && (T >> 3) & 1, ico = A5(P.arma === 'expresso' ? 'icoExp' : P.arma === 'cappuccino' ? 'icoCap' : 'icoCafe'); g.clip(6, y + 6, 73, 28); g.spr(ico, 8 + ((14 - ico.w) >> 1), y + 6 + ((17 - ico.h) >> 1)); numero(g, municao(), 26, y + 6 - (S.cafT >> 2)); g.clip();
     for (let q = 0; q < 12; q++) { const x = 55 + (q % 4) * 6, v = y + 7 + ((q / 4) | 0) * 5, on = P.cafe >= q * 2 + 2 ? 2 : P.cafe === q * 2 + 1 ? 1 : 0; g.rect(x, v, 5, 4, on ? (pouco ? '#8a2018' : '#5a2814') : '#221a30'); if (on) { g.rect(x, v, on === 2 ? 5 : 3, 3, pouco ? '#ff5040' : '#a8642c'); g.rect(x + 1, v, on === 2 ? 2 : 1, 1, pouco ? '#ffc0b0' : '#f0c078'); } }
-    const outra = P.arma === 'cafe' ? (P.exp ? ['2'] : P.cap ? ['3'] : null) : null; if (outra && (T >> 6) & 1) g.text(outra[0] + ':' + (P.exp ? 'EXPRESSO' : 'ESPUMA'), 42, y + 24, '#ffb060', { align: 'center' }); else g.text({ cafe: 'CAFÉ COADO', expresso: 'EXPRESSO', cappuccino: 'CAPPUCCINO' }[P.arma], 42, y + 24, pouco ? '#ff8070' : '#ffe49a', { align: 'center' });
+    if (temOutra().length && (T >> 6) % 3 === 2) g.text(I.label('b') + ': TROCAR', 42, y + 24, '#ffb060', { align: 'center' }); else g.text({ cafe: 'CAFÉ COADO', expresso: 'EXPRESSO', cappuccino: 'CAPPUCCINO' }[P.arma], 42, y + 24, pouco ? '#ff8070' : '#ffe49a', { align: 'center' });
     // objetivo
     const o = objetivo(), nv = o[0] + o[1] + o[2]; if (S.obj !== nv) { S.obj = nv; S.objT = 90; } if (S.objT > 0) S.objT--; const pisc = S.objT > 0 && (T >> 3) & 1; g.text(o[0], 123, y + (o[2] ? 6 : 10), '#ffc83c', { align: 'center' }); g.text(o[1], 123, y + (o[2] ? 16 : 20), pisc ? '#ffe49a' : '#ffffff', { align: 'center' }); if (o[2]) g.text(o[2], 123, y + 25, pisc ? '#ffe49a' : '#ffffff', { align: 'center' });
     // rosto do Kinhu
@@ -1048,9 +1095,10 @@
   }
   function avisos(g) {
     KA.ui.barraQ = KA.ui.q; // avisos do jogo sobem: o rodapé aqui é o painel
-    const m = P.mira; if (!P.morto && !S.trava && !S.viagem && S.n) g.spr(A5('mira')[m ? 1 : 0], W / 2, 90);
+    const m = P.mira; if (!P.morto && !S.trava && !S.viagem && S.n) g.spr(A5('mira')[m ? 1 : 0], W / 2, 90); desenhaBussola(g);
+    if (S.luta && !S.trava && !P.morto) { const c = S.chefe, a = U.angDiff(P.a, Math.atan2(c.y - P.y, c.x - P.x)); if (Math.abs(a) > 0.6) { const s = a > 0 ? 1 : -1, x = s > 0 ? W - 14 : 14, p = (T >> 3) & 3; g.poly([[x + s * (8 + p), 74], [x - s * 6 + s * p, 60], [x - s * 6 + s * p, 88]], '#20101c'); g.poly([[x + s * (5 + p), 74], [x - s * 4 + s * p, 64], [x - s * 4 + s * p, 84]], '#c890ff'); g.text('CHEFE', s > 0 ? W - 26 : 26, 71, '#e8d0ff', { align: s > 0 ? 'right' : 'left', outline: true }); } } // o Coordenador saiu da vista
     if (S.aviso) { const a = S.aviso; if (++a.t > a.dur) S.aviso = null; else { const k = a.t < 10 ? U.ease.outBack(a.t / 10) : a.t > a.dur - 8 ? (a.dur - a.t) / 8 : 1; if (k > 0.2) g.text(a.s, W / 2, Math.round((KA.ui.radios[0] && KA.ui.radios[0].yy < 90 && !S.luta ? KA.ui.radios[0].yy + KA.ui.radios[0].h + 8 : S.luta ? 118 : 62) - (1 - k) * 10), a.c, { align: 'center', outline: true }); } }
-    if (S.dica) { const d = S.dica; d.t++; if (d.ate && d.ate()) { S.dica = null; } else { let w = 12; for (const [k, s] of d.L) w += KA.font.width(k) + 8 + 5 + KA.font.width(s) + 12; const y = 152 + Math.round((1 - Math.min(1, d.t / 10)) * 30); let x = Math.round((W - w) / 2); g.clip(0, 0, W, VH); KA.ui.box(g, x, y, w, 22, 'escuro'); x += 10; for (const [k, s] of d.L) { x += KA.ui.key(g, k, x, y + 4, (T >> 4) & 1) + 5; g.text(s, x, y + 7, '#ffffff'); x += KA.font.width(s) + 12; } g.clip(); } }
+    const rb = KA.ui.radios[0]; if (S.dica && !(rb && rb.yy > 90)) { const d = S.dica; d.t++; /* com o rádio embaixo (na luta), a dica espera a vez */ if (d.ate && d.ate()) { S.dica = null; } else { let w = 12; for (const [k, s] of d.L) w += KA.font.width(k) + 8 + 5 + KA.font.width(s) + 12; const y = 152 + Math.round((1 - Math.min(1, d.t / 10)) * 30); let x = Math.round((W - w) / 2); g.clip(0, 0, W, VH); KA.ui.box(g, x, y, w, 22, 'escuro'); x += 10; for (const [k, s] of d.L) { x += KA.ui.key(g, k, x, y + 4, (T >> 4) & 1) + 5; g.text(s, x, y + 7, '#ffffff'); x += KA.font.width(s) + 12; } g.clip(); } }
     else if (S.perto) { const w = KA.font.width(S.perto.k) + 8 + KA.font.width(S.perto.s) + 24, x = Math.round((W - w) / 2); KA.ui.box(g, x, 112, w, 22, 'escuro'); const q = KA.ui.key(g, S.perto.k, x + 9, 116, (T >> 4) & 1); g.text(S.perto.s, x + 14 + q, 119, '#ffffff'); }
     if (S.sobe) { const n = S.n + 2, y = 44, k = (T >> 3) % 3; g.rect(166, y, 52, 22, '#120c1c'); g.rect(168, y + 2, 48, 18, '#3a0c14'); g.text(n + 'º', 178, y + 7, '#ff6a50', { outline: false }); for (let i = 0; i < 3; i++) if ((k + i) % 3 < 2) g.poly([[203 - 5, y + 16 - i * 5], [203, y + 11 - i * 5], [203 + 5, y + 16 - i * 5]], '#ff6a50'); }
     if (S.chefe && S.luta && (!S.chefe.fim || S.chefe.an === 'apanha')) { g.origin(0, -160); KA.ui.bossBar(g, { name: 'COORDENADOR SONÂMBULO', hp: S.chefe.hp, max: S.chefe.max }); g.origin(0, 0); }
@@ -1086,7 +1134,7 @@
     // coisa boa por perto: escolhe uma e vai até pegar (ou desiste)
     if (RB.it && (RB.it.fim || !itens.includes(RB.it) || RB.t > RB.itT)) { if (!RB.it.fim && itens.includes(RB.it)) RB.nao.add(RB.it); RB.it = null; } if (!RB.it && RB.t % 15 === 0) { campo(campoB, P.x, P.y, passaB); RB.gx = -1; let m = 7; for (const i of itens) { if (i.voa || i.tipo === 'cartao' || RB.nao.has(i) || (i.tipo === 'pao' && G.hp >= G.maxHp) || (S.n === 2 && S.vigia !== 'bravo' && i.x > 19 && i.y > 17.5)) continue; const d = campoB[(i.y | 0) * N + (i.x | 0)]; if (d >= 0 && d < m) { m = d; RB.it = i; RB.itT = RB.t + 280; } } }
     const it = RB.it; if (it && (P.cafe >= 8 || it.tipo === 'garrafao')) { gx = it.x; gy = it.y; } if (S.ponto && !S.ponto.ok && hyp(S.ponto.x - P.x, S.ponto.y - P.y) < 5 && reto(P.x, P.y, S.ponto.x, S.ponto.y, 0.2)) { gx = S.ponto.x; gy = S.ponto.y; }
-    if (M.q && !(S.n === 2 ? S.luz : S.al) && hyp(P.x - M.q.x, P.y - M.q.y) < 1.1 && !(P.cafe < 8)) { vira(v, Math.atan2(-M.q.ny, -M.q.nx), 0.1); v.b = RB.t % 8 < 2; return v; }
+    if (M.q && !(S.n === 2 ? S.luz : S.al) && hyp(P.x - M.q.x, P.y - M.q.y) < 1.1 && !(P.cafe < 8 && (gx !== o[3] || gy !== o[4]))) { vira(v, Math.atan2(-M.q.ny, -M.q.nx), 0.1); v.b = RB.t % 8 < 2; return v; }
     vaiAte(v, gx, gy); const calmo = S.n === 2 && P.x > 18 && P.y > 17; if (v.up && !calmo && !it && RB.t % 200 > 60) v.b = true; if (RB.t % 40 === 20) for (const p of M.portas) if (!p.alvo && hyp(p.x + 0.5 - P.x, p.y + 0.5 - P.y) < 1.4) v.b = true; if (calmo) v.b = false;
     if (hyp(P.x - RB.lx, P.y - RB.ly) < 0.004 && (v.up || v.l || v.r || v.down)) RB.preso++; else RB.preso = Math.max(0, RB.preso - 2); RB.lx = P.x; RB.ly = P.y; if (RB.preso > 40) { RB.foge = 26; RB.preso = 0; RB.lado = -RB.lado; } if (RB.foge > 0) { RB.foge--; delete v.up; v.down = RB.foge > 14; v[RB.lado > 0 ? 'r' : 'l'] = true; delete v[RB.lado > 0 ? 'l' : 'r']; }
     return v;
@@ -1098,7 +1146,8 @@
     if (S.slide && S.slide.y < P.y + 0.3) { const m = S.slide.gx + S.slide.w / 2; if (Math.abs(P.x - m) > 0.45) { vai2(Math.sign(m - P.x), 0, 4); urg = true; if (P.y < 11 && S.slide.y < P.y - 0.4) vai2(0, 1, 1.5); } }
     const sem = P.arma === 'cafe' && P.cafe < 5; if (sem && S.cald.pronto && !(urg && S.slide)) { const dx = S.cald.x - P.x, dy = S.cald.y + 0.75 - P.y, d = hyp(dx, dy) || 1; vai2(dx / d, dy / d, 1.6); }
     else if (!urg) { const it = itens.filter(i => !i.voa && !(i.tipo === 'pao' && G.hp >= G.maxHp)).sort((a, b) => hyp(a.x - P.x, a.y - P.y) - hyp(b.x - P.x, b.y - P.y))[0]; if (it && hyp(it.x - P.x, it.y - P.y) < 9) { const d = hyp(it.x - P.x, it.y - P.y) || 1; vai2((it.x - P.x) / d, (it.y - P.y) / d, 1); } else { const d = hyp(c.x - P.x, c.y - P.y); if (d < 4) vai2(P.x - c.x, P.y - c.y, 1 / d); else if (d > 7.5) vai2(c.x - P.x, c.y - P.y, 1 / d); } }
-    if (P.x < 7) mx += 1; if (P.x > 25) mx -= 1; if (P.y > 19.3) my -= 1; if (hyp(P.x - CX, P.y - CY) < 0.9 && !sem) { mx += (P.x - CX) * 2; my += (P.y - CY) * 2; } if (Math.abs(mx) + Math.abs(my) > 0.3) { if (Math.abs(P.vx) + Math.abs(P.vy) < 0.004 && RB.t % 50 < 14) { const q = mx; mx = -my * RB.lado; my = q * RB.lado; } rumo(v, mx, my); if (urg && RB.t % 3) v.b = v.up || v.l || v.r ? true : false; }
+    if (P.x < 7) mx += 1; if (P.x > 25) mx -= 1; if (P.y > 19.3) my -= 1; if (hyp(P.x - CX, P.y - CY) < 0.9 && !sem) { mx += (P.x - CX) * 2; my += (P.y - CY) * 2; } if (Math.abs(mx) + Math.abs(my) > 0.3) { if (Math.abs(P.vx) + Math.abs(P.vy) < 0.004 && RB.t % 50 < 14) { const q = mx; mx = -my * RB.lado; my = q * RB.lado; } rumo(v, mx, my); if (urg) RB.cor = 16; }
+    if (RB.cor > 0) { RB.cor--; v.b = true; } // segura a corrida (soltar logo seria trocar de bebida)
     let alvo = c, bd = 2.6; for (const q of tiros) if (!q.meu && q.fragil) { const d = hyp(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; alvo = q; } } const a = Math.atan2(alvo.y - P.y, alvo.x - P.x), q = vira(v, a, 0.045); if (q < 0.12 && municao() > 0) v.a = P.arma === 'expresso' ? true : RB.t % 4 < 2; if (G.stress >= 100) v.c = RB.t % 4 < 2; return v;
   }
 
@@ -1110,23 +1159,24 @@
     preload() { const n = Math.max(1, Math.min(4, (G.cp && G.cp.an) || 1)), L = [...F5.tarefas(n, !!(G.cp && G.cp.jr), texDo(n)), ...letreiros(n), () => KA.ui.big('NÃÃÃO!', { h: 34, th: 0.27, wob: 1, lw: 2, fill: ['#ffffff', '#ffe070', '#ff8130', '#e23040'], ext: ['#7a1420', '#4e0c18'] }), // o grito do motor também fica pronto (mesma receita do game.js)
       ...KA.item.preload()]; for (const [w, e] of [['neide', 'bravo'], ['bia', 'susto'], ['bia', 'normal'], ['junior', 'susto'], ['chefe', 'sono']]) L.push(() => KA.portrait(w, e, 0, 28), () => KA.portrait(w, e, 1, 28)); return L; },
     init(o) {
-      const cp = o.cp || null, n = Math.max(1, Math.min(4, (cp && cp.an) || 1)); T = 0; cos_ = []; RB.t = RB.preso = RB.foge = RB.cal = RB.lag = 0; RB.hist = []; RB.gx = -1; RB.it = null; RB.tSeg = 0; RB.nao.clear(); if (!o.retry) guarda = { vales: new Set(), gratos: new Set() }; if (cp && cp.v) for (const q of cp.v) guarda.vales.add(q); G.stats.coinsTotal = conta(c => c === 'o' || c === 'f' || c === 'r' || c === 'x' || c === 'mesa' || c === 'onda' || 'abedzt$hv&'.includes(c) && c.length === 1);
+      const cp = o.cp || null, n = Math.max(1, Math.min(4, (cp && cp.an) || 1)); T = 0; cos_ = []; RB.t = RB.preso = RB.foge = RB.cal = RB.lag = 0; RB.hist = []; RB.gx = -1; RB.it = null; RB.tSeg = 0; RB.nao.clear(); if (!o.retry) guarda = { vales: new Set(), gratos: new Set() }; if (cp && cp.v) for (const q of cp.v) guarda.vales.add(q); G.stats.coinsTotal = conta(c => c === 'o' || c === 'f' || c === 'r' || c === 'x' || c === 'mesa' || c === 'onda' || 'jabedzt$hv&'.includes(c) && c.length === 1);
       for (const f of F5.lote(n)) f(); const resto = n === 1 ? [...F5.lote(6), ...F5.lote(5)] : F5.lote(5); if (n > 1 || (cp && cp.jr)) while (resto.length) resto.shift()(); if (n === 4) resto.push(...F5.lote(7)); montaAndar(n, n !== 2 || !!(cp && cp.luz)); const [x, y, a] = n === 1 ? [M.ini[0], M.ini[1], 0] : n === 2 ? [16, 20.1, -PI / 2] : n === 3 ? [4, 11, PI / 2] : [15.5, 18.7, -PI / 2]; P = novoKinhu(x, y, a); if (cp) { if (cp.x) { P.x = cp.x; P.y = cp.y; P.a = cp.a || 0; } P.cafe = cp.c || 18; P.exp = cp.e || 0; P.cap = cp.p || 0; P.cA = !!cp.A || n > 1; P.cY = !!cp.Y || n > 2; if (bloqueado(P.x, P.y, 0.2)) { P.x = x; P.y = y; P.a = a; } }
       popula(n, cp); S.fundo = resto; if (ENTRA[n]) for (const p of portasDe(ENTRA[n])) { p.ab = p.alvo = 1; dAb[p.id] = 1; } S.andou = 0; if (cp) P.inv = 60;
       if (n === 4) { criaChefe(); S.apaga = 1; S.trava = true; Au.play('tensao'); roteiro(palco(!!o.retry)); } else { Au.play(n === 2 && !S.luz ? 'tensao' : 'fase5'); roteiro(comeco(n, cp)); }
     },
     update() {
-      T++; if (S.fundo && S.fundo.length && (S.n < 4 || T % 3 === 0)) adianta(S.fundo, 1); for (const c of cos_.slice()) c.update(); cos_ = cos_.filter(c => !c.done); if (S.chefe && S.olha) P.a = U.lerpAng(P.a, Math.atan2(S.chefe.y - P.y, S.chefe.x - P.x), 0.07);
+      T++; if (S.fundo && S.fundo.length && (S.n < 4 || T % 3 === 0)) adianta(S.fundo, 1); for (const c of cos_.slice()) c.update(); cos_ = cos_.filter(c => !c.done); if (S.chefe && S.olha) P.a = U.lerpAng(P.a, Math.atan2(S.chefe.y - P.y, S.chefe.x - P.x), 0.07); levantaOlhos();
       if (P.morto) { P.morto++; P.vx = P.vy = 0; if (P.morto % 22 === 0 && P.morto < 130) zinhos(P.x + cos(P.a) * 0.9, P.y + sin(P.a) * 0.9, 0.3, { k: 1.4 }); if (P.morto === 40) sfx('snore'); if (P.morto === 128) G.die({ how: 'andar ' + S.n }); vivas(); return; }
-      moveKinhu(); S.andou += hyp(P.vx, P.vy); portas(); armas(); grita(); cafeteiras(); mexeNoQuadro(); relogio(); ambiente(); if (S.voltaCafe > 0 && --S.voltaCafe === 0) troca(P.exp ? 'expresso' : P.cap ? 'cappuccino' : 'cafe'); if (S.n === 2 && !S.shh && S.vigia !== 'bravo' && P.x > 20.1 && P.y > 18.1 && P.x < 28 && S.luz) { S.shh = true; aviso('SHHH... SEM CORRER NEM JOGAR CAFÉ!', '#ffe070', 150); } if (T % 8 === 0 && S.n < 4) campo(campoP, P.x, P.y, passaZ); if (T % 6 === 0) marca();
+      moveKinhu(); S.andou += hyp(P.vx, P.vy); trocaRapida(); portas(); armas(); raspa(); grita(); cafeteiras(); mexeNoQuadro(); relogio(); ambiente(); ensina(); if (T % 10 === 0) bussola(); if (S.voltaCafe > 0 && --S.voltaCafe === 0) troca(P.exp ? 'expresso' : P.cap ? 'cappuccino' : 'cafe'); if (S.n === 2 && !S.shh && S.vigia !== 'bravo' && P.x > 20.1 && P.y > 18.1 && P.x < 28 && S.luz) { S.shh = true; aviso('SHHH... SEM CORRER NEM JOGAR CAFÉ!', '#ffe070', 150); } if (T % 8 === 0 && S.n < 4) campo(campoP, P.x, P.y, passaZ); if (T % 6 === 0) marca();
       for (const e of gente) passo(e); separa(); atualizaTiros(); atualizaItens(); mexeCoisas(); atualizaChefe(); luzes(); vivas();
       const r = M.A.sai; if (r && !S.viagem && !S.trava) { const L = portasDe(r); for (const p of L) if (!p.alvo && hyp(p.x + 0.5 - P.x, p.y + 0.5 - P.y) < 2.3 && visada(P.x, P.y, p.x + 0.5, p.y + 0.5 + (p.y > P.y ? -0.6 : 0.6), 0.5)) abre(p); if (dentro([r[0] + 0.18, r[1] + 0.18, r[2] - 0.18, r[3] - 0.18], P.x, P.y) && L.every(p => p.ab > 0.7)) { S.viagem = true; roteiro(elevador()); } }
     },
     draw(g) {
-      cam.x = P.x; cam.y = P.y; cam.a = P.a; const cai = P.morto ? U.ease.inOut(U.clamp01(P.morto / 60)) : 0; cam.olho = 0.52 + Math.sin(P.passo * 2) * 0.011 * (P.balanco || 0) - cai * 0.36; cam.hor = (S.n === 4 ? 103 : 90) + Math.round(cai * 34) - (P.tranco > 3 ? 1 : 0);
+      cam.x = P.x; cam.y = P.y; cam.a = P.a; const cai = P.morto ? U.ease.inOut(U.clamp01(P.morto / 60)) : 0; cam.olho = 0.52 + Math.sin(P.passo * 2) * 0.011 * (P.balanco || 0) - cai * 0.36; cam.hor = (S.n === 4 ? 103 + Math.round(P.olhos || 0) : 90) + Math.round(cai * 34) - (P.tranco > 3 ? 1 : 0);
       desenhaMundo(g); desenhaMaos(g); telas(g); avisos(g); painel(g); KA.ui.hud(g, { stress: true, figs: true });
     },
-    focus: () => ({ x: W / 2, y: 90 }),
+    // a íris fecha no rosto do Kinhu, no painel; no fim da fase, no crachá que ele acabou de ganhar
+    focus: () => (S && S.cracha ? [292, 106] : [192, VH + 20]),
     bot: robo,
     _t: { // só para os testes automáticos
       fere: d => fereChefe(d, P.x, P.y), estado: () => ({ P, S, M, gente, itens, RB, tiros }), ANDARES, montaAndar, bloqueado, campo, passaB, campoB },

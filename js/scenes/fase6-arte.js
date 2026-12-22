@@ -484,9 +484,9 @@
   lote(() => {
     const b = T.ceuOrg, r = U.rng(31);
     for (let i = 0; i < 260; i++) { const x = r.int(512), y = r.int(340), c = r.pick(['#ffffff', '#c8d8ff', '#ffe0f4', '#8a9aff']); b.set(x, y, c); if (r() < 0.12) { b.set(x - 1, y, '#8a9aff'); b.set(x + 1, y, '#8a9aff'); b.set(x, y - 1, '#8a9aff'); b.set(x, y + 1, '#8a9aff'); } }
-    // constelação de organograma e um planeta-rosquinha ao fundo
+    // constelação de organograma e um planeta-rosquinha ao fundo (baixo, para não ficar atrás dos corações)
     const L = [[70, 40], [40, 76], [70, 76], [100, 76], [30, 108], [52, 108], [100, 108]], lg = (a, c) => { for (let t = 0; t <= 1; t += 0.06) b.set(L[a][0] + (L[c][0] - L[a][0]) * t, L[a][1] + (L[c][1] - L[a][1]) * t, '#6a78d8'); }; lg(0, 1); lg(0, 2); lg(0, 3); lg(1, 4); lg(1, 5); lg(3, 6); for (const [x, y] of L) { b.rect(x - 2, y - 1, 5, 3, '#ffffff'); }
-    b.ellipse(330, 96, 26, 26, (x, y, X, Y) => { const d = Math.hypot(x, y); return d < 0.42 ? 0 : D.pick(C.list(['#5a1a78', '#a83a98', '#f07ab0', '#ffc0c8']), 0.62 - x * 0.3 - y * 0.42, X, Y); }); for (const [a, c] of [[-0.6, '#40c8d8'], [1.9, '#ffc850']]) b.ellipse(330, 96, 26, 26, (x, y, X, Y) => { const d = Math.hypot(x, y), q = Math.abs(U.angDiff(Math.atan2(y, x), a)); return d > 0.42 && q < 0.7 ? C.mix(c, '#20104a', U.clamp01(0.3 + x * 0.3 + y * 0.42) * 0.8) : 0; });
+    b.ellipse(330, 238, 26, 26, (x, y, X, Y) => { const d = Math.hypot(x, y); return d < 0.42 ? 0 : D.pick(C.list(['#5a1a78', '#a83a98', '#f07ab0', '#ffc0c8']), 0.62 - x * 0.3 - y * 0.42, X, Y); }); for (const [a, c] of [[-0.6, '#40c8d8'], [1.9, '#ffc850']]) b.ellipse(330, 238, 26, 26, (x, y, X, Y) => { const d = Math.hypot(x, y), q = Math.abs(U.angDiff(Math.atan2(y, x), a)); return d > 0.42 && q < 0.7 ? C.mix(c, '#20104a', U.clamp01(0.3 + x * 0.3 + y * 0.42) * 0.8) : 0; });
     b.ellipse(196, 262, 15, 15, (x, y, X, Y) => D.pick(C.list(['#103a78', '#2070b8', '#58c0e8', '#c8f4ff']), 0.6 - x * 0.32 - y * 0.42, X, Y)); T.ceuOrg = b;
   });
   lote(() => {
