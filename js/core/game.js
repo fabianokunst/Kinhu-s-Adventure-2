@@ -17,6 +17,7 @@
   KA.scene = (name, def) => { def.name = name; KA.scenes[name] = def; return def; };
   const now = () => (root.performance ? performance.now() : 0);
   const HP = [6, 5, 4], LIVES = [6, 4, 3];
+  let grito = null;
 
   const G = KA.game = {
     tick: 0, scene: null, name: '', opts: {}, trans: null, loaded: {}, paused: null, run: null, diff: 1, hp: 5, maxHp: 5, stress: 0, cp: null, hpFlash: 0, god: false, clearing: false, log: null,
@@ -61,7 +62,7 @@
     // fase concluída → cartão de ponto (nota) → próxima
     phaseClear(o = {}) { if (G.clearing && G._cl) return; G.clearing = true; G._cl = true; G.cp = null; if (G.log) G.log('FASE CONCLUÍDA'); KA.ui.radios.length = 0; G.go('result', Object.assign({ phase: G.run.phase }, o), o.trans || 'iris'); },
     // nota da fase: S A B C
-    grade() { const s = G.stats, p = G.phase, t = s.time / 60 / p.par, a = t <= 1 ? 3 : t <= 1.35 ? 2 : t <= 1.8 ? 1 : 0, h = s.deaths ? 0 : s.hits <= 1 ? 3 : s.hits <= 4 ? 2 : 1, q = s.coinsTotal ? s.coins / s.coinsTotal : 0.8, c = q >= 0.85 ? 3 : q >= 0.6 ? 2 : q >= 0.3 ? 1 : 0, sum = a + h + c; return { rank: sum >= 8 ? 'S' : sum >= 6 ? 'A' : sum >= 3 ? 'B' : 'C', a, h, c }; },
+    grade() { const s = G.stats, p = G.phase; if (s.coinsTotal) s.coins = Math.min(s.coins, s.coinsTotal); /* quem morre pode pegar o mesmo vale de novo */ const t = s.time / 60 / p.par, a = t <= 1 ? 3 : t <= 1.35 ? 2 : t <= 1.8 ? 1 : 0, h = s.deaths ? 0 : s.hits <= 1 ? 3 : s.hits <= 4 ? 2 : 1, q = s.coinsTotal ? s.coins / s.coinsTotal : 0.8, c = q >= 0.85 ? 3 : q >= 0.6 ? 2 : q >= 0.3 ? 1 : 0, sum = a + h + c; return { rank: sum >= 8 ? 'S' : sum >= 6 ? 'A' : sum >= 3 ? 'B' : 'C', a, h, c }; },
 
     /* ---------- troca de cena ----------
        tipos: 'fade' | 'iris' (cx, cy) | 'mosaic' | 'kinhu' (silhueta) | 'spin' (a tela antiga gira e some, Mode 7) | 'white' | 'none' */
@@ -74,7 +75,7 @@
       const T = G.trans, sc = KA.scenes[T.name]; if (!sc) throw new Error('cena não existe: ' + T.name);
       if (T.type === 'spin') T.snap = KA.gfx.snapshot();
       if (G.scene && G.scene.exit) G.scene.exit();
-      T.stage = 'load'; T.t = 0; T.tasks = !G.loaded[T.name] && sc.preload ? sc.preload() : []; T.total = T.tasks.length; T.lt = 0; G._load();
+      T.stage = 'load'; T.t = 0; T.tasks = !G.loaded[T.name] && sc.preload ? [...sc.preload()] : []; if (sc.pausable && !grito) T.tasks.push(G._letreiro); T.total = T.tasks.length; T.lt = 0; G._load();
     },
     _load() {
       const T = G.trans, t0 = now(); while (T.tasks.length && (root.KA_TEST || now() - t0 < 11)) T.tasks.shift()();
@@ -84,7 +85,7 @@
       if (G.log) G.log('cena: ' + G.name);
     },
     // ponto da tela onde a íris fecha/abre (a cena pode definir focus() => [x, y])
-    _focus() { const T = G.trans, f = G.scene && G.scene.focus && G.scene.focus(); return f ? [U.clamp(f[0], 0, W), U.clamp(f[1], 0, H)] : [T.cx, T.cy]; },
+    _focus() { const T = G.trans; let f = G.scene && G.scene.focus && G.scene.focus(); if (f && f.x !== undefined) f = [f.x, f.y]; return f && isFinite(f[0]) && isFinite(f[1]) ?[U.clamp(f[0], 0, W), U.clamp(f[1], 0, H)] : [T.cx, T.cy]; },
 
     /* ---------- laço ---------- */
     update() {
@@ -94,8 +95,8 @@
       if (T) { T.t++; if (T.stage === 'out') { if (T.t >= T.out) G._swap(); KA.audio.update(); return; } if (T.stage === 'load') { T.lt++; G._load(); KA.audio.update(); return; } if (T.t >= T.in) G.trans = null; }
       if (G.paused) { G.paused.update(); KA.audio.update(); return; }
       if (G.scene && G.scene.pausable && !G.trans && !KA.ui.busy && I.pressed('start') && !I.virtual) { G.pause(); return; }
-      if (KA.fx.stop > 0) KA.fx.stop--; else {
-        if (!KA.ui.busy) { if (G.scene) { if (G.stats && G.scene.pausable && !G.clearing) G.stats.time++; G.scene.update(); } KA.fx.update(); }
+      if (KA.fx.stop > 0) { KA.fx.stop--; I.guarda(); } else { // botão apertado durante a parada de impacto vale assim que ela acaba
+        if (!KA.ui.busy) { if (G.scene) { if (G.stats && G.scene.pausable && !G.clearing) G.stats.time++; G.scene.update(); } KA.fx.update(); } else KA.fx.pulso();
       }
       KA.ui.update(); KA.audio.update();
     },
@@ -107,7 +108,9 @@
       KA.ui.draw(g); if (G.paused) G.paused.draw(g);
       if (T) G._drawTrans(g, T);
     },
-    _drawScream(g) { const k = G.screamT / 40, b = KA.ui.big('NÃÃÃO!', { h: 34, th: 0.27, wob: 1, lw: 2, fill: ['#ffffff', '#ffe070', '#ff8130', '#e23040'], ext: ['#7a1420', '#4e0c18'] }); g.speedLines(G.screamX, G.screamY, 70 + (1 - k) * 60, 22, '#ffffff', G.screamT >> 2, 0.35 * k); g.sprEx(b, U.clamp(G.screamX, 80, W - 80), U.clamp(G.screamY - 46, 40, H - 40), { s: 0.7 + (1 - k) * 0.9, rot: Math.sin(G.screamT * 0.9) * 0.08, alpha: Math.min(1, k * 3) }); },
+    // letreiro do grito: nasce na carga da primeira fase, para o primeiro grito não engasgar
+    _letreiro() { return grito || (grito = KA.big('NÃÃÃO!', { h: 34, th: 0.27, wob: 1, lw: 2, fill: ['#ffffff', '#ffe070', '#ff8130', '#e23040'], ext: ['#7a1420', '#4e0c18'] })); },
+    _drawScream(g) { const k = G.screamT / 40, b = G._letreiro(); g.speedLines(G.screamX, G.screamY, 70 + (1 - k) * 60, 22, '#ffffff', G.screamT >> 2, 0.35 * k); g.sprEx(b, U.clamp(G.screamX, 80, W - 80), U.clamp(G.screamY - 46, 40, H - 40), { s: 0.7 + (1 - k) * 0.9, rot: Math.sin(G.screamT * 0.9) * 0.08, alpha: Math.min(1, k * 3) }); },
     _drawTrans(g, T) {
       const out = T.stage === 'out', k = U.clamp01(T.t / (out ? T.out : T.in)), v = out ? k : 1 - k, [cx, cy] = T.type === 'iris' || T.type === 'kinhu' ? G._focus() : [T.cx, T.cy];
       if (T.type === 'fade') g.fade(v); else if (T.type === 'white') g.fade(v, '#ffffff');

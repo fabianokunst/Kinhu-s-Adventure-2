@@ -12,7 +12,7 @@
       controles: [['◄ ►', 'Andar'], ['A', 'Pular'], ['B', 'Chinelada (segure: correr)'], ['▼', 'Agachar'], ['C', 'GRITO (com estresse cheio)']] },
     { scene: 'fase2', hora: '09:17', fim: '09:40', nome: 'TRÂNSITO DO CAOS', estilo: 'CORRIDA MODE 7', objetivo: 'Dirija o Possante até a Trampo S.A. e pegue a ÚLTIMA VAGA!', par: 200, music: 'fase2', cor: ['#c0f0ff', '#48a0f0', '#1a3a9a'],
       controles: [['◄ ►', 'Virar'], ['A', 'Acelerar'], ['B', 'Freio / ré'], ['▲', 'Nitro'], ['C', 'BUZINAÇO (com estresse cheio)']] },
-    { scene: 'fase3', hora: '09:41', fim: '10:00', nome: 'CORRE QUE O PONTO FECHA!', estilo: 'VISTO DE COSTAS', objetivo: 'Corra até o relógio de ponto antes das 10h!', par: 190, music: 'fase3', cor: ['#e8f8d0', '#58c878', '#0e5a5a'],
+    { scene: 'fase3', hora: '09:41', fim: '10:00', nome: 'CORRE QUE O PONTO FECHA!', estilo: 'VISTO DE COSTAS', objetivo: 'Corra até o relógio de ponto antes das 10h!', par: 230, music: 'fase3', cor: ['#e8f8d0', '#58c878', '#0e5a5a'],
       controles: [['◄ ►', 'Trocar de lado'], ['A', 'Pular'], ['▼', 'Escorregar'], ['B', 'Chinelada'], ['C', 'GRITO (com estresse cheio)']] },
     { scene: 'fase4', hora: '12:07', fim: '12:58', nome: 'OPERAÇÃO COXINHA', estilo: 'FURTIVIDADE', objetivo: 'Entre na cozinha da empresa e roube o almoço sem ser visto!', par: 300, music: 'fase4', cor: ['#fff0a0', '#f0903a', '#8a2a1a'],
       controles: [['◄▲▼►', 'Andar na ponta do pé'], ['A', 'Pegar / usar / esconder'], ['B', 'Correr (faz barulho)'], ['C', 'Assobiar (distrai)']] },

@@ -7,7 +7,7 @@
 (function (root) {
   const KA = root.KA, U = KA.U, C = KA.C, W = KA.W, H = KA.H;
   const rnd = U.rng(20061989), rr = (a, b) => a + rnd() * (b - a);
-  const row = new Uint32Array(W);
+  const copia = new Uint32Array(W * H);
 
   const F = KA.fx = {
     list: [], shakeA: 0, shakeT: 0, stop: 0, flashT: 0, flashD: 1, flashC: 0, flashK: 0, _shook: false, max: 420, rnd,
@@ -41,9 +41,10 @@
     // clarão suave (sem estrobo: um só pulso que apaga)
     flash(c = '#ffffff', ticks = 10, k = 0.6) { if (KA.save && KA.save.data && !KA.save.data.opt.shake) k *= 0.4; F.flashC = C.of(c); F.flashT = F.flashD = ticks; F.flashK = k; },
 
+    // tremida e clarão continuam apagando durante os diálogos (senão a tela ficaria clara até a conversa acabar)
+    pulso() { if (F.shakeT > 0) F.shakeT--; if (F.flashT > 0) F.flashT--; },
     update() {
-      if (F.shakeT > 0) F.shakeT--; if (F.flashT > 0) F.flashT--;
-      const L = F.list; let n = 0;
+      F.pulso(); const L = F.list; let n = 0;
       for (let i = 0; i < L.length; i++) {
         const p = L[i]; if (p.wait > 0) { p.wait--; L[n++] = p; continue; }
         if (++p.t >= p.life) continue;
@@ -74,9 +75,10 @@
       if (F._shook) return; F._shook = true;
       if (F.shakeT > 0 && F.shakeA > 0) {
         const k = F.shakeA * (F.shakeT / (F.shakeD || 1)), t = F.shakeT, dx = Math.round(Math.sin(t * 2.1) * k), dy = Math.round(Math.cos(t * 2.9) * k * 0.8), fb = g.fb;
-        if (dx || dy) for (let i = 0; i < H; i++) { const y = dy > 0 ? H - 1 - i : i, sy = U.clamp(y - dy, 0, H - 1); row.set(fb.subarray(sy * W, sy * W + W)); for (let x = 0; x < W; x++) fb[y * W + x] = row[U.clamp(x - dx, 0, W - 1)]; }
+        // a borda que sobra é espelhada (repetir a última linha deixava listras)
+        if (dx || dy) { const a = Math.abs(dx), S = W - a; copia.set(fb); for (let y = 0; y < H; y++) { let q = y - dy; if (q < 0) q = -q; else if (q >= H) q = 2 * (H - 1) - q; const r = q * W, d = y * W; if (dx >= 0) { fb.set(copia.subarray(r, r + S), d + a); for (let x = 0; x < a; x++) fb[d + x] = copia[r + a - x]; } else { fb.set(copia.subarray(r + a, r + W), d); for (let x = 0; x < a; x++) fb[d + S + x] = copia[r + W - 2 - x]; } } }
       }
-      if (F.flashT > 0) { const k = ((F.flashK * F.flashT) / F.flashD) * 256 | 0, fb = g.fb; if (k > 0) for (let i = 0; i < fb.length; i++) fb[i] = g.mixPx(fb[i], F.flashC, k); }
+      if (F.flashT > 0) { const k = ((F.flashK * F.flashT) / F.flashD) * 256 | 0, fb = g.fb, q = 256 - k, c1 = Math.imul(F.flashC & 0xff00ff, k), c2 = Math.imul(F.flashC & 0xff00, k); if (k > 0) for (let i = 0, n = fb.length; i < n; i++) { const p = fb[i]; fb[i] = 0xff000000 | (((Math.imul(p & 0xff00ff, q) + c1) >>> 8) & 0xff00ff) | (((Math.imul(p & 0xff00, q) + c2) >>> 8) & 0xff00); } }
     },
   };
 

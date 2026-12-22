@@ -40,6 +40,7 @@
           if (used) { I.lastDevice = 'controle'; if (!I._padOn) I.anyHit = true; } I._padOn = used;
         }
       }
+      for (const a in I.tarde) cur['!' + a] = true; I.tarde = {};
       I.cur = cur; I.hits = {}; I.touchHits = {}; I.any = I.anyHit; I.anyHit = false;
       for (const a in I.map) I.held[a] = cur[a] ? (I.held[a] || 0) + 1 : 0;
       if (I.virtual) I.any = Object.keys(cur).some(a => cur[a] && !I.prev[a]);
@@ -53,7 +54,9 @@
     // tecla crua (ex.: 'KeyT'); sempre false nos robôs
     key: code => !I.virtual && !!I.keys[code],
     // esquece apertos pendentes (ao trocar de tela)
-    clear() { I.hits = {}; I.touchHits = {}; I.anyHit = false; I.any = false; for (const k in I.cur) if (k[0] === '!') delete I.cur[k]; I.prev = Object.assign({}, I.cur); },
+    // guarda para o próximo tick os botões apertados agora (o jogo está parado no impacto e a cena não os veria)
+    tarde: {}, guarda() { for (const a in I.map) if (I.pressed(a)) I.tarde[a] = true; },
+    clear() { I.tarde = {}; I.hits = {}; I.touchHits = {}; I.anyHit = false; I.any = false; for (const k in I.cur) if (k[0] === '!') delete I.cur[k]; I.prev = Object.assign({}, I.cur); },
     // nome do botão para mostrar nas dicas, conforme o aparelho usado
     label(a) {
       const T = { teclado: { a: 'Z', b: 'X', c: 'C', start: 'ENTER', confirm: 'ENTER', l: 'Q', r: 'E' }, controle: { a: 'A', b: 'X', c: 'Y', start: 'START', confirm: 'A', l: 'LB', r: 'RB' }, toque: { a: 'A', b: 'B', c: 'C', start: 'START', confirm: 'A', l: 'L', r: 'R' } };

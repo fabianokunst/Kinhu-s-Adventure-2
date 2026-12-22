@@ -53,7 +53,7 @@ KA.phases[0].figs = [{ nome: 'O PIJAMA', desc: 'Uniforme oficial por três anos.
 KA.art.def('fig:0:0', () => bmp56x64);      // arte de cada figurinha do álbum (índice da fase, 0..2)
 ```
 
-Durante diálogo modal, pausa e "hitstop" o `update()` da cena não roda (o `draw()` sim).
+Durante diálogo modal, pausa e "hitstop" o `update()` da cena não roda (o `draw()` sim). Botão apertado durante o hitstop não se perde: `I.pressed` responde no primeiro tick em que a cena volta a rodar. Tremida e clarão continuam apagando durante o diálogo.
 
 ### KA.game (regras gerais)
 
@@ -131,7 +131,7 @@ Eixos: x direita, y cima, z para o observador. `yaw` 0 = de frente, 90 = virado 
 - `KA.ui.say([['kinhu', 'susto', 'Texto com *destaque*.'], { who, emo, text, sfx, shake, music, top }], { id: 'f1-inicio', done: fn, top, live })` — modal; com `id` só aparece uma vez por partida (não repete ao morrer).
 - `KA.ui.radio('bia', 'Dica rápida.', { id, emo, y })` — não para o jogo. A caixa desvia do Kinhu sozinha (sobe ou desce) quando ele é um `KA.Hero`; quem desenha o Kinhu de outro jeito pode avisar a cada quadro com `KA.ui.heroi = { x, y, q: KA.ui.q }` (x, y = pés dele na tela).
 - `KA.ui.banner('CHEFE!', { kind: 'zoom'|'slam'|'slide'|'spin', sub, t, y, h })`, `KA.ui.toast(...)`.
-- `KA.ui.hud(g, { stress: true, weapon: { icon, n }, bar: { label, v, max, c }, boss: { name, hp, max }, clock, hearts, vales, score, figs })` — chame no fim do `draw` (a tremida de tela é aplicada nele). O topo da tela (y < 38) é do HUD.
+- `KA.ui.hud(g, { stress: true, weapon: { icon, n }, bar: { label, v, max, c }, boss: { name, hp, max, y }, clock, hearts, vales, score, figs })` — chame no fim do `draw` (a tremida de tela é aplicada nele). O topo da tela (y < 38) é do HUD. `boss.y` muda a altura da barra do chefe (padrão: rodapé).
 - `KA.ui.box(g, x, y, w, h, 'azul'|'papel'|'escuro'|'verde'|'vermelho'|'branco')`, `KA.ui.key(g, 'Z', x, y)`.
 
 ### Roteiros
