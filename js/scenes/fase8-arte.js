@@ -345,7 +345,8 @@
     b.text('TRAMPO S.A.', 256, 118, '#c8bccc', { align: 'center', scale: 2 }); b.text('TRAMPO S.A.', 256, 396, '#c8bccc', { align: 'center', scale: 2 });
     return b;
   });
-  F8.texTelhado = () => { const t = KA.gfx.tex(art('telhado')); t.orig = t.levels.map(l => l.px.slice()); return t; };   // guarda o original para recomeçar o ato
+  // a laje já quebrada do ato 3 é uma cópia: o chão do ato 2 continua inteiro e a troca de ato não engasga
+  F8.texLaje = () => { const o = art('telhado'), b = new Bmp(o.w, o.h); b.px.set(o.px); return F8.quebraTelhado(KA.gfx.tex(b), 0); };
   /* recorta a laje: k = quanto já se soltou (0 = quadrada inteira com beirada irregular; 1 = só o círculo da arena).
      Mexe direto nos pixels de todos os níveis do Mode 7 */
   const DENTE = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const a = (i / 1024) * 32; DENTE[i] = U.noise(a, 0, 5, 32) * 26 + U.noise(a * 4, 1, 6, 128) * 9; }
@@ -360,7 +361,6 @@
     });
     return tex;
   };
-  F8.restauraTelhado = tex => { tex.levels.forEach((l, i) => l.px.set(tex.orig[i])); return tex; };
 
   /* =======================================================
      7. ATO 3: MAR DE NUVENS E O SOL-RELÓGIO

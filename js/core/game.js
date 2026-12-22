@@ -124,7 +124,7 @@
     /* ---------- pausa ---------- */
     pause() {
       KA.audio.sfx('pause'); KA.audio.duck(0.35); const snap = KA.gfx.snapshot(); let sub = null, t = 0; const close = () => { G.paused = null; KA.audio.duck(1); KA.input.clear(); };
-      const menu = new KA.ui.Menu([{ label: 'CONTINUAR', ok: close }, { label: 'VOLTAR AO CHECKPOINT', ok: () => { close(); G.run.lives++; G.stats.deaths--; G.die(); } }, { label: 'OPÇÕES', ok: () => { sub = G.optionsMenu(() => { sub = null; }); } }, { label: 'SAIR PARA O TÍTULO', ok: () => { G.saveRun(); close(); KA.audio.stop(0.4); G.go('title', {}, 'mosaic'); } }], { back: close, w: 190 });
+      const menu = new KA.ui.Menu([{ label: 'CONTINUAR', ok: close }, { label: 'VOLTAR AO CHECKPOINT', ok: () => { close(); if (G.trans || G.clearing) return; if (!G.infinite) G.run.lives++; G.stats.deaths--; G.die(); } }, { label: 'OPÇÕES', ok: () => { sub = G.optionsMenu(() => { sub = null; }); } }, { label: 'SAIR PARA O TÍTULO', ok: () => { G.saveRun(); close(); KA.audio.stop(0.4); G.go('title', {}, 'mosaic'); } }], { back: close, w: 190 });
       G.paused = { update() { t++; if (KA.input.pressed('start') && !sub) { KA.audio.sfx('pause'); close(); return; } (sub || menu).update(); },
         draw(q) { q.put(snap); q.fade(0.5, '#0a0c24'); const m = sub || menu, b = KA.ui.big('PAUSA', { h: 24, wob: 0.5, ext: ['#8a2a12'] }); q.sprEx(b, W / 2, 34, { rot: Math.sin(t * 0.04) * 0.05, s: 1 + (1 - E.outBack(Math.min(1, t / 12))) * 1.5 }); m.draw(q, (W - m.w) / 2, 60); const p = G.phase; if (p && !sub) { q.text(p.nome, W / 2, 144, '#ffe49a', { align: 'center' }); q.para('*Objetivo:* ' + p.objetivo, 62, 160, 262, '#e9effb'); } } };
     },
