@@ -16,7 +16,7 @@ Segunda-feira, 08:50. Kinhu trabalha de casa há três anos, de pijama, com a vi
 | 3 | 09:41 | CORRE QUE O PONTO FECHA! | Elevador quebrado: corre pelos corredores, foge da bola de papelada, vence a impressora e bate o ponto às 09:59:59. |
 | 4 | 12:07 | OPERAÇÃO COXINHA | Refeitório "só para quem bateu a META". Invade a cozinha e rouba o almoço. **Dona Neide** o pega... e vira aliada: conta que alguém trocou o café da empresa por DESCAFEINADO e dá a ele a **garrafa térmica de café de verdade**. |
 | 5 | 13:58 | SONO PÓS-ALMOÇO | Sem cafeína, todo mundo virou zumbi de sono. Acorda os colegas a cafezadas. Chefe: o Coordenador Sonâmbulo. |
-| 6 | 15:30 | A REUNIÃO QUE PODIA SER UM E-MAIL | É sugado pelo projetor para a Dimensão PowerPoint e salva **Dona Vera**, a presidente, presa há 3 anos numa reunião que nunca acaba. Ela: *"Fim do home office? Eu nunca assinei isso!"* |
+| 6 | 15:30 | A REUNIÃO QUE PODIA SER UM E-MAIL | É sugado pelo projetor para a Dimensão dos Slides e salva **Dona Vera**, a presidente, presa há 3 anos numa reunião que nunca acaba. Ela: *"Fim do home office? Eu nunca assinei isso!"* |
 | 7 | 17:02 | A TORRE DA DIRETORIA | Catracas travam os elevadores: sobe por fora do prédio, com a papelada subindo atrás. |
 | 8 | 17:51 | HORA EXTRA: SR. CATRACA | O vilão é a velha **catraca da portaria**, que ganhou vida: ela se alimenta de pontos batidos e passou fome com o home office. Vira o **CATRACATRON 9000**. Às 18:00 em ponto o expediente acaba, a Farofa rouba o crachá-mestre e o GRITO final do Kinhu encerra o assunto. |
 
@@ -172,6 +172,8 @@ node tools/play.js fase1 --keys "0:right;60:right,a"   roteiro de botões   (--i
 node tools/play.js fase1 --nodraw --infinite --diff 2  só a lógica, bem rápido
 node tools/play.js fase1 --macaco 7 --nodraw --god     aperta botões ao acaso (acha travamento e exceção)
 node tools/play.js fase1 --atraso 10                   o robô reage 10 ticks atrasado, como gente
+node tools/jornada.js                                  joga o JOGO INTEIRO (--de 3 --ate 5 = só um trecho; --diff 2 = Sênior)
+node tools/confere.js 1 4                              bateria de provas das fases (3 dificuldades, reflexo lento, botões ao acaso)
 node tools/bundle.js                                   gera dist/kinhus-adventure-2.html
 ```
 Em scripts próprios: `const E = require('./tools/env.js'), KA = E.boot(); E.savePng(arquivo, bmp, ampliacao); E.sheet(KA, [bmps], { cols })` e `require('./tools/play.js').run({ scene, t, onTick(KA, k) {} })`.

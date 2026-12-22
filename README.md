@@ -25,7 +25,7 @@ Baixe a pasta e abra o `index.html` com dois cliques. Não precisa instalar nada
 | Enter | START: pausa e confirma |
 | M / F | som / tela cheia |
 
-No celular, os botões aparecem na tela. Os controles de cada fase são mostrados antes de ela começar.
+Um controle de videogame ligado ao computador também serve. No celular, os botões aparecem na tela. Os controles de cada fase são mostrados antes de ela começar.
 
 O progresso fica salvo no navegador. **Baixar save** e **Carregar save**, embaixo da tela, levam o progresso para outro computador.
 
@@ -50,5 +50,6 @@ São três dificuldades (Estagiário, Pleno e Sênior), notas de C a S e 24 figu
 - `js/art/`: personagens e objetos. `js/scenes/`: abertura, menus, cenas e fases. `js/audio/`: sons e músicas.
 - `docs/PROJETO.md`: a história completa e como o motor funciona. `docs/FASES.md`: o plano de cada fase.
 - `node tools/play.js fase1`: joga uma fase sozinho, sem navegador, e tira fotos.
+- `node tools/jornada.js`: joga o jogo inteiro, do título ao final.
 - `node tools/bundle.js`: junta tudo em um único arquivo, `dist/kinhus-adventure-2.html`.
 - `node tools/make-assets.js`: refaz o ícone e a capa.

@@ -428,6 +428,144 @@
     hero.auto = { right: true, b: true }; yield () => hero.x > 1606; hero.auto = {}; hero.visible = false; sfx('jump'); const x0 = hero.x, a = KA.heroActor('kinhu'); S.voo = { b: a.get('jump', 0, 62), x: x0, y: CHAO, s: 1 }; yield* KA.tween(30, k => { S.voo.x = U.lerp(x0, X, k); S.voo.y = U.lerp(CHAO, Y + 14, k) - Math.sin(k * Math.PI) * 46; S.voo.s = 1 - 0.35 * k; S.voo.rot = k * TAU; }, 'lin'); S.voo = null; sfx('splash'); fx.burst(X, Y - 8, { n: 30, cols: ['#ffffff', '#a8d0ff', '#e0f8ff'], kind: 'dot', spd: 3.6, up: 2, size: 6 }); fx.shake(4, 16); hero.x = X; yield 16; proximo('giro');
   }
 
+  /* ---------- 2. DENTRO DA MÁQUINA DE LAVAR ----------
+     O tambor inteiro gira. O centro do mundo é (0, 0); o piso é a
+     própria parede redonda (o Kinhu anda, escorrega e é arrastado
+     por ela). Esponjas presas ao tambor giram junto, os sabonetes
+     giram ao contrário. Três ciclos: LAVAGEM, ENXÁGUE (enche de
+     água) e CENTRIFUGAÇÃO (rápido, invertendo o sentido).       */
+  const RT = 166, FIOS = 112;                                   // raio útil e raio das esponjas
+  const chaoT = x => Math.sqrt(Math.max(0, RT * RT - x * x));
+  const naRoda = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+  TRECHOS.push({
+    nome: 'tambor', cam: { look: 0, oy: 122 }, extra: 36, vales: [],
+    monta(o) {
+      const p = (o.cp && o.cp.p) || 0, tb = (S.tb = { rot: 0.6, w: 0, wA: 0, ciclo: p, q: 0, agua: 260, aguaA: 260, travas: [], bolhas: [], patos: [], voz: 0, naBolha: null, sec: 0 });
+      map = { dyn: [], gravity: 1, solids(x0, y0, x1, y1) { const out = []; for (const d of this.dyn) if (!d.off && d.x < x1 && d.x + d.w > x0 && d.y < y1 && d.y + d.h > y0) out.push(d); const larg = x1 - x0; if (larg < 9 || larg > 24) { const x = larg > 24 ? hero.x + hero.vx : (x0 + x1) / 2, y = chaoT(x); if (Math.abs(x) < RT) out.push({ x: x - 40, y, w: 80, h: 60, one: true, dx: 0, dy: 7, tambor: true }); } return out; } };
+      hero.world = map; cam = new KA.Cam(-W / 2, -RT - 26, W / 2, RT + 26); S.w = W; hero.x = 0; hero.y = p ? chaoT(0) : -40; hero.face = 1;
+      for (let i = 0; i < 5; i++) { const a0 = (i / 5) * TAU; const r = movel7(50, t => { const [x, y] = naRoda(tb.rot + tb.w * (t - T) + a0, FIOS); return [x - 25, y - 5]; }); r.a0 = a0; r.tipo = 'esponja'; }
+      for (let i = 0; i < 2; i++) { const a0 = i * Math.PI, r = movel7(40, t => { const [x, y] = naRoda(-(tb.rot + tb.w * (t - T)) * 0.8 + a0, 44); return [x - 20, y - 4]; }, { ice: true }); r.tipo = 'sabao'; }
+      const roda = (n, r, giro, off) => { for (let i = 0; i < n; i++) { const id = '2:' + r + ':' + i; if (!pegos.has(id)) S.vales.push({ x: 0, y: 0, id, f: i * 6, orb: [r, (i / n) * TAU + off, giro] }); } }; roda(12, 76, 1, 0.1); roda(10, 142, 1, TAU / 10); item('figurinha', 0, 6, { n: 1 });
+      ciclo(p); if (!p) roteiro(quedaTambor); else hero.lock = false;
+    },
+    antes() {
+      const tb = S.tb; tb.q++; tb.w += (tb.wA - tb.w) * (tb.fim ? 0.03 : 0.025); tb.rot += tb.w; tb.agua += U.clamp(tb.aguaA - tb.agua, -0.9, 1.7);
+      for (const v of S.vales) if (v.orb) { const [x, y] = naRoda(v.orb[1] + tb.rot * v.orb[2], v.orb[0]); v.x = x; v.y = y; }
+      const h = hero, molhado = h.y - 12 > tb.agua && !h.dead; if (molhado !== tb.mol && !h.lock) { if (Math.abs(h.vy) > 1.5) { sfx('splash', { vol: 0.7 }); for (let i = 0; i < 9; i++) fx.add({ x: h.x + rng.range(-10, 10), y: tb.agua, vx: rng.range(-1.6, 1.6), vy: rng.range(-3.4, -1), g: 0.16, life: 26, size: 3.4, c: rng.pick(['#ffffff', '#bfeaff', '#6ab8ff']), kind: 'dot' }); } } tb.mol = molhado; map.gravity = 1;
+      // carregado por uma bolha: sobe flutuando; o botão de pulo estoura
+      if (tb.naBolha) { const b = tb.naBolha; if (b.fim || h.hurtT > 0 || h.dead) tb.naBolha = null; else if (I.pressed('a') && !h.lock) { estoura(b); tb.naBolha = null; h.coyote = 8; h.vy = 0; } else { map.gravity = 0; h.vy = -1.25; h.vx = U.clamp(h.vx, -1.3, 1.3); h.ground = false; h.ride = null; return; } }
+      if (molhado) { map.gravity = 0.36; if (h.vy > 1.3) h.vy = 1.3; if (h.vy < -3.6 && !tb.salto) h.vy *= 0.9; h.vx *= 0.955; const flor = h.y - 26 < tb.agua; if (I.pressed('a') && !h.ground && !h.lock) { if (flor) { h.coyote = 8; tb.salto = 20; map.gravity = 1; } else { h.vy = -3.1; h.coyote = 0; sfx('swim'); h.at = 0; fx.add({ x: h.x, y: h.y - 30, vy: -0.6, life: 40, size: 3, c: '#d8f4ff', kind: 'dot' }); } } if (tb.salto > 0) { tb.salto--; map.gravity = 1; } } else tb.salto = 0;
+      // encosta íngreme: escorrega de volta para o fundo
+      if (h.ground && h.ride && h.ride.tambor) { const a = Math.asin(U.clamp(h.x / RT, -1, 1)), q = Math.abs(a) - 0.52; h.ride.one = false; h.ride.dy = 0; h.ride.belt = -tb.w * h.y * U.clamp01(1 - (Math.abs(a) - 0.3) / 0.5) * 0.85; if (q > 0) { h.vx -= U.sign(a) * q * 0.95; if (T % 5 === 0) fx.dust(h.x, h.y, 1, '#e8f8ff'); } }
+    },
+    tick() {
+      const tb = S.tb, h = hero; if (h.drop > 0 && h.y > chaoT(h.x) - 4) h.drop = 0;
+      // mantém dentro do círculo
+      if (!h.dead) { h.x = U.clamp(h.x, -150, 150); const yf = chaoT(h.x); if (h.y > yf + 0.5) { h.y = yf; if (h.vy > 0) h.vy = 0; } const yh = h.y - h.h; if (yh < 0) { const l = Math.sqrt(Math.max(100, (RT - 2) * (RT - 2) - yh * yh)) - 6; if (Math.abs(h.x) > l) h.x = U.sign(h.x) * l; if (yh < -RT + 6) { h.y = -RT + 6 + h.h; if (h.vy < 0) { h.vy = 0; sfx('bump', { vol: 0.5 }); } } } }
+      for (const t of tb.travas) { const [x, y] = naRoda(t.a + tb.rot, RT - 15); t.x = x; t.y = y + 16; t.w = 30; t.h = 32; if (t.pisca > 0) t.pisca--; if (t.ok || h.lock) continue; for (const s of h.shots) if (t.pisca <= 0 && s.hits(t)) { s.mark(t, true); acertaTrava(t); break; } }
+      // bolhas que sobem
+      if (tb.ciclo < 3 && !h.lock && T % (tb.ciclo === 1 ? 84 : 128) === 40 && tb.bolhas.length < 4) tb.bolhas.push({ x: rng.range(-96, 96), y: Math.min(tb.agua + 30, 138), r: 3, R: 20 + rng.int(4), t: 0, f: rng() * 6 });
+      for (const b of tb.bolhas) { b.t++; b.r = Math.min(b.R, b.r + 0.5); if (tb.naBolha === b) { b.x = h.x; b.y = h.y - 17; b.r = U.approach(b.r, 25, 1); if (b.y < -104 || Math.hypot(b.x, b.y) > 138 && b.y < 0) { estoura(b); tb.naBolha = null; h.vy = -2; } } else { b.y -= 0.72; b.x += Math.sin(b.t * 0.04 + b.f) * 0.5; if (Math.hypot(b.x, b.y) > RT - b.r) { if (b.y < 0) estoura(b); else b.x *= 0.98; } if (!b.fim && !tb.naBolha && !h.dead && !h.lock && b.r > 14 && Math.hypot(b.x - h.x, b.y - h.cy) < b.r + 5 && h.hurtT <= 0) { tb.naBolha = b; b.x = h.x; h.vy = 0; sfx('gulp', { rate: 1.4 }); if (!tb.dica) { tb.dica = 1; ui.radio('bia', 'A bolha te carrega! ' + I.label('a') + ' *estoura* e pula.', { id: 'f1-bolha' }); } } } }
+      tb.bolhas = tb.bolhas.filter(b => !b.fim); if (tb.naBolha && T % 9 === 0) fx.add({ x: h.x + rng.range(-14, 14), y: h.y + 8, vy: -0.4, life: 26, size: 2, c: '#ffffff', kind: 'dot' });
+      // patinhos boiando
+      for (const p of tb.patos) { p.t++; const r = p.r, sobre = h.ride === r; p.x += Math.sin(p.t * 0.013 + p.f) * 0.55; const L = Math.sqrt(Math.max(400, RT * RT - tb.agua * tb.agua)) - 34; p.x = U.clamp(p.x, -L, L); const y = tb.agua + Math.sin(T * 0.05 + p.f) * 2 + (sobre ? 4 : 0) - 9; r.dx = p.x - 19 - r.x; r.dy = y - r.y; r.x += r.dx; r.y = y; r.off = tb.agua > 120; if (sobre && !p.quac) { p.quac = 1; sfx('spring', { rate: 1.6, vol: 0.5 }); fx.text(p.x, y - 30, 'QUÉ!', '#ffe070'); } if (!sobre) p.quac = 0; }
+      if (tb.passo) tb.passo();
+    },
+    hud: () => ({ bar: { label: 'TRAVAS', v: S.tb.abertas || 0, max: 6, c: '#48d870' } }),
+    pinta: pintaTambor,
+    grito() { for (const t of S.tb.travas) if (!t.ok && cam.sees(t.x, t.y, 0)) acertaTrava(t, 9); },
+    bot() {
+      const k = {}, h = hero, tb = S.tb; if (h.lock) return k; const pv = h._pv || {}; const alvos = tb.travas.filter(t => !t.ok);
+      if (!h.shots.length && !pv.b && h.throwT <= 0 && alvos.length) for (const [dx, dy] of [[h.face, 0], [0, -1], [h.face * 0.7, -1], [-h.face, 0]]) {
+        let x = h.x + dx * 10, y = h.y - 22 + dy * 8, vx = dx * 6.4 + h.vx * 0.4, vy = dy * 6.4, ok = false; for (let n = 1; n < 24 && !ok; n++) { x += vx; y += vy; vx *= 0.955; vy *= 0.955; for (const t of alvos) { const [tx, ty] = naRoda(t.a + tb.rot + tb.w * n, RT - 15); if (t.pisca - n < 0 && Math.abs(x - tx) < 19 && Math.abs(y - ty) < 19) ok = true; } }
+        if (ok) { if (dx === -h.face && !dy) { k[dx > 0 ? 'right' : 'left'] = true; return k; } k.b = true; if (dy) k.up = true; if (dy && dx) k[dx > 0 ? 'right' : 'left'] = true; return k; }
+      }
+      const e = S.ents.find(q => q.vivo && q.perigo && Math.hypot(q.x + q.vx * 14 - h.x, q.y - 10 - h.cy) < 44); if (e && h.ground && !pv.a && !(e.y < h.y - 60)) { k.a = true; k[e.x > h.x ? 'left' : 'right'] = true; return k; } if (!h.ground && h.vy < 0 && tb.agua > 100) k.a = pv.a;
+      if (tb.agua < 120) { const lado = alvos.length && Math.cos(alvos[0].a + tb.rot + 0.5) < 0 ? -1 : 1; vaiX(k, lado * 74, 10); if (!tb.naBolha && h.y - 20 > tb.agua && h.vy > 0.3) k.a = !pv.a; return k; }
+      vaiX(k, tb.w > 0 ? 24 : -24, 12); return k;
+    },
+  });
+  const CICLOS = [['LAVAGEM', 'ROUPA DELICADA E DONO TAMBÉM'], ['ENXÁGUE', 'SEGURA O FÔLEGO!'], ['CENTRIFUGAÇÃO', 'AGORA É QUE GIRA!']];
+  function estoura(b) { if (b.fim) return; b.fim = true; sfx('tac', { rate: 1.8 }); fx.burst(b.x, b.y, { n: 12, cols: ['#ffffff', '#bfeaff', '#ffd0f0'], kind: 'dot', spd: 2.6, size: 3, g: 0.05 }); fx.ring(b.x, b.y, 30, '#e0f8ff', 12); }
+  // começa um ciclo da máquina
+  function ciclo(n) {
+    const tb = S.tb; tb.ciclo = n; tb.q = 0; tb.abertas = [0, 1, 3][n]; tb.passo = null; const mk = (a, hp) => ({ a, hp, hp0: hp, ok: false, pisca: 30 });
+    if (n === 0) { tb.wA = 0.0075; tb.travas = [mk(2.4 - tb.rot, 1)]; if (G.diff) meiaSolta(1.2, 84, 0); }
+    if (n === 1) {
+      tb.wA = -0.0065; tb.aguaA = 34; tb.travas = [mk(0.4 - tb.rot, 1), mk(0.4 - tb.rot + Math.PI, 1)]; sfx('splash'); liga('flood', { vol: 0.35 });
+      for (let i = 0; i < 2; i++) { const p = { x: i ? 62 : -62, t: 0, f: i * 2.6, r: null }; p.r = plat(p.x - 19, 200, 38, { off: true }); tb.patos.push(p); }
+      piranha(-1, 150); if (G.diff) piranha(1, 330); ui.radio('bia', 'Tá enchendo! ' + I.label('a') + ' na água *nada*. As travas só abrem *fora d\'água*!', { id: 'f1-agua' });
+    }
+    if (n === 2) {
+      desliga('flood'); tb.aguaA = 260; const v = G.by(0.0105, 0.0125, 0.0145); tb.wA = v; tb.travas = [0, 1, 2].map(i => mk(i * (TAU / 3) + 0.9 - tb.rot, 1)); for (const p of tb.patos) p.vai = 1; for (const e of S.ents.slice()) derrota(e, 1); meiaSolta(0, 78, 1); if (G.diff) meiaSolta(Math.PI, 78, 2);
+      // inverte o sentido: a máquina apita antes
+      tb.passo = () => { const c = tb.q % 420; if (c === 420 - 60) { sfx('warning', { vol: 0.7 }); tb.av = 60; } if (tb.av > 0) tb.av--; if (tb.q > 10 && c === 0) { tb.wA = -tb.wA; sfx('whoosh'); fx.shake(3, 16); } };
+      ui.radio('bia', 'Última etapa: *três travas* de uma vez! Dá para jogar o chinelo *para cima* com ▲.', { id: 'f1-centri' });
+    }
+    ui.banner(CICLOS[n][0], { kind: 'spin', sub: CICLOS[n][1], t: 100, y: 96, h: 28, fill: ['#ffffff', '#c0f0ff', '#50b8ff', '#2a6ae0'] });
+  }
+  function acertaTrava(t, n = 1) {
+    const tb = S.tb; if (t.ok || t.pisca > 0 && n < 9) return; if (t.y - 16 > tb.agua) { sfx('tac'); fx.text(t.x, t.y - 34, 'EMPERRADA!', '#bfeaff'); t.pisca = 20; return; }
+    t.hp -= n; t.pisca = 22; fx.hitstop(3); fx.shake(2, 8); if (t.hp > 0) { sfx('metal'); fx.spark(t.x, t.y - 16, { size: 10 }); return; }
+    t.ok = true; tb.abertas++; sfx('switch'); sfx('metal', { rate: 0.8 }); fx.burst(t.x, t.y - 16, { n: 18, cols: ['#a0ffb8', '#28d860', '#ffffff'], spd: 3.4 }); fx.ring(t.x, t.y - 16, 46, '#90f0a8', 20); G.score(300, t.x, t.y - 40); G.addStress(8); chuva(t.x * 0.8, t.y * 0.8 - 14, 4);
+    if (tb.travas.every(q => q.ok)) { const n2 = tb.ciclo + 1; sfx('checkpoint', { vol: 0.6 }); if (n2 < 3) roteiro(function* () { tb.wA = 0; yield 70; ciclo(n2); G.checkpoint({ a: 2, p: n2, calca: true, cracha: false }, true); }); else roteiro(fimTambor); }
+  }
+  // meia solta: dá voltas ao contrário do tambor
+  const meiaSolta = (a, r, cor) => ente({ a, r, cor, raio: 0, w: 24, h: 24, sombra: false, solta: 2, foto: () => A('meiaSolta')[cor], tick(e) { const tb = S.tb, s = tb.w >= 0 ? -1 : 1; e.wv = U.approach(e.wv || 0, s * G.by(0.009, 0.012, 0.015), 0.0004); e.a += e.wv; const [x, y] = naRoda(e.a, e.r + Math.sin(e.t * 0.03) * 26); e.vx = x - e.x; e.x = x; e.y = y + 12; e.perigo = e.t > 50; }, pinta(g, X, Y) { g.sprEx(A('meiaSolta')[cor], X, Y - 12, { rot: this.t * 0.07 * (this.wv > 0 ? 1 : -1), alpha: this.t < 50 ? 0.4 + (this.t & 8 ? 0.3 : 0) : 1 }); } });
+  // meia-piranha: nada no fundo, borbulha (aviso) e salta para fora d'água
+  const piranha = (lado, espera) => ente({ x: lado * 90, y: 400, w: 28, h: 18, raio: 0, st: 'nada', st0: 0, hp: 1, sombra: false, solta: 2, esp: espera, face: -lado, foto: () => A('piranha')[1],
+    tick(e) { const tb = S.tb, q = e.t - e.st0; e.perigo = tb.agua < 100;
+      if (e.st === 'nada') { e.vx = e.face * 1.1; e.x += e.vx; const L = Math.sqrt(Math.max(400, RT * RT - (tb.agua + 46) * (tb.agua + 46))) - 26; if (Math.abs(e.x) > L) { e.x = U.sign(e.x) * L; e.face = -U.sign(e.x); } e.y = Math.max(tb.agua + 62, e.y - 2) + Math.sin(e.t * 0.08) * 0.6; if (tb.agua < 60 && q > e.esp) { e.st = 'aviso'; e.st0 = e.t; e.ax = U.clamp(hero.x + (hero.x > e.x ? -46 : 46), -100, 100); } }
+      else if (e.st === 'aviso') { e.x += (e.ax - e.x) * 0.08; e.y += (tb.agua + 34 - e.y) * 0.1; e.face = hero.x < e.x ? -1 : 1; if (q % 4 === 0) fx.add({ x: e.x + rng.range(-8, 8), y: tb.agua, vx: rng.range(-0.5, 0.5), vy: -1.4, g: 0.06, life: 18, size: 4, c: '#ffffff', kind: 'dot' }); if (q > AV()) { e.st = 'salta'; e.st0 = e.t; e.vy = -5.4; e.vx = e.face * 1.7; sfx('splash', { vol: 0.8 }); } }
+      else { e.vy += 0.17; e.x += e.vx; e.y += e.vy; if (e.vy > 0 && e.y > tb.agua + 40) { e.st = 'nada'; e.st0 = e.t; e.esp = G.by(190, 130, 90); sfx('splash', { vol: 0.5 }); } } },
+    pinta(g, X, Y) { g.sprEx(A('piranha')[this.st === 'salta' || (this.t >> 3) & 1 ? 1 : 0], X, Y - 9, { flip: this.face < 0, rot: this.st === 'salta' ? Math.atan2(this.vy, 4) * this.face : Math.sin(this.t * 0.1) * 0.12 }); } });
+  /* desenho do tambor: tabela (ângulo, profundidade, luz) + giro */
+  function pintaTambor(g) {
+    const tb = S.tb, TB = F.TB, m = A('tambor:mapa'), U1 = m.u, V1 = m.v, fb = g.fb, cy = cam.iy + TB.H / 2, rot = Math.round((tb.rot / TAU) * 1024), rapido = Math.abs(tb.w) > 0.03; g.clear('#0a1024');
+    if (rapido) { const t = A('tambor:borrao'); for (let y = 0; y < H; y++) { const Y = y + cy; if (Y < 0 || Y >= TB.H) continue; let k = Y * W, i = y * W; for (let x = 0; x < W; x++, k++, i++) { const v = V1[k]; if (v >= 0) fb[i] = t[(v >> 3) + (((U1[k] - rot) & 1023) >> 3)]; } } }
+    else { const t = A('tambor:luz'); for (let y = 0; y < H; y++) { const Y = y + cy; if (Y < 0 || Y >= TB.H) continue; let k = Y * W, i = y * W; for (let x = 0; x < W; x++, k++, i++) { const v = V1[k]; if (v >= 0) fb[i] = t[v + ((U1[k] - rot) & 1023)]; } } }
+    const ox = -cam.ix, oy = -cam.iy;
+    // a Farofa passeia lá no fundo, dentro de uma bolha
+    if (!tb.semDog) { const a = T * 0.011, [x, y] = naRoda(a, 40); g.sprEx(KA.dog.at('run', T, Math.cos(a) > 0 ? 62 : -62, { badge: true }), x + ox, y + oy + 12, { s: 0.8, rot: a + 1.5, tint: ['#28436e', 0.34] }); g.disc(x + ox, y + oy, 23, '#bfeaff', { blend: 'add', alpha: 0.1 }); g.ring(x + ox, y + oy, 23, 1.4, '#d8f4ff', 0.6); }
+    // travas (atrás de tudo) e hastes
+    for (const t of tb.travas) { const a = t.a + tb.rot, [x, y] = naRoda(a, RT - 14); if (!t.ok) { g.disc(x + ox, y + oy, 20 + Math.sin(T * 0.1) * 3, t.y - 16 > tb.agua ? '#4080c0' : '#ff3020', { blend: 'add', alpha: 0.3 }); } g.sprEx(A('trava')[t.ok ? 2 : (T >> 4) & 1], x + ox, y + oy, { rot: a - Math.PI / 2, s: t.pisca > 12 ? 1.15 : 1 }); }
+    for (const r of map.dyn) if (r.tipo === 'esponja') { const a = tb.rot + r.a0, [x0, y0] = naRoda(a, RT - 1), [x1, y1] = naRoda(a, FIOS + 2); for (const [d, c] of [[-2, '#0c1830'], [-1, '#6490bc'], [0, '#d8f0ff'], [1, '#6490bc'], [2, '#0c1830']]) { const nx = -Math.sin(a) * d, ny = Math.cos(a) * d; g.line(x0 + nx + ox, y0 + ny + oy, x1 + nx + ox, y1 + ny + oy, c); } }
+    for (const r of map.dyn) if (r.tipo) g.spr(A(r.tipo), r.x + r.w / 2 + ox, r.y + (r.tipo === 'sabao' ? 4 : 8) + oy);
+    pintaItens(g); for (const p of tb.patos) if (p.r.y < 170) g.sprEx(A('pato'), p.x + ox, p.r.y + 27 + oy, { rot: Math.sin(T * 0.05 + p.f) * 0.07, flip: Math.sin(p.t * 0.013 + p.f) < 0 }); pintaEntes(g);
+    for (const b of tb.bolhas) if (b !== tb.naBolha) pintaBolha(g, b.x + ox, b.y + oy, b.r); pintaHeroi(g); if (tb.naBolha) pintaBolha(g, hero.x + ox, hero.y - 17 + oy, tb.naBolha.r); pintaVoo(g);
+    if (tb.agua < 200) pintaAgua(g, tb.agua + oy, tb.w);
+    fx.draw(g, cam.ix, cam.iy); if (tb.luz) { g.disc(ox, oy, tb.luz * 1.25, '#fff0b0', { blend: 'add', alpha: 0.35 }); g.disc(ox, oy, tb.luz, '#fffbe8'); }
+    g.spr(A('tambor:frente'), ox, oy);
+    // seta para a trava mais próxima quando ela está fora da tela
+    if (!hero.lock) { const t = tb.travas.filter(q => !q.ok).sort((a, b) => Math.abs(a.y - hero.y) - Math.abs(b.y - hero.y))[0]; if (t) { const y = t.y - 16 - cam.iy; if (y < 34 || y > H - 8) { const b = Math.round(Math.sin(T * 0.15) * 2); g.text(y < 34 ? '▲' : '▼', t.x + ox, y < 34 ? 44 + b : H - 18 - b, '#ff8060', { align: 'center', outline: true, scale: 2 }); } } }
+    if (tb.av > 0 && (tb.av >> 3) & 1) g.text('INVERTENDO!', W / 2, H - 24, '#ffe070', { align: 'center', outline: true });
+  }
+  function pintaBolha(g, x, y, r) { g.disc(x, y, r, '#a8d8ff', { blend: 'add', alpha: 0.13 }); g.ring(x, y, r, 1.6, '#e8faff', 0.75); g.ring(x, y, r - 2, 1.5, '#ff9ae0', 0.2); g.oval(x - r * 0.42, y - r * 0.46, r * 0.24, r * 0.15, '#ffffff', { alpha: 0.85 }); g.px(x + r * 0.5, y + r * 0.45, '#ffffff'); g.px(x + r * 0.42, y + r * 0.56, '#ffffff'); }
+  // água na frente de tudo: translúcida, com onda, espuma e refração
+  function pintaAgua(g, y0, w) {
+    if (y0 > H + 4) return; const fb = g.fb, c = C.of('#1c62d8'), c2 = C.of('#0c2a80'), ys = new Int16Array(W); g.wave(1.4, 0.16, T * 0.09, Math.max(0, y0 + 5), H); for (let x = 0; x < W; x++) ys[x] = Math.round(y0 + (x - W / 2) * w * 9 + Math.sin(x * 0.045 + T * 0.06) * 2.6 + Math.sin(x * 0.11 - T * 0.045) * 1.4);
+    for (let y = Math.max(0, Math.floor(y0) - 14); y < H; y++) { const q = U.clamp01((y - y0) / 130), cc = C.mix(c, c2, q), k = 92 + Math.round(q * 70); for (let x = 0, i = y * W; x < W; x++, i++) { const d = y - ys[x]; if (d < 0) continue; if (d < 2) fb[i] = 0xffffffff; else if (d < 4) fb[i] = g.mixPx(fb[i], 0xffffe8b0, 200); else fb[i] = g.mixPx(fb[i], cc, k); } }
+    for (let i = 0; i < 15; i++) { const x = U.mod(i * 27 + T * 0.35 + Math.sin(i * 7) * 9, W + 30) - 15, y = ys[U.clamp(Math.round(x), 0, W - 1)], r = 4 + (i * 5) % 6; g.disc(x, y + 1, r, '#c8e8ff'); g.disc(x - 1, y, r - 1.4, '#ffffff'); }
+    for (let i = 0; i < 12; i++) { const r = U.hash2(i, 4, 1), y = H - ((T * (0.5 + r * 0.6) + r * 300) % Math.max(20, H - y0)); g.ring(U.hash2(i, 9, 2) * W + Math.sin(T * 0.05 + i) * 4, y, 1.6 + r * 2, 1, '#d8f4ff', 0.6); }
+  }
+  // chegada: o Kinhu despenca da tela para dentro do tambor
+  function* quedaTambor() {
+    const tb = S.tb; hero.lock = true; hero.auto = {}; hero.visible = false; hero.x = 0; hero.y = chaoT(0); cam.snap(hero, { oy: 122 }); cam.y = -60; const a = KA.heroActor('kinhu'); S.voo = { b: a.get('fall', 0, 0), x: 0, y: -100, s: 6 }; sfx('whoosh');
+    yield* KA.tween(54, k => { S.voo.x = Math.sin(k * 5) * 40 * (1 - k); S.voo.y = U.lerp(-60, chaoT(0), k); S.voo.s = U.lerp(6, 1, Math.sqrt(k)); S.voo.rot = (1 - k) * 9; }, 'inQuad'); S.voo = null; hero.visible = true; hero.sx = 1.5; hero.sy = 0.55; sfx('land'); sfx('splash'); fx.shake(5, 18); fx.burst(0, hero.y, { n: 20, cols: ['#ffffff', '#bfeaff'], kind: 'dot', spd: 3, up: 1.6, size: 4 }); yield 34;
+    ui.say([['kinhu', 'tonto', 'Tá... tudo... *girando*? Ah, não. É a máquina mesmo.'], ['sistema', 'normal', 'CICLO INICIADO: *ROUPA DELICADA*. A PORTA SÓ ABRE COM AS *TRAVAS* LIBERADAS.'], ['bia', 'fala', 'Kinhu! Acerta as *travas vermelhas* com o chinelo ' + I.label('b') + ' e a porta abre!']], { id: 'f1-tambor' }); yield 1; hero.lock = false; hero.auto = null; tb.q = 0;
+  }
+  // saída: centrifugação total, a porta abre e a máquina cospe os dois
+  function* fimTambor() {
+    const tb = S.tb, a = KA.heroActor('kinhu'); hero.lock = true; hero.auto = {}; tb.fim = true; tb.passo = null; for (const e of S.ents.slice()) derrota(e, 1); tb.wA = 0; yield 50; ui.banner('PORTA LIBERADA!', { kind: 'slam', y: 92, t: 80, h: 26 }); yield 60;
+    tb.wA = 0.11; liga('motor', { vol: 0.5, rate: 1.2 }); sfx('charge'); hero.visible = false; const f = { a: Math.atan2(hero.cy, hero.x), r: 146 }; S.voo = { b: a.get('hurt', 0, 28), x: 0, y: 0, s: 1 }; const roda = () => { f.a += tb.w; const [x, y] = naRoda(f.a, f.r); S.voo.x = x; S.voo.y = y; S.voo.rot = f.a - Math.PI / 2; cam.x = -W / 2; cam.y += (-H / 2 - cam.y) * 0.08; };
+    for (let i = 0; i < 130; i++) { roda(); if (i % 20 === 0) { fx.shake(2 + i / 30, 20); } if (i % 3 === 0) fx.add({ x: S.voo.x, y: S.voo.y, life: 14, size: 5, c: '#bfeaff', kind: 'dot' }); yield 1; }
+    desliga('motor'); sfx('door'); tb.semDog = true; for (let i = 0; i < 40; i++) { roda(); tb.luz = E.outBack(i / 40) * 60; yield 1; }
+    // a Farofa passa primeiro, crescendo até encher a tela; depois o Kinhu
+    sfx('bark'); const o = { s: 0.5, r: 0 }; S.cur = g => { g.sprEx(KA.dog.get('run', 0.3, 20, { badge: true, s: 2 }), W / 2 + Math.sin(o.r) * 20, H / 2 + 20 * o.s, { s: o.s * 0.5, rot: o.r }); }; yield* KA.tween(30, k => { roda(); o.s = 0.5 + k * 13; o.r = k * 4; }, 'inCubic');
+    S.cur = null; sfx('scream', { vol: 0.6 }); const x0 = S.voo.x, y0 = S.voo.y; S.voo = null; o.s = 1; o.r = 0; o.x = x0 - cam.ix; o.y = y0 - cam.iy; const x1 = o.x, y1 = o.y; S.cur = g => { g.sprEx(a.get('fall', 0, 0), o.x, o.y + 20 * o.s, { s: o.s, rot: o.r }); g.fade(U.clamp01(o.s / 7 - 0.8), '#ffffff'); }; yield* KA.tween(36, k => { o.s = 1 + k * 13; o.r = k * 7; o.x = U.lerp(x1, W / 2, k); o.y = U.lerp(y1, H / 2, k); }, 'inCubic');
+    fx.flash('#ffffff', 20, 1); proximo('branco', { n: 10 });
+  }
+
   const TOTAL = () => TRECHOS.reduce((s, t) => s + (t.vales ? t.vales.length : 0) + (t.extra || 0), 0);
 
   /* =========================================================
@@ -463,7 +601,7 @@
   function pintaVoo(g) { const v = S.voo; if (v) g.sprEx(typeof v.b === 'function' ? v.b() : v.b, v.x - cam.ix, v.y - cam.iy, { s: v.s === undefined ? 1 : v.s, rot: v.rot || 0, flip: v.flip }); }
   function pintaDog(g, d) { sombra(g, d.x, d.y, 14); const b = KA.dog.at(d.anim, T, d.yaw, { badge: d.badge }); if (d.some) g.sprEx(b, d.x - cam.ix, d.y - cam.iy, { s: d.s || 1, tint: ['#1c1028', 0.6] }); else g.sprEx(b, d.x - cam.ix, d.y - cam.iy + 1, { s: d.s || 1, rot: d.rot || 0 }); }
   // GRITO: derrota (ou atordoa) tudo que está na tela
-  function grito() { if (!G.scream(hero.x - cam.ix, hero.y - cam.iy - 26)) return; hero.pose = 'scream'; hero.auto = {}; const h = hero; S.gr = 34; for (const e of S.ents.slice()) if (cam.sees(e.x, e.y, 10) && !e.fantasma) { if (e.gritado) e.gritado(); else { e.pisca = 0; e.hp = 0; derrota(e, e.x < h.x ? -3 : 3); } } }
+  function grito() { if (!G.scream(hero.x - cam.ix, hero.y - cam.iy - 26)) return; if (TRECHOS[S.a].grito) TRECHOS[S.a].grito(); hero.pose = 'scream'; hero.auto = {}; const h = hero; S.gr = 34; for (const e of S.ents.slice()) if (cam.sees(e.x, e.y, 10) && !e.fantasma) { if (e.gritado) e.gritado(); else { e.pisca = 0; e.hp = 0; derrota(e, e.x < h.x ? -3 : 3); } } }
   function hud(g) {
     if (S.gr > 0 && --S.gr === 0) { hero.pose = null; }
     const t = TRECHOS[S.a]; ui.hud(g, Object.assign({ stress: true }, t.hud ? t.hud() : null));

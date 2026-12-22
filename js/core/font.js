@@ -38,7 +38,9 @@
     // largura em pixels ('*' liga/desliga destaque e não ocupa espaço)
     width(s, o = {}) { let w = 0; for (const ch of String(s)) if (ch !== '*') w += glyph(ch).w + 1; return Math.max(0, w - 1) * (o.scale || 1); },
     // quebra texto em linhas de até maxW pixels
-    wrap(s, maxW, o = {}) { const out = []; for (const par of String(s).split('\n')) { let line = ''; for (const wd of par.split(' ')) { const t = line ? line + ' ' + wd : wd; if (F.width(t, o) > maxW && line) { out.push(line); line = wd; } else line = t; } out.push(line); } let on = false; return out.map(l => { const n = l.split('*').length - 1 + (on ? 1 : 0), s = (on ? '*' : '') + l; on = n % 2 === 1; return on ? s + '*' : s; }); },
+    wrap(s, maxW, o = {}) { const out = []; for (const par of String(s).split('\n')) { const i0 = out.length; let line = ''; for (const wd of par.split(' ')) { const t = line ? line + ' ' + wd : wd; if (F.width(t, o) > maxW && line) { out.push(line); line = wd; } else line = t; } out.push(line);
+      // palavra de uma letra (o, a, e, à, é) não fica sozinha no fim da linha, se couber na de baixo
+      for (let i = i0; i < out.length - 1; i++) { const m = /^(.+) (\*?[aeoàéóAEOÀÉÓ])$/.exec(out[i]); if (m && F.width(m[2] + ' ' + out[i + 1], o) <= maxW) { out[i] = m[1]; out[i + 1] = m[2] + ' ' + out[i + 1]; } } } let on = false; return out.map(l => { const n = l.split('*').length - 1 + (on ? 1 : 0), s = (on ? '*' : '') + l; on = n % 2 === 1; return on ? s + '*' : s; }); },
     LH: 12,
   };
   /* gfx.text(texto, x, y, cor, o)

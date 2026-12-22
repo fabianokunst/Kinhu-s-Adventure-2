@@ -18,7 +18,7 @@
       controles: [['◄▲▼►', 'Andar na ponta do pé'], ['A', 'Pegar / usar / esconder'], ['B', 'Correr (faz barulho)'], ['C', 'Assobiar (distrai)']] },
     { scene: 'fase5', hora: '13:58', fim: '15:25', nome: 'SONO PÓS-ALMOÇO', estilo: 'PRIMEIRA PESSOA', objetivo: 'Trocaram o café por DESCAFEINADO! Acorde todo mundo com café de verdade.', par: 330, music: 'fase5', cor: ['#c8d0ff', '#6a5ad0', '#1a1040'],
       controles: [['▲ ▼', 'Andar'], ['◄ ►', 'Girar'], ['Q E', 'Andar de lado'], ['A', 'Jogar café'], ['B', 'Abrir / correr'], ['C', 'GRITO (acorda geral)']] },
-    { scene: 'fase6', hora: '15:30', fim: '16:58', nome: 'A REUNIÃO QUE PODIA SER UM E-MAIL', estilo: 'VOO 3D', objetivo: 'Voe de cadeira pela Dimensão PowerPoint e salve a Dona Vera!', par: 260, music: 'fase6', cor: ['#ffc0f0', '#b040d0', '#200a50'],
+    { scene: 'fase6', hora: '15:30', fim: '16:58', nome: 'A REUNIÃO QUE PODIA SER UM E-MAIL', estilo: 'VOO 3D', objetivo: 'Voe de cadeira pela Dimensão dos Slides e salve a Dona Vera!', par: 260, music: 'fase6', cor: ['#ffc0f0', '#b040d0', '#200a50'],
       controles: [['◄▲▼►', 'Voar'], ['A', 'Atirar chinelo-laser'], ['B', 'Giro da cadeira (rebate tiros)'], ['C', 'GRITO (limpa a tela)']] },
     { scene: 'fase7', hora: '17:02', fim: '17:50', nome: 'A TORRE DA DIRETORIA', estilo: 'TORRE GIRATÓRIA', objetivo: 'Suba por fora do prédio antes que a papelada te alcance!', par: 270, music: 'fase7', cor: ['#ffe0a0', '#e86a5a', '#4a1a60'],
       controles: [['◄ ►', 'Andar em volta da torre'], ['A', 'Pular'], ['B', 'Chinelada (segure: correr)'], ['▲', 'Entrar em porta / gôndola'], ['C', 'GRITO (com estresse cheio)']] },

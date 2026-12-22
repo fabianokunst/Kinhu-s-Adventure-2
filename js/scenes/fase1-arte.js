@@ -284,5 +284,75 @@
     for (const s of [-1, 1]) { m.part(); m.box(s * 48, 2, 26, 12, 6, 10, M.plast); }
   }, { w: 196, h: 172, ox: 116, oy: 164, pitch: 7, yaw: 0, persp: 700 })));
 
+  /* ---------------------------------------------------------
+     5. DENTRO DA MÁQUINA DE LAVAR
+     O tambor é um cilindro de verdade: para cada ponto da tela uma
+     tabela guarda (ângulo, profundidade, luz). Girar = somar ao
+     ângulo; a luz fica parada, como na vida real.
+     --------------------------------------------------------- */
+  grupo = 'tambor';
+  const TB = F.TB = { R: 168, RF: 94, W: 384, H: 392, TW: 1024, TH: 224, N: 8 };
+  const ACO = R('#0c1830', '#18294c', '#28436e', '#406496', '#6490bc', '#98c0de', '#d8f0ff'), PAS = R('#1c3a60', '#34649a', '#64a0cc', '#a4d4ec', '#e8fbff');
+  // textura aberta do tambor: linhas 0..127 = parede (boca → fundo); 128..223 = disco do fundo (borda → centro)
+  def('tambor:base', () => {
+    const w = TB.TW, h = TB.TH, b = new Bmp(w, h);
+    for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
+      let c;
+      if (v < 128) {
+        const pa = U.mod(u + 60, w / 3) - 60;                       // três pás que levantam a roupa
+        if (v > 9 && Math.abs(pa) < 46) { const q = pa / 46; c = Math.abs(q) > 0.94 ? ACO[0] : D.pick(PAS, 0.52 - q * 0.42 + (Math.abs(q) < 0.07 ? 0.3 : 0) + (U.mod(v, 22) < 2 ? -0.16 : 0), u, v, 0.8); }
+        else {
+          const li = v >> 4, cx = U.mod(u + (li & 1) * 16, 32) - 16, cy = (v & 15) - 8, d = Math.hypot(cx / 6.4, cy / 4.6);
+          c = v < 3 ? ACO[6] : v < 6 ? ACO[5] : v < 9 ? ACO[0] : d < 0.78 ? (cy < -1.5 ? '#050b18' : '#0a1428') : d < 1.06 ? (cy > 0 ? ACO[6] : ACO[1]) : D.pick(ACO, 0.56 + U.noise(u / 40, v / 1.6, 3, 0) * 0.16 - 0.06, u, v, 0.8);
+        }
+      } else {
+        const r = 1 - (v - 128) / 95, a = (u / w) * 24, fa = Math.abs(U.mod(a, 1) - 0.5) * 2, an = [0.86, 0.68, 0.5].find(q => Math.abs(r - q) < 0.045), du = (U.mod(a * 1.5, 1) - 0.5) * ((an || 1) * 94 * U.TAU) / 36 / 4.4, dr = an ? (r - an) * 94 / 3.6 : 9;
+        if (r < 0.2) c = D.pick(PAS, 0.86 - r * 2.4 + (U.mod(u / w * 3, 1) < 0.5 ? 0.12 : -0.14), u, v, 0.8); else if (r < 0.235) c = ACO[0];
+        else if (an && Math.hypot(du, dr) < 0.95) c = '#070f20'; else if (an && Math.hypot(du, dr) < 1.3) c = ACO[dr < 0 ? 6 : 2];
+        else c = r > 0.965 ? ACO[1] : D.pick(ACO, 0.5 + (U.mod(u / w * 6, 1) < 0.1 ? 0.24 : U.mod(u / w * 6, 1) < 0.2 ? -0.2 : 0) + (fa - 0.5) * 0.04, u, v, 0.8);
+      }
+      b.px[v * w + u] = C.of(c);
+    }
+    return b;
+  });
+  // 8 níveis de luz da textura (nítida) e uma versão borrada pela velocidade
+  const nivel = (c, n) => (n < 5 ? C.mix(c, '#060a1e', 0.74 - n * 0.148) : C.mix(c, '#d4f2ff', (n - 5) * 0.15));
+  def('tambor:luz', () => { const b = get('tambor:base'), n = b.px.length, o = new Uint32Array(n * TB.N), m = new Map(); for (let i = 0; i < n; i++) { let t = m.get(b.px[i]); if (!t) { t = []; for (let k = 0; k < TB.N; k++) t.push(nivel(b.px[i], k)); m.set(b.px[i], t); } for (let k = 0; k < TB.N; k++) o[k * n + i] = t[k]; } return o; });
+  def('tambor:borrao', () => { const b = get('tambor:base'), w = 128, h = TB.TH, o = new Uint32Array(w * h * TB.N); for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { let r = 0, g = 0, l = 0; for (let q = -36; q < 36; q += 3) { const c = b.px[v * 1024 + ((u * 8 + q) & 1023)]; r += c & 255; g += (c >>> 8) & 255; l += (c >>> 16) & 255; } const c = C.mk(r / 24, g / 24, l / 24); for (let k = 0; k < TB.N; k++) o[(k * h + v) * w + u] = nivel(c, k); } return o; });
+  def('tambor:mapa', () => {
+    const { W: w, H: h, R: RR, RF, TW, TH, N } = TB, U1 = new Int16Array(w * h), V1 = new Int32Array(w * h).fill(-1), B4 = D.B4;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const X = x - w / 2 + 0.5, Y = y - h / 2 + 0.5, r = Math.hypot(X, Y); if (r > RR + 2) continue; const a = Math.atan2(Y, X), lz = (X * 0.55 + Y * 0.83) / r; let v, l;
+      if (r > RF) { v = Math.min(127, Math.max(0, ((RR / r - 1) / (RR / RF - 1)) * 127)); l = 3.7 + lz * 2.3 - (v / 127) * 1.5 + Math.pow(Math.max(0, lz), 10) * 1.3; } else { v = 128 + (1 - r / RF) * 95; l = 3.1 + (X * 0.55 + Y * 0.83) / RF * 1.0; }
+      l = U.clamp(l + (B4[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5, 0, N - 1); const i = y * w + x; U1[i] = Math.floor((a / U.TAU) * TW) & (TW - 1); V1[i] = (Math.round(l) * TH + Math.floor(v)) * TW;
+    }
+    return { u: U1, v: V1 };
+  });
+  // moldura parada na frente: borracha da porta, anel cromado e a chapa da máquina
+  def('tambor:frente', () => {
+    const w = TB.W, h = TB.H, b = new Bmp(w, h, w / 2, h / 2), RR = TB.R, bo = R('#0a0c18', '#161a2e', '#262c48', '#3e4668', '#646e92'), ch = R('#161e34', '#2e3c5c', '#54688c', '#8aa0c0', '#d0e0f0'), pl = R('#141c36', '#202c4e', '#30406a', '#435786', '#5a70a0');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const X = x - w / 2 + 0.5, Y = y - h / 2 + 0.5, r = Math.hypot(X, Y), d = r - RR; if (d < 0) continue; const l = -(X * 0.5 + Y * 0.8) / r;   // borda convexa: clara em cima
+      let c; if (d < 11) { const q = (d - 5.5) / 5.5; c = D.pick(bo, 0.42 + l * q * 0.5 + (Math.abs(q) < 0.16 ? -0.2 : 0) + 0.12, x, y, 0.8); } else if (d < 20) { const q = (d - 15.5) / 4.5; c = D.pick(ch, 0.5 + l * q * 0.55 + (Math.abs(q + l * 0.4) < 0.2 ? 0.3 : 0), x, y, 0.7); } else if (d < 22) c = '#0c1024'; else c = D.pick(pl, 0.62 - (y / h) * 0.3 + (d < 26 ? -0.2 : 0) + U.noise(x / 60, y / 60, 5) * 0.12, x, y, 0.9);
+      b.px[y * w + x] = C.of(c);
+    }
+    for (const [x, y] of [[12, 12], [w - 13, 12], [12, h - 13], [w - 13, h - 13]]) { b.ball(x, y, 5, 5, ch); b.line(x - 3, y - 2, x + 3, y + 2, ch[0]); }
+    return b;
+  });
+  // plataformas: esponja de louça e sabonete
+  def('esponja', () => foto(m => { const Y = mat(X.ouro, { dither: 0.8 }), Yb = mat(X.ouro, { amb: -0.22 }), G2 = mat(['#0e3c2c', '#1c6a48', '#34a068', '#7cd48c'], { dither: 1 }); m.prism(perfil(-13, 0, 13, 9, 2.5), -26, 26, Y, { paint: (x, y, z) => (U.noise(x * 0.42, y * 0.6 + z * 0.4, 8) > 0.72 ? Yb : null) }); m.part(); m.box(0, -2, 0, 52, 5, 26, G2, { paint: (x, y, z) => (U.hash2(x * 2 | 0, (y + z) * 2 | 0, 4) > 0.8 ? mat(['#0e3c2c', '#145038']) : null) }); }, { w: 62, h: 34, ox: 31, oy: 20, pitch: 14, persp: 0 }));
+  def('sabao', () => foto(m => { const S2 = mat(X.rosa, { gloss: 0.4, shine: 14, dither: 0.6 }); m.prism(perfil(-10, -5, 10, 5, 4.6), -21, 21, S2); m.part(); m.ball(0, 4.6, 0, [13, 1.6, 6], mat(X.rosa, { amb: 0.1 })); }, { w: 50, h: 28, ox: 25, oy: 15, pitch: 14, persp: 0 }));
+  // trava da porta: [fechada, piscando, aberta]; a base aponta para fora
+  def('trava', () => [0, 1, 2].map(k => foto(m => { const c = k === 2 ? ['#0a5a2a', '#28d860', '#c0ffd0'] : k ? ['#a01020', '#ff5040', '#ffd8b0'] : ['#5a0814', '#d02434', '#ff8a70']; m.box(0, -10, 0, 30, 9, 12, M.plast); m.part(); m.prism(perfil(-6, -6, 6, 11, 4), -12, 12, M.cromo); m.part(); m.ball(0, 3, 6, [7.6, 7.6, 4], mat(c, { flat: false, amb: 0.32, gloss: 0.5, prio: 2 })); m.part(); if (k < 2) { m.limb(-7, 11, 0, -7, 17, 0, 2, 2, M.metal, { id: m.pid }); m.limb(7, 11, 0, 7, 17, 0, 2, 2, M.metal, { id: m.pid }); m.limb(-7, 17, 0, 7, 17, 0, 2.2, 2.2, M.metal, { id: m.pid }); } else { m.limb(-7, 11, 0, -13, 15, 0, 2, 2, M.metal, { id: m.pid }); } }, { w: 42, h: 42, ox: 21, oy: 24, pitch: 0, persp: 0 })));
+  // meia-piranha (peixe-meia com dentes) e meia solta girando
+  def('piranha', () => [0, 1].map(k => foto(m => {
+    const V = mat(X.verm, { dither: 0.6 }), W = mat(X.creme, { dither: 0.6 }); m.limb(0, 0, -9, 0, 0, 5, 6, 8.4, V, { paint: h => (Math.floor(h * 6) & 1 ? W : null) }); m.part(); m.push().tr(0, 0, -14).ry(k ? 24 : -24); m.limb(0, 0, 0, 0, 7, -8, 2.4, 4, W, { id: m.pid }); m.limb(0, 0, 0, 0, -7, -8, 2.4, 4, W, { id: m.pid }); m.pop();
+    m.part(); m.ball(0, k ? -3.4 : -2.4, 10, [4.6, k ? 4.4 : 1.8, 5], M.boca); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { m.limb(s * 1 + s * i * 1.5, k ? 0.4 : -0.6, 13 - i * 1.6, s * 1 + s * i * 1.5, k ? -2.4 : -2.2, 13.4 - i * 1.6, 0.9, 0.3, M.brilho, { id: m.pid }); m.limb(s * 1 + s * i * 1.5, k ? -7.4 : -4.4, 12.6 - i * 1.6, s * 1 + s * i * 1.5, k ? -5 : -3, 13 - i * 1.6, 0.9, 0.3, M.brilho, { id: m.pid }); }
+    for (const s of [-1, 1]) { m.part(); m.ball(s * 5.4, 4.6, 5, [2.4, 3.2, 3], M.olhoB); m.ball(s * 6.6, 4.4, 6.4, [1, 1.7, 1.4], M.olho); m.limb(s * 5, 8.4, 2.6, s * 5.4, 6.2, 8.4, 0.9, 0.7, V, { id: m.pid }); } m.part(); m.limb(0, 7, 0, 0, 13, -5, 2.4, 1, W);
+  }, { w: 48, h: 36, ox: 24, oy: 18, yaw: 68, pitch: 4, persp: 0 })));
+  def('meiaSolta', () => [X.verm, X.azul, X.menta].map((c, i) => { const b = peca(0, c, 1); for (const x of [24, 32]) { b.ellipse(x, 25, 3, 3.6, '#ffffff'); b.rect(x - 1, 25, 2, 2, '#141824'); b.line(x - 3, 21, x + 2, 22 + (x > 28 ? -1 : 1), '#20141c'); } return b; }));
+  // patinho de borracha: plataforma que boia
+  def('pato', () => foto(m => { const A2 = mat(['#a85c08', '#e89a10', '#ffcc30', '#ffe878', '#fffbd0'], { gloss: 0.4, shine: 14, dither: 0.6 }), B2 = mat(['#a02c08', '#f0641c', '#ffa04c'], { dither: 0.3 }); m.ball(-2, 7, 0, [19, 10, 13], A2); m.limb(-16, 9, 0, -23, 15, 0, 5, 2, A2); m.part(); m.ball(12, 21, 0, [9, 9, 9], A2); m.part(); m.limb(19, 20, 0, 25, 19.4, 0, 3.4, 2.2, B2); m.part(); for (const s of [-1, 1]) { m.ball(15.4, 23.4, s * 6.4, [1.7, 2.2, 1.8], M.olho); m.ball(15, 24.2, s * 8, 0.8, M.brilho); } m.part(); m.ball(-4, 9, 11.4, [9, 5, 3.4], A2); }, { w: 58, h: 42, ox: 27, oy: 36, pitch: 8, persp: 0 }));
+
   F.pronto = true;
 })(typeof window !== 'undefined' ? window : globalThis);

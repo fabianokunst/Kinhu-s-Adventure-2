@@ -34,7 +34,7 @@
 
     /* ---------- antes da fase 3: portaria ---------- */
     2: { set: 'portaria', piso: 'marmore', musica: 'calma', obj: ['obj:balcao', 'obj:planta', 'obj:catraca1', 'obj:catraca2'], tv: 0,
-      atores: [['kinhu', ['idle', 'talk', 'walk'], [62], 'moch'], ['kinhu', ['idle', 'talk', 'point', 'walk', 'run', 'jump', 'sprint', 'scream'], [62], 'mochF'], ['ademir', ['idle', 'talk', 'point'], [-40, 0]]], dog: [['walk', 62], ['run', 62], ['happy', 62], ['bark', 62], ['idle', 62], ['sit', 62]],
+      atores: [['kinhu', ['idle', 'talk', 'walk'], [62], 'moch'], ['kinhu', ['idle', 'talk', 'point', 'walk', 'run', 'jump', 'sprint', 'scream'], [62], 'mochF'], ['ademir', ['idle', 'talk', 'point'], [-40, 0]], ['kinhu', ['idle'], [-62], 'mochF']], dog: [['walk', 62], ['run', 62], ['happy', 62], ['bark', 62], ['idle', 62], ['sit', 62]],
       parede(g, ox) { if (this.clara > 0) { g.rect(ox + 24, 30, 88, 112, '#fff4c8', 0.75 * this.clara); } tv(g, ox + 370, 24, 60, 38, 'catraca', 'bravo', P.t, this.tv); },
       *roteiro(c) {
         c.tv = 0; c.vel = 0; c.clara = 1; const ad = P.ator('ademir', 226, 168, { yaw: -40, sombra: 0, z: 17, g: 0 }); P.obj('obj:balcao', 226, 180); P.obj('obj:planta', 134, 160, { sombra: 14 }); P.obj('obj:planta', 330, 158, { sombra: 14 }); const cs = [0, 1].map(i => { const q = P.obj(() => A.get('obj:catraca' + (q.led || 1))[Math.floor(q.g) % 5], 500 + i * 58, 178 + i * 18, { sombra: 16, led: 1, g: 0 }); return q; }); const k = P.ator('kinhu', 72, 154, { extra: P_.mochila, al: 0 }), f = P.ator('farofa', 60, 156, { al: 0 }); P.cx = 192; legenda('09:40', 'PORTARIA DA TRAMPO S.A.');
@@ -115,8 +115,8 @@
         yield* fala(['kinhu', 'grito', 'NÃO OLHA PRA BAIXO! NÃO OLHA PRA BAIXO!'], ['farofa', 'feliz', 'Au?', { sfx: 'bark' }]); k.fn = q => { q.z += 0.9; if (q.t % 16 === 0) sfx('climb', { vol: 0.5 }); }; yield 90; } },
 
     /* ---------- antes da fase 8: o Sr. Catraca ---------- */
-    7: { set: 'diretoria', piso: 'tapete', musica: null, obj: ['obj:trono', 'obj:mesaDir', 'obj:planta', 'obj:catraca1', 'obj:catraca0'], art: ['cine:nuvens', 'cine:predios', 'set:portaria', 'piso:marmore'], fundo: P_.cidade(['#3a1a5a', '#a03a6a', '#f0704a', '#ffc070'], { sol: 82, py: 34, ny: 8 }),
-      atores: [['kinhu', ['climb'], [180], 'mochF'], ['kinhu', ['jump', 'land', 'idle', 'talk', 'walk', 'point', 'angry'], [62], 'mochF'], ['catraca', ['idle', 'talk', 'angry'], [-40], 'sr'], ['catraca', ['sit'], [0], 'sr'], ['catraca', ['idle', 'talk'], [0], 'an'], ['colega1', ['walk'], [62]], ['colega3', ['walk'], [62]], ['colega6', ['walk'], [62]], ['colega8', ['walk'], [62]]],
+    7: { set: 'diretoria', piso: 'tapete', musica: null, obj: ['obj:catraca2', 'obj:trono', 'obj:mesaDir', 'obj:planta', 'obj:catraca1', 'obj:catraca0'], art: ['cine:nuvens', 'cine:predios', 'set:portaria', 'piso:marmore'], fundo: P_.cidade(['#3a1a5a', '#a03a6a', '#f0704a', '#ffc070'], { sol: 82, py: 34, ny: 8 }),
+      atores: [['kinhu', ['climb'], [180], 'mochF'], ['kinhu', ['jump', 'land', 'idle', 'talk', 'walk', 'point', 'angry'], [62], 'mochF'], ['catraca', ['idle', 'talk', 'angry'], [-40], 'sr'], ['catraca', ['sit'], [0], 'sr'], ['catraca', ['idle', 'talk'], [0], 'an'], ['colega1', ['walk', 'idle'], [62]], ['colega3', ['walk', 'idle'], [62]], ['colega6', ['walk', 'idle'], [62]], ['colega8', ['walk', 'idle'], [62]]],
       luz(g) { if (this.sepia) { const fb = g.fb, k = this.sepia * 256 | 0; for (let i = 0; i < fb.length; i++) { const p = fb[i], l = ((p & 255) * 77 + ((p >> 8) & 255) * 150 + ((p >> 16) & 255) * 29) >> 8; const s = 0xff000000 | (Math.min(255, (l * 180) >> 8) << 16) | (Math.min(255, (l * 226) >> 8) << 8) | Math.min(255, (l * 270) >> 8); fb[i] = g.mixPx(p, s >>> 0, k); } } else g.lightV([[0, '#2a0418', 0.18], [150, '#2a0418', 0.05], [H, '#1a0414', 0.34]], 'mix'); },
       *roteiro(c) {
         c.sepia = 0; const k = P.ator('kinhu', 214, 152, { extra: P_.mochilaF, atras: true, yaw: 180, anim: 'climb', z: -84, g: 0, sombra: 16 }); P.obj('obj:planta', 100, 158, { sombra: 14 }); const tr = P.obj(() => A.get('obj:trono')[Math.floor(tr.f)], 400, 172, { f: 0, sombra: 20 }), ms = P.obj('obj:mesaDir', 400, 188, { sombra: 0 }); P.cx = 240; legenda('17:49', 'DIRETORIA, ÚLTIMO ANDAR'); const w = loop('windloop', { vol: 0.5 }); yield* KA.tween(80, q => { k.z = -84 + 110 * q; }, 'lin'); k.atras = false; k.anim = 'jump'; k.yaw = 62; k.g = 0.3; k.y = 196; k.x = 226; k.pula(2.4); sfx('jump'); yield () => k.z <= 0; k.anim = 'land'; fx.dust(...k.tela(), 8); sfx('land'); w.set({ vol: 0.2 }); yield 16; k.anim = 'idle'; yield 10;
@@ -139,8 +139,18 @@
   const novo = (set, piso, o) => new Palco(Object.assign({ set, piso }, o));
   const extraDe = n => (n === 'moch' ? P_.mochila : n === 'mochF' ? P_.mochilaF : BRAVO[n]);
 
+  // rostos de cada conversa, desenhados já no carregamento
+  const RETRATOS = {
+    1: 'kinhu:pensa,susto,serio,feliz,triste,bravo farofa:triste,feliz bia:susto,serio',
+    2: 'catraca:bravo,malandro ademir:susto,serio,normal,pensa,feliz,triste kinhu:feliz,malandro,grito,susto,fala farofa:triste,feliz',
+    3: 'kinhu:feliz,malandro,triste,serio,pensa cida:susto,normal bia:malandro',
+    4: 'kinhu:feliz,triste,susto,grito,bravo,pensa,malandro catraca:malandro bia:susto junior:sono',
+    5: 'chefe:feliz,grito,pensa kinhu:pensa,bravo bia:serio,triste,susto',
+    6: 'vera:feliz,bravo,susto,malandro catraca:malandro,normal kinhu:fala,grito,bravo,susto bia:susto,pensa farofa:feliz',
+    7: 'catraca:normal,feliz,grito,triste,bravo kinhu:susto,triste,pensa,bravo',
+  };
   KA.scene('cut', {
-    preload() { const o = (G.trans && G.trans.opts) || G.opts, c = CENA[o.to]; if (!c) return []; const L = A.preload(['set:' + c.set, 'piso:' + c.piso, 'cut:folha', 'cut:slide', 'cut:folhaPorta', ...(c.obj || []), ...(c.art || [])].filter(n => A.defs.has(n))); for (const [n, an, y, e] of c.atores) if (y) L.push(...P_.ator(n).tasks(an, y, extraDe(e))); for (const [an, y] of c.dog || []) for (let i = 0; i < (KA.dog.anims[an].n || 1); i++) L.push(() => KA.dog.get(an, i / KA.dog.anims[an].n, y, { s: 2 })); return L.concat(KA.item.preload()); },
+    preload() { const o = (G.trans && G.trans.opts) || G.opts, c = CENA[o.to]; if (!c) return []; const L = A.preload(['set:' + c.set, 'piso:' + c.piso, 'cut:folha', 'cut:slide', 'cut:folhaPorta', ...(c.obj || []), ...(c.art || [])].filter(n => A.defs.has(n))); for (const [n, an, y, e] of c.atores) if (y) L.push(...P_.ator(n).tasks(an, y, extraDe(e))); for (const [an, y] of c.dog || []) for (let i = 0; i < (KA.dog.anims[an].n || 1); i++) L.push(() => KA.dog.get(an, i / KA.dog.anims[an].n, y, { s: 2 })); for (const q of (RETRATOS[o.to] || '').split(' ').filter(Boolean)) { const [w, es] = q.split(':'); for (const e of es.split(',')) L.push(() => KA.portrait(w, e, 0), () => KA.portrait(w, e, 1)); } return L.concat(KA.item.preload()); },
     init(o) { to = o.to; T = 0; skip = 0; fimT = 0; fd = null; loops = []; const c = CENA[to]; P = novo(c.set, c.piso, { fundo: c.fundo, parede: c.parede && c.parede.bind(c), frente: c.frente && c.frente.bind(c) }); if (c.musica) Au.play(c.musica); else Au.stop(0.3); R = KA.co(() => c.roteiro(c)); },
     exit() { for (const l of loops) l.stop(); loops = []; G.loaded.cut = false; },
     update() {
