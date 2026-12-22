@@ -170,6 +170,8 @@ node tools/play.js fase1 --shots 300,900 --up 3        fotos ampliadas de ticks 
 node tools/play.js fase1 --cp '{"x":900}' --t 1200     começa de um checkpoint
 node tools/play.js fase1 --keys "0:right;60:right,a"   roteiro de botões   (--idle = parado)
 node tools/play.js fase1 --nodraw --infinite --diff 2  só a lógica, bem rápido
+node tools/play.js fase1 --macaco 7 --nodraw --god     aperta botões ao acaso (acha travamento e exceção)
+node tools/play.js fase1 --atraso 10                   o robô reage 10 ticks atrasado, como gente
 node tools/bundle.js                                   gera dist/kinhus-adventure-2.html
 ```
 Em scripts próprios: `const E = require('./tools/env.js'), KA = E.boot(); E.savePng(arquivo, bmp, ampliacao); E.sheet(KA, [bmps], { cols })` e `require('./tools/play.js').run({ scene, t, onTick(KA, k) {} })`.

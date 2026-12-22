@@ -376,4 +376,69 @@
   const NADA = new Set(), letras = new Map();
   const letreiro = F8.letreiro = (s, c) => { const k = s + c; let b = letras.get(k); if (!b) { b = new Bmp(KA.font.width(s) + 2, 9); b.text(s, 1, 1, c); if (letras.size > 60) letras.clear(); letras.set(k, b); } return b; };
   for (const [n, c] of [['verde', '#30ff70'], ['verm', '#ff3038'], ['amar', '#ffb030'], ['azul', '#60a8ff'], ['branco', '#ffe8c0']]) def('luz:' + n, () => brilho(30, c, 0.95));
+
+  /* =======================================================
+     2. KINHU DE MOCHILA (a Farofa espia) E OS GOLPES DO SR. CATRACA
+     ======================================================= */
+  const MOC = mat(['#0e3450', '#17577c', '#2486a4', '#4cbac6', '#a4ecec'], { dither: 0.4, gloss: 0.12 }), MOC2 = mat(['#0b2a44', '#134866', '#1d6f8e', '#38a2b4'], { dither: 0.35 }), ZIP = mat(['#a0640e', '#ffd058', '#fff2b4'], { prio: 2.2, noLine: true, amb: 0.1 });
+  const cabecaFarofa = (m, boca) => { // só a cabeça, olhando para a frente do modelo
+    m.part(); m.ball(0, 0, 0, [4.4, 4.1, 4.2], M.pelo); m.limb(0, -1.2, 2.4, 0, -1.5, 5.6, 2.3, 1.8, M.peloC, { id: m.pid }); m.ball(0, -0.4, 7.2, [1.3, 1.1, 1], HM.pupil); if (boca) { m.part(); m.ball(0, -3, 4.4, [1.6, 1.3, 2.2], M.verm); }
+    m.part(); for (const s of [-1, 1]) m.ball(s * 1.9, 1, 3.6, [1, 1.2, 0.9], HM.pupil); for (const s of [-1, 1]) { m.part(); m.limb(s * 3.2, 3, -0.4, s * 5, -1, 0, 1.7, 1.2, M.orelha, { id: m.pid }); }
+  };
+  const bolsa = dog => m => {
+    m.push().tr(0, 5.4, -6.4).rx(-6); m.part(); const id = m.pid; m.ball(0, 2.3, 0, [5.3, 4.8, 3.5], MOC, { id }); m.ball(0, -2, -0.2, [5.7, 4.2, 3.9], MOC, { id }); m.part(); m.ball(0, -2.8, -3, [4.4, 2.6, 2.4], MOC2); m.limb(-2.8, -1, -4.9, 2.8, -1, -4.9, 0.45, 0.45, ZIP, { id: m.pid }); m.pop();
+    for (const s of [-1, 1]) { m.part(); const j = m.pid; m.limb(s * 4.2, 12, -2, s * 4.4, 11, 3.6, 0.9, 0.9, MOC2, { id: j }); m.limb(s * 4.4, 11, 3.6, s * 5, 5.4, 6.4, 0.9, 0.8, MOC2, { id: j }); }
+    if (dog) { m.push().tr(0, 14.4, -10.2).ry(26); cabecaFarofa(m); m.pop(); }
+  };
+  for (const [n, dog] of [['f8', true], ['f8sem', false]]) { KA.look[n] = Object.assign({}, KA.look.kinhu, { torsoFn: bolsa(dog) }); delete KA.look[n]._full; }
+
+  const sen = Math.sin, cos = Math.cos, pos = v => Math.max(0, v), ira = (t, o) => Object.assign({ spin: t * 120, eyes: 'angry' }, o);
+  const GOLPES = {
+    // cavando o chão, touro bravo
+    cava: { n: 4, fps: 9, fn: t => { const s = sen(t * TAU); return { y: -2.6, lean: 50, lR: [-6 + 34 * s, 5, 46 + 34 * pos(s)], lL: [34, 5, 62], aR: [-74, 30, 16], aL: [-74, 30, 16], head: [0, -16 + 5 * s, 0], face: ira(t) }; } },
+    touro: { n: 6, fps: 20, fn: t => { const p = t * TAU, s = sen(p); return { y: Math.abs(cos(p)) * 1.6 - 3.2, lean: 66, lR: [64 * s + 26, 4, 20 + 88 * pos(cos(p - 0.35))], lL: [-64 * s + 26, 4, 20 + 88 * pos(-cos(p - 0.35))], aR: [-100, 26, 10], aL: [-100, 26, 10], head: [0, -24, 0], face: ira(t, { mouth: 'open' }) }; } },
+    agacha: { n: 1, fn: () => ({ y: -8.2, lean: 6, lR: [104, 20, 146], lL: [98, 20, 144], aR: [26, 40, 122], aL: [26, 40, 122], head: [0, 4, 0], face: ira(0) }) },
+    bananeira: { n: 1, fn: () => ({ pitch: 180, y: 16.5, lR: [26, 24, 50], lL: [-34, 20, 62], aR: [148, 34, 16], aL: [148, 34, 16], head: [0, 0, 0], face: ira(0) }) },
+    cansado: { n: 4, fps: 7, fn: t => { const s = sen(t * TAU); return { y: -2 + s * 0.7, lean: 34 + s * 4, lR: [22, 9, 34], lL: [10, 9, 30], aR: [44 + s * 5, 8, 10], aL: [40 - s * 5, 8, 10], head: [0, 12 + s * 5, 0], face: { spin: 0, eyes: 'open', led: 'amarelo', mouth: 'open' } }; } },
+    tonto: { n: 6, fps: 9, fn: t => { const s = sen(t * TAU), c = cos(t * TAU); return { y: -1.2, side: 15 * s, lean: 8 * c, lR: [4, 14, 14], lL: [2, 14, 14], aR: [20 + 20 * s, 44, 20], aL: [20 - 20 * s, 44, 20], head: [0, 6 * c, -16 * s], face: { spin: t * 120, eyes: 'x', led: 'amarelo' } }; } },
+    aponta: { n: 2, fps: 6, fn: t => ({ y: 0, lean: -8, lR: [6, 10, 6], lL: [2, 10, 6], aR: [172, 10 + t * 14, 4], aL: [-14, 36, 92], head: [0, -14, 0], face: ira(t * 0.5, { mouth: 'scream' }) }) },
+    ri: { n: 4, fps: 12, fn: t => { const s = pos(sen(t * TAU)); return { y: s * 1.2 - 0.6, lean: -14 - s * 5, lR: [2, 10, 8], lL: [2, 10, 8], aR: [30, 34, 104], aL: [30, 34, 104], head: [0, -12 - s * 8, 0], face: { spin: t * 120, eyes: 'happy', mouth: 'scream' } }; } },
+    pisa: { n: 1, fn: () => ({ y: 0.4, lean: -6, lR: [88, 8, 78], lL: [-4, 6, 6], aR: [60, 60, 60], aL: [60, 60, 60], head: [0, 0, 0], face: ira(0.3, { mouth: 'scream' }) }) },
+    ajoelha: { n: 4, fps: 6, fn: t => { const s = sen(t * TAU); return { y: -6.6 + s * 0.4, lean: 26 + s * 3, lR: [84, 6, 92], lL: [-8, 6, 96], aR: [50, 8, 20], aL: [30, 14, 30], head: [0, 16 + s * 4, 6 * s], face: { spin: 0, eyes: 'x', led: 'amarelo', mouth: 'open' } }; } },
+    pula: { n: 1, fn: () => ({ y: 1, lean: 10, lR: [70, 8, 100], lL: [40, 8, 90], aR: [150, 40, 10], aL: [150, 40, 10], armK: 1.1, head: [0, -4, 0], face: ira(0.5, { mouth: 'scream' }) }) },
+    voa: { n: 1, fn: () => ({ y: 0.4, lean: -34, lR: [60, 14, 30], lL: [36, 14, 44], aR: [110, 60, 20], aL: [100, 66, 20], head: [0, -10, 8], face: { spin: 40, eyes: 'x', mouth: 'scream' } }) },
+  };
+  let ator0; F8.cat = () => ator0 || (ator0 = KA.actor(KA.look.catraca, { s: 1.5, w: 120, h: 112, oy: 98, anims: GOLPES, mod(p, n, t) { if (!GOLPES[n]) p.face = Object.assign({ eyes: 'angry' }, p.face, { spin: t * 120 }); } }));
+  F8.catTarefas = () => { const a = F8.cat(), r = a.tasks(['idle', 'walk', 'cava', 'touro', 'cansado', 'tonto', 'aponta', 'ri', 'pisa', 'ajoelha', 'pula', 'voa', 'throw'], [62]); for (let y = 0; y < 360; y += 45) r.push(() => { a.get('agacha', 0, y); a.get('bananeira', 0, y); }); return r; };
+  // Kinhu visto de cima e por trás (ato 3)
+  const COST = { corre: { n: 6, fps: 15, fn: t => KA.anim.run.fn(t) } }, atK = {};
+  F8.kin3 = (dog = true) => atK[dog] || (atK[dog] = KA.actor(KA.look[dog ? 'f8' : 'f8sem'], { s: 1.2, w: 70, h: 72, oy: 60, pitch: 14, anims: COST }));
+  F8.kin3Tarefas = () => { const a = F8.kin3(); return a.tasks(['corre'], [180, 135, 90, 45, 0]).concat(a.tasks(['idle', 'throw', 'jump', 'fall', 'hurt'], [180])); };
+
+  /* =======================================================
+     4. OBJETOS, INIMIGOS E PERIGOS
+     ======================================================= */
+  // carimbo gigante: base no chão = origem
+  def('carimbo', () => rim(KA.photo(m => { m.part(); m.ball(0, 45, 0, [9.5, 8, 9], M.madeira); m.part(); m.limb(0, 39, 0, 0, 20, 0, 4, 7, M.madeira, { paint: h => (h > 0.86 ? M.ouro : null) }); m.part(); rbox(m, 0, 14, 0, 36, 10, 22, 3, M.aco2); m.part(); rbox(m, 0, 5, 0, 39, 10, 25, 2, M.borracha, { paint: (x, y, z) => (z > 10 && Math.abs(y) < 2.4 && U.mod(x + 1, 6) < 3.4 ? M.verm : null) }); }, { w: 50, h: 64, ox: 25, oy: 57, s: 1, pitch: 8, ss: 2 }), '#ffb060', 0.4, 1));
+  // marca que o carimbo deixa no chão (colada em perspectiva)
+  def('reprovado', () => { const b = new Bmp(62, 20, 31, 10); b.frame(0, 0, 62, 20, '#e02838'); b.frame(1, 1, 60, 18, '#a81830'); b.text('REPROVADO', 31, 7, '#e02838', { align: 'center' }); for (let i = 0; i < 90; i++) b.set(U.hash2(i, 3) * 62, U.hash2(i, 9) * 20, 0); return b; });
+  // catraca que brota do chão: o rotor gira de frente (5 quadros = 1/3 de volta)
+  def('brota', () => [0, 1, 2, 3, 4].map(i => rim(KA.photo(m => {
+    m.part(); rbox(m, 0, 16, -4, 24, 32, 14, 3, M.aco, { paint: (x, y, z) => (z > 6 && Math.abs(x) < 9 && y > 7 && y < 12 ? M.tela : z > 6 && y < -9 ? zebra(x, y, 4) : null) }); m.part(); rbox(m, 0, 35, -4, 28, 6, 17, 2, M.aco2); m.part(); m.ball(-6, 25, 3.4, [2.2, 2.2, 1.6], M.led); m.ball(6, 25, 3.4, [2.2, 2.2, 1.6], M.verde);
+    m.push().tr(0, 17, 5).rz(i * 24); m.part(); m.cyl(0, 0, 1, 5, 5, 'z', M.aco2, M.aco); for (let j = 0; j < 3; j++) { const a = j * TAU / 3; m.part(); m.limb(sen(a) * 3, cos(a) * 3, 3, sen(a) * 19, cos(a) * 19, 6, 2.2, 2.4, M.aco, { id: m.pid }); m.ball(sen(a) * 20, cos(a) * 20, 6.4, 3.8, M.verm); } m.pop();
+  }, { w: 60, h: 60, ox: 30, oy: 50, s: 1, pitch: 6, ss: 2 }), '#ffb060', 0.4, 1)));
+  // advertência: aviãozinho de papel com tarja vermelha (aponta para a direita)
+  def('aviao', () => KA.photo(m => { const T = (a, b, c, q, n) => m.tri(a, b, c, q, { two: true, n: [n, n, n], paint: (x, y, z) => (x > -4 && x < 0 ? M.verm : null) }); m.part(); T([14, 0, 0], [-10, 2, 9], [-8, 1, 1.6], M.papel, [-0.2, 0.9, 0.4]); m.part(); T([14, 0, 0], [-10, 2, -9], [-8, 1, -1.6], M.papel, [-0.2, 0.7, -0.4]); m.part(); T([14, 0, 0], [-8, 1, 1.6], [-9, -6, 0], M.marmore, [0, 0.1, 1]); }, { w: 32, h: 22, ox: 16, oy: 11, s: 1, pitch: 34, yaw: -8 }));
+  // crachá de colega: o que se arremessa para dentro da tela (8 quadros girando)
+  def('cracha', () => KA.turn(m => { m.part(); rbox(m, 0, 0, 0, 13, 17, 2.4, 1.2, M.papel, { volta: true, paint: (x, y, z) => { if (Math.abs(z) < 1) return M.fita; if (y > 4.8) return M.fita; if (Math.hypot(x, y - 0.6) < 3.2) return y > 0.2 ? HM.skin : M.amar; if (y < -4.4 && y > -6.2 && Math.abs(x) < 4.4) return M.risco; return null; } }); m.part(); m.limb(-2.6, 9.4, 0, 2.6, 9.4, 0, 1.1, 1.1, M.aco); m.part(); m.limb(-2, 10, 0, -4.4, 15, 0, 0.9, 0.9, M.fita, { id: m.pid }); m.limb(2, 10, 0, 4.4, 15, 0, 0.9, 0.9, M.fita, { id: m.pid }); }, 8, { w: 24, h: 32, ox: 12, oy: 18, s: 1, ss: 2, outline: '#fff0b0', yaw: 14 }));
+  def('ico:cracha', () => { const b = art('cracha')[0].trim(); b.ox = b.oy = 0; return b.scale(0.72); });
+  // catraca-serra: roda dentada com os três braços (gira no desenho)
+  def('serra', () => rim(KA.photo(m => { m.part(); for (let i = 0; i < 14; i++) { const a = i * TAU / 14, c = cos(a), s = sen(a); m.tri([c * 27, s * 27, 0], [cos(a + 0.3) * 20, sen(a + 0.3) * 20, 0], [cos(a - 0.16) * 20, sen(a - 0.16) * 20, 0], M.aco, { two: true, n: [[c * 0.5, s * 0.5, 0.7], [0, 0, 1], [0, 0, 1]] }); } m.part(); m.cyl(0, 0, 0, 21, 6, 'z', M.aco2, M.aco, { seg: 24, capPaint: (x, y) => { const r = Math.hypot(x, y); return r > 16 && r < 18.4 ? M.verm : r < 14 && U.mod(Math.atan2(y, x) / TAU * 3 + 0.25, 1) < 0.5 ? M.aco2 : null; } }); for (let j = 0; j < 3; j++) { const a = j * TAU / 3; m.part(); m.limb(0, 0, 4, cos(a) * 15, sen(a) * 15, 5, 3, 3.2, M.aco, { id: m.pid }); m.ball(cos(a) * 16, sen(a) * 16, 6, 4.4, M.verm); } m.part(); m.ball(0, 0, 5, [5.4, 5.4, 4], M.ouro); }, { w: 58, h: 58, ox: 29, oy: 29, s: 1, ss: 2 }), '#ffb060', 0.4, 1));
+  // alçapão da cobertura: tampa (atrás) e caixa (na frente do ajudante)
+  def('alcapao', () => [KA.photo(m => { m.part(); m.push().tr(0, 10, -9).rx(-16); rbox(m, 0, 13, 0, 42, 26, 3, 1.4, M.aco2, { paint: (x, y, z) => (z > 1 && Math.abs(Math.abs(x) - 15) < 1.4 ? M.aco : null) }); m.pop(); }, { w: 56, h: 48, ox: 28, oy: 44, s: 1, pitch: 12, ss: 2 }), KA.photo(m => { m.part(); rbox(m, 0, 6, 9, 46, 12, 4, 1.6, M.aco, { paint: (x, y, z) => (z > 1.6 && Math.abs(y) < 3.4 ? zebra(x, y, 5) : null) }); for (const s of [-1, 1]) { m.part(); rbox(m, s * 21, 6, 0, 4, 12, 20, 1.6, M.aco2); } }, { w: 56, h: 30, ox: 28, oy: 24, s: 1, pitch: 12, ss: 2 })]);
+  // tomada gigante que o Sr. Catraca enfia na parede
+  def('tomada', () => KA.photo(m => { m.part(); rbox(m, 0, 0, 0, 16, 18, 12, 4, M.preto); m.part(); for (const s of [-1, 1]) { m.limb(9, s * 4.6, 0, 18, s * 4.6, 0, 1.5, 1.4, M.ouro, { id: m.pid }); } m.part(); m.limb(-8, 0, 0, -15, 0, 0, 4, 3, M.verm); }, { w: 44, h: 26, ox: 22, oy: 13, s: 1, ss: 2 }));
+  // ajudantes que surgem no alçapão
+  const gente = {}; F8.gente = n => gente[n] || (gente[n] = KA.actor(KA.look[n] || KA.look.colega(+n.slice(6)), { s: 1.05, w: 64, h: 70, oy: 62 }));
+  F8.genteTarefas = () => { const r = []; for (const n of ['neide', 'bia', 'junior', 'cida', 'ademir']) r.push(...F8.gente(n).tasks(['throw', 'cheer'], [36])); return r; };
 })(typeof window !== 'undefined' ? window : globalThis);

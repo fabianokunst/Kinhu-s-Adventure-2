@@ -14,12 +14,16 @@
   const mail = () => { const b = KA.ui.boxBmp(300, 150, 'branco').clone(); b.rect(4, 4, 292, 18, (x, y) => D.pick(C.list(['#16306e', '#2a4a9a', '#4a78d0']), 0.9 - (y - 4) / 18, x, y)); b.text('CAIXA DE ENTRADA (1)', 12, 9, '#ffffff'); for (let i = 0; i < 3; i++) { b.roundRect(254 + i * 13, 8, 10, 10, 2, ['#48c058', '#ffbf30', '#e23040'][i]); } b.text('De:', 14, 30, '#8a92b0'); b.text('SR. CATRACA, Diretor de Presença', 62, 30, '#20141c'); b.text('Para:', 14, 43, '#8a92b0'); b.text('Kinhu', 62, 43, '#20141c'); b.text('Assunto:', 14, 56, '#8a92b0'); b.rect(14, 68, 272, 1, '#c8d0e8'); return b.center(); };
   A.def('intro:mail', mail);
 
+  const DIA = ['#3a6ed8', '#6aa0f4', '#a8d0ff', '#dcecff', '#ffecc8'];
   const tomadas = () => [
-    // 1. voo da madrugada até a casa
+    // 1. voo da madrugada até a casa, com o sol nascendo no caminho
     { dur: 640, start() { KA.audio.play('abertura', { restart: true }); }, update(t) {
         const k = E.inOut(U.clamp01(t / 600)); cam.ang = U.lerp(-1.5, 0, E.outCubic(U.clamp01(t / 560))); const R = U.lerp(330, 66, k); cam.x = casa.x - Math.sin(cam.ang) * R; cam.y = casa.y + 20 + Math.cos(cam.ang) * R; cam.z = U.lerp(170, 24, k); cam.hor = U.lerp(64, 78, k); cam.f = 230; },
-      draw(g, t) { const k = U.clamp01((t - 120) / 460), sky = S.CEU.noite.map((c, i) => C.mix(c, S.CEU.alba[i], k)).concat([C.mix('#8a4a7e', S.CEU.alba[4], k)]); S.bairro(g, cam, { max: 760, ceu: sky, neblina: C.mix('#5a3a7a', '#d8707a', k), estrelas: 1 - k, t, sol: [120, 14 - k * 10], nuvens: k < 0.5 ? 'cine:nuvensNoite' : 'cine:nuvens', objs });
-        if (k < 1) g.colorMath('#1a1040', 'sub', 0.0); g.lightV([[0, '#2a1060', 0.25 * (1 - k)], [H, '#1a1050', 0.45 * (1 - k)]], 'mix'); S.barras(g); S.legenda(g, 'SEGUNDA-FEIRA, 08:49.', t - 40, 150); S.legenda(g, 'FAZIA TRÊS ANOS QUE KINHU TRABALHAVA DE CASA.', t - 215, 190); S.legenda(g, 'TRÊS ANOS DE PAZ...', t - 430, 170); if (t > 600) g.fade((t - 600) / 40, '#ffe8b0'); } },
+      // o tempo corre: k = 0 madrugada (05:12), 0,42 nascer do sol, 1 dia claro (08:49)
+      draw(g, t) { const k = U.clamp01((t - 70) / 480), a = U.clamp01(k / 0.42), d = E.inOut(U.clamp01((k - 0.42) / 0.5)), sky = S.CEU.noite.concat(['#8a4a7e']).map((c, i) => C.mix(C.mix(c, S.CEU.alba[i], a), DIA[i], d)); S.bairro(g, cam, { max: 760, ceu: sky, neblina: C.mix(C.mix('#5a3a7a', '#d8707a', a), '#bcd4f0', d), estrelas: Math.max(0, 1 - a * 1.4), t, sol: [120, 22 - a * 26 - d * 34], nuvens: [['cine:nuvensNoite', 1 - a], ['cine:nuvens', a * (1 - d)], ['cine:nuvensDia', d]], dia: d, objs });
+        if (a < 1) g.lightV([[0, '#2a1060', 0.25 * (1 - a)], [H, '#1a1050', 0.5 * (1 - a)]], 'mix'); else if (d < 1) g.lightV([[0, '#ff8040', 0.06 * (1 - d)], [H, '#ff7040', 0.12 * (1 - d)]], 'mix'); S.barras(g);
+        const m = Math.floor(U.lerp(5 * 60 + 12, 8 * 60 + 49, k)), hora = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); if (t > 30) { const q = Math.min(1, (t - 30) / 20); g.text('SEGUNDA-FEIRA', 8, 6, '#ffffff', { alpha: q }); g.text(hora, 92, 6, k < 1 ? '#ff5040' : '#ffe070', { alpha: q }); }
+        S.legenda(g, 'UMA SEGUNDA-FEIRA COMO OUTRA QUALQUER.', t - 40, 150); S.legenda(g, 'FAZIA TRÊS ANOS QUE KINHU TRABALHAVA DE CASA.', t - 215, 190); S.legenda(g, 'TRÊS ANOS DE PAZ...', t - 430, 170); if (t > 600) g.fade((t - 600) / 40, '#ffe8b0'); } },
     // 2. quarto: começa fechado ("profissional exemplar") e abre revelando o resto
     { dur: 660, draw(g, t) {
         const z = t < 210 ? U.lerp(2.5, 2.3, t / 210) : U.lerp(2.3, 0.8, E.outBack(U.clamp01((t - 210) / 46))), cx = t < 210 ? 262 : U.lerp(262, 240, U.clamp01((t - 210) / 40)), cy = t < 210 ? 142 : 135, drink = t > 400 && t < 520, dt = (t - 400) / 120, wake = t > 588;
@@ -62,7 +66,7 @@
           if (q < 24) g.fade(1 - q / 24, '#e8f4ff'); if (q > 236) g.fade((q - 236) / 24, '#ffffff'); } } },
   ];
   KA.scene('intro', {
-    preload: () => [...S.preload(), ...KA.art.preload(['bairro:topo', 'bairro:casaKG', 'cine:nuvensDia', 'quarto:fundo', 'quarto:vista', 'quarto:janela', 'quarto:estante', 'quarto:cama', 'quarto:planta', 'quarto:bagunca', 'quarto:mesa', 'quarto:cadeira', 'quarto:note', 'mail:env', 'mail:selo', 'esp:terra', 'esp:ceu', 'esp:ovni', 'intro:mail', 'intro:pato', 'rosto:l0', 'rosto:l1', 'rosto:l2', 'rosto:susto', 'rosto:treme', 'rosto:grito']), ...S.ator('pijama').tasks(['type', 'drink', 'sit', 'scream'], [62]), () => KA.dog.get('sleep', 0, -70, { s: 2 }), () => KA.item.frames('cafe')],
+    preload: () => [...S.preload(), ...KA.art.preload(['bairro:topo', 'bairro:casaKG', 'cine:nuvensDia', 'cine:morrosDia', 'quarto:fundo', 'quarto:vista', 'quarto:janela', 'quarto:estante', 'quarto:cama', 'quarto:planta', 'quarto:bagunca', 'quarto:mesa', 'quarto:cadeira', 'quarto:note', 'mail:env', 'mail:selo', 'esp:terra', 'esp:ceu', 'esp:ovni', 'intro:mail', 'intro:pato', 'rosto:l0', 'rosto:l1', 'rosto:l2', 'rosto:susto', 'rosto:treme', 'rosto:grito']), ...S.ator('pijama').tasks(['type', 'drink', 'sit', 'scream'], [62]), () => KA.dog.get('sleep', 0, -70, { s: 2 }), () => KA.item.frames('cafe')],
     init() { T = 0; cam = KA.gfx.cam7({}); objs = null; film = new S.Filme(tomadas(), () => G.go('title', { intro: true }, 'white')); },
     exit() { const s = film.shots[3]; if (s.hb) s.hb.stop(); },
     update() { T++; film.update(); const I = KA.input; if (T > 20 && !G.trans && !I.virtual && (I.pressed('start') || I.pressed('confirm') || I.pressed('a'))) { KA.audio.stop(0.2); G.go('title', { intro: true }, 'white'); } if (G.trans && G.trans.stage === 'out') { KA.save.data.introSeen = true; KA.save.persist(); } },

@@ -69,7 +69,7 @@
       // painel com objetivo e controles
       const pk = E.outBack(U.clamp01((t - 30) / 18)); if (pk > 0) { const x = Math.round(W - 188 * pk), y = 78, nl = KA.font.wrap(p.objetivo, 160).length, h = 30 + nl * 11 + p.controles.length * 14; KA.ui.box(g, x, y, 182, h, 'azul'); g.text('OBJETIVO', x + 10, y + 8, '#ffbf30'); g.para(p.objetivo, x + 10, y + 19, 162, '#ffffff'); let yy = y + 24 + nl * 11; for (const [b, s] of p.controles) { const L = b.length === 1 && 'ABC'.includes(b) ? KA.input.label(b.toLowerCase()) : b, w = KA.ui.key(g, L, x + 10, yy); g.text(s, x + 16 + w, yy + 2, '#e9effb'); yy += 14; } }
       if (c.tasks.length) { const v = 1 - c.tasks.length / c.total; g.text('CARREGANDO', 96, 196, '#ffffff', { align: 'center', outline: true }); g.rect(50, 206, 92, 6, PAL.out); g.rect(51, 207, Math.round(90 * v), 4, '#ffbf30'); }
-      else if (t > 46 && (t >> 4) % 3) g.text('APERTE ' + KA.input.label('a') + ' PARA COMEÇAR', 96, 202, '#ffffff', { align: 'center', outline: true });
+      else if (t > 46) { const s = 'APERTE ' + KA.input.label('a') + ' PARA COMEÇAR', w = KA.font.width(s) + 16; g.rect(96 - (w >> 1), 197, w, 15, PAL.out, 0.72); g.rect(96 - (w >> 1), 211, w, 1, '#ffbf30'); if ((t >> 4) % 3) g.text(s, 96, 201, '#ffffff', { align: 'center' }); }
       KA.fx.draw(g);
     },
   });
@@ -128,7 +128,7 @@
       const t = o0.t; g.gradV(0, H, ['#0a0a1c', '#141430', '#1e1c3e']); g.poly([[150, -4], [190, -4], [268, 190], [72, 190]], '#ffe8b0', { blend: 'add', alpha: 0.1 }); g.oval(170, 190, 100, 14, '#ffe8b0', { blend: 'add', alpha: 0.14 });
       g.spr(A.get('go:caixa'), 226, 192); g.oval(164, 191, 34, 6, '#05050f', { alpha: 0.6 }); g.spr(ator('kinhu', 2.5).at('sit', t * 0.6, 24, TRISTE), 160, 194); g.spr(KA.dog.at('sit', t * 0.5, -34 + 68, { s: 2.2 }), 102, 192);
       for (let i = 0; i < 46; i++) { const x = U.mod(i * 71 + t * -1.6, W + 20) - 10, y = U.mod(i * 47 + t * (5 + (i % 3)), H + 20) - 10; g.line(x, y, x - 2, y + 7, '#8aa0e0', 0.35); }
-      const k = U.clamp01((t - 18) / 12), b = KA.ui.big('JUSTA CAUSA!', { h: 34, th: 0.26, wob: 0.5, lw: 2, fill: ['#ffd0a0', '#ff7a50', '#e23040', '#a01838'], ext: ['#5a0c18', '#30050c'] }); if (t > 18) g.sprEx(b, W / 2, 34, { s: U.lerp(6, 1, k * k), rot: -0.05, alpha: Math.min(1, k * 1.5) }); if (t > 44) g.text('SR. CATRACA CARIMBOU A SUA DEMISSÃO.', W / 2, 60, '#ffd0c0', { align: 'center', max: (t - 44) * 0.8, outline: true });
+      const k = U.clamp01((t - 18) / 12), b = KA.ui.big('JUSTA CAUSA!', { h: 30, th: 0.26, wob: 0.5, lw: 2, fill: ['#ffd0a0', '#ff7a50', '#e23040', '#a01838'], ext: ['#5a0c18', '#30050c'] }); if (t > 18) g.sprEx(b, W / 2, 34, { s: U.lerp(6, 1, k * k), rot: -0.05, alpha: Math.min(1, k * 1.5) }); if (t > 44) g.text('SR. CATRACA CARIMBOU A SUA DEMISSÃO.', W / 2, 60, '#ffd0c0', { align: 'center', max: (t - 44) * 0.8, outline: true });
       if (t > 60) o0.menu.draw(g, W - 200, 73);
     },
   });
@@ -141,10 +141,15 @@
   let s0; const cartas = [];
   function carta(i) {
     const p = KA.phases[i], d = KA.save.data, aberta = i < d.unlocked || d.done, b = new Bmp(104, 134), cor = p.cor.map(C.of), best = d.best[i]; b.roundRect(0, 0, 104, 134, 6, PAL.out); b.roundRect(1, 1, 102, 132, 5, aberta ? '#fff4d8' : '#5c5674'); b.roundRect(2, 2, 101, 131, 5, aberta ? '#c89858' : '#38324c'); b.roundRect(2, 2, 100, 130, 5, aberta ? '#f8ecd0' : '#4a4460');
-    b.rect(6, 16, 92, 76, PAL.out); b.gradV(7, 17, 90, 74, aberta ? [cor[2], cor[1], cor[0]] : ['#1c1828', '#2a2438', '#38324c']); b.text('FASE ' + (i + 1), 8, 6, aberta ? '#7a2410' : '#8a84a8', { shadow: null }); if (aberta) b.text(p.hora, 97, 6, '#c02c3c', { align: 'right', shadow: null });
+    b.rect(6, 16, 92, 76, PAL.out); b.gradV(7, 17, 90, 74, aberta ? [cor[2], cor[1], cor[0]] : ['#1c1828', '#2a2438', '#38324c']);
     if (aberta) { const q = new Bmp(90, 74), sp = pose(i, 6, 1.7); q.ellipse(45, 68, 24, 5, (nx, ny, x, y) => (D.on(x, y, 0.55) ? cor[2] : null)); q.paste(sp, 45 - sp.ox, 69 - sp.oy); b.paste(q, 7, 17); } else { const q = A.get('menu:cadeado'); b.paste(q, 52 - q.ox, 78 - q.oy); }
-    KA.font.wrap(aberta ? p.nome : '? ? ?', 92).slice(0, 3).forEach((s, k) => b.text(s, 52, 97 + k * 10, aberta ? '#20141c' : '#8a84a8', { align: 'center', shadow: null }));
     if (aberta && best) { const l = letra(best.rank, 26); b.paste(l, 82 - l.w / 2, 76 - l.h / 2); } if (aberta) for (let k = 0; k < 3; k++) b.paste(KA.icon((d.stickers[i] || 0) & (1 << k) ? 'fig' : 'figOff'), 9 + k * 9, 80); return b.center();
+  }
+  // letras da carta em tamanho real (a arte encolhe com a distância, o texto não)
+  function letreiroCarta(g, i, x, y, sx, sy, k) {
+    const w = 104 * sx; if (w < 62) return; const p = KA.phases[i], d = KA.save.data, aberta = i < d.unlocked || d.done, x0 = x - w / 2, y0 = y - 67 * sy, o = { shadow: null, alpha: U.clamp01((w - 62) / 10) };
+    g.text('FASE ' + (i + 1), x0 + 8 * sx, y0 + 6 * sy, aberta ? '#7a2410' : '#8a84a8', o); if (aberta) g.text(p.hora, x0 + 97 * sx, y0 + 6 * sy, '#c02c3c', Object.assign({ align: 'right' }, o));
+    KA.font.wrap(aberta ? p.nome : '? ? ?', k > 0.97 ? 92 : 68).slice(0, 3).forEach((s, n) => g.text(s, x, y0 + 96 * sy + n * 10, aberta ? '#20141c' : '#8a84a8', Object.assign({ align: 'center' }, o)));
   }
   KA.scene('select', {
     preload: () => [...A.preload(['menu:tapete', 'menu:cadeado', 'sil:kinhu']), ...POSE.map((_, i) => () => pose(i, 6, 1.7))],
@@ -157,7 +162,7 @@
     },
     draw(g) {
       const t = s0.t, N = KA.phases.length; g.rotozoom(A.get('menu:tapete'), { cx: t * 0.4, cy: -t * 0.3, zoom: 1.6, ang: 0.3, wrap: true }); g.fade(0.35, '#00103a'); g.oval(W / 2, 140, 190, 26, '#4a80e0', { blend: 'add', alpha: 0.12 }); g.oval(W / 2, 140, 130, 17, '#4a80e0', { blend: 'add', alpha: 0.12 });
-      const L = cartas.map((b, i) => { const a = ((i - s0.pos) / N) * U.TAU; return { b, i, x: W / 2 + Math.sin(a) * 152, z: Math.cos(a) }; }).sort((a, b) => a.z - b.z); for (const q of L) { const k = (q.z + 1) / 2, s = 0.42 + 0.58 * k * k; g.oval(q.x, 100 + 34 * k + 6, 48 * s, 7 * s, '#00081e', { alpha: 0.4 }); g.sprEx(q.b, q.x, 78 + 13 * k + (q.z > 0.98 ? Math.sin(t * 0.06) * 2 : 0), { sx: s * (0.72 + 0.28 * Math.abs(q.z)), sy: s, tint: k < 0.97 ? ['#00103a', (1 - k) * 0.7] : undefined }); }
+      const L = cartas.map((b, i) => { const a = ((i - s0.pos) / N) * U.TAU; return { b, i, x: W / 2 + Math.sin(a) * 152, z: Math.cos(a) }; }).sort((a, b) => a.z - b.z); for (const q of L) { const k = (q.z + 1) / 2, s = 0.42 + 0.58 * k * k; g.oval(q.x, 100 + 34 * k + 6, 48 * s, 7 * s, '#00081e', { alpha: 0.4 }); const y = 78 + 13 * k + (q.z > 0.98 ? Math.sin(t * 0.06) * 2 : 0), sx = s * (0.72 + 0.28 * Math.abs(q.z)); g.sprEx(q.b, q.x, y, { sx, sy: s, tint: k < 0.97 ? ['#00103a', (1 - k) * 0.7] : undefined }); letreiroCarta(g, q.i, q.x, y, sx, s, k); }
       const i = U.mod(s0.sel, N), p = KA.phases[i], d = KA.save.data, ab = i < d.unlocked || d.done, b = d.best[i]; KA.ui.box(g, 20, 160, W - 40, 38, 'azul'); g.text(ab ? p.nome : 'FASE FECHADA', 30, 167, '#ffe070'); g.text(ab ? p.estilo : '', W - 30, 167, '#c8d8ff', { align: 'right' }); g.text(ab ? (b ? 'MELHOR: NOTA ' + b.rank + '  TEMPO ' + mmss(b.time) + '  PONTOS ' + b.score : 'AINDA NÃO CONCLUÍDA') : 'TERMINE A ANTERIOR PRIMEIRO', 30, 181, '#ffffff'); g.text('▲▼ ' + G.DIFF[s0.diff], W - 30, 181, '#90f0a8', { align: 'right' });
       g.text('◄ ► ESCOLHER    ' + KA.input.label('a') + ' JOGAR    ' + KA.input.label('b') + ' VOLTAR', W / 2, 203, '#ffffff', { align: 'center', outline: true }); g.sprEx(KA.ui.big('ESCOLHA A FASE', { h: 15, th: 0.24, wob: 0.3, gap: 0.18, ext: ['#7a2410'] }), W / 2, 11);
     },

@@ -29,9 +29,9 @@
      MUNDO: mapa de blocos (KA.TileMap) + móveis (retângulos livres)
      --------------------------------------------------------- */
   // cômodo de w blocos com piso em CHAO; buracos = [[x0, x1], ...] em blocos
-  function novoMapa(w, buracos = []) {
+  function novoMapa(w, buracos = [], y0 = 0) {
     const rows = []; for (let y = 0; y < 26; y++) { let s = ''; for (let x = 0; x < w; x++) s += y >= 18 && !buracos.some(b => x >= b[0] && x < b[1]) ? '#' : '.'; rows.push(s); }
-    map = new KA.TileMap({ rows, ts: 16, solid: '#' }); S.w = w * 16; S.buracos = buracos; hero.world = map; cam = new KA.Cam(0, 0, S.w, 320); return map;
+    map = new KA.TileMap({ rows, ts: 16, solid: '#' }); S.w = w * 16; S.buracos = buracos; hero.world = map; cam = new KA.Cam(0, y0, S.w, 320); return map;
   }
   const bloco = (x, y, w, h, o) => { const r = Object.assign({ x, y, w, h, dx: 0, dy: 0 }, o); map.dyn.push(r); return r; };
   const plat = (x, y, w, o) => bloco(x, y, w, 8, Object.assign({ one: true }, o));
@@ -39,6 +39,11 @@
   function movel(nome, x, y, s = [], o = {}) { const m = Object.assign({ b: nome, x, y, i: 0, larg: 0 }, o); m.r = s.map(q => (q[3] ? bloco(x + q[0], y + q[1], q[2], q[3], q[4]) : plat(x + q[0], y + q[1], q[2], q[4]))); S.movs.push(m); return m; }
   const decor = (nome, x, y, o = {}) => { S.decor.push(Object.assign({ b: nome, x, y, i: 0, p: PAR }, o)); };
   const frente = (nome, x, y, o = {}) => { S.fg.push(Object.assign({ b: nome, x, y, p: 1.5 }, o)); };
+  // plataforma móvel: pos(t) => [x, y] é a posição do canto no tick t (o robô de teste usa a mesma conta para prever o pulo)
+  const movel7 = (w, pos, o) => { const p = pos(T); return plat(p[0], p[1], w, Object.assign({ pos }, o)); };
+  function tickPlats() { for (const r of map.dyn) if (r.pos) { const p = r.pos(T); r.dx = p[0] - r.x; r.dy = p[1] - r.y; r.x = p[0]; r.y = p[1]; } }
+  // tempo de aviso antes de qualquer perigo (ticks)
+  const AV = () => G.by(62, 47, 33);
   // apoio mais alto abaixo de um ponto (para sombras)
   function apoio(x, y) { let m = 1e9; for (const r of map.solids(x - 1, y - 2, x + 1, y + 130)) if (!r.off && r.y >= y - 3 && r.x <= x && r.x + r.w >= x && r.y < m) m = r.y; return m; }
 
@@ -113,9 +118,8 @@
   // bola de poeira: pula na direção do Kinhu
   const poeira = (x, y = CHAO, o) => ente(Object.assign({ x, y, w: 20, h: 18, esp: 20 + ((x * 7) % 30), sx: 1, sy: 1, foto: () => A('poeira')[1],
     tick(e) { const no = e.ground; anda(e, 0.3); if (e.ground) { if (!no) { e.sx = 1.3; e.sy = 0.7; fx.dust(e.x, e.y, 2, '#c8c4d8'); } e.vx *= 0.8; if (--e.esp <= 0) { e.esp = G.by(74, 56, 40); e.face = hero.x < e.x ? -1 : 1; e.vy = -4.1; e.vx = e.face * G.by(1.0, 1.3, 1.6); e.sx = 0.75; e.sy = 1.3; } else if (e.esp < 10) { e.sx = 1.15; e.sy = 0.85; } } e.sx += (1 - e.sx) * 0.16; e.sy += (1 - e.sy) * 0.16; },
-    fim() { fx.smoke(e2.x, e2.y - 8, { n: 7, c: '#b8b4ca', size: 10 }); fx.burst(e2.x, e2.y - 8, { n: 12, cols: ['#8a86a2', '#b8b4ca', '#e2deee'], kind: 'dot', spd: 2.4, size: 4 }); },
+    fim() { fx.smoke(this.x, this.y - 8, { n: 7, c: '#b8b4ca', size: 10 }); fx.burst(this.x, this.y - 8, { n: 12, cols: ['#8a86a2', '#b8b4ca', '#e2deee'], kind: 'dot', spd: 2.4, size: 4 }); },
     pinta(g, X, Y) { g.sprEx(A('poeira')[(this.t + 40) % 150 < 6 ? 1 : 0], X, Y + 1, { sx: this.sx, sy: this.sy, flip: this.face < 0 }); } }, o));
-  let e2 = null; // inimigo que está sendo derrotado (para os "fim")
 
   // despertador: dorme, toca, corre atrás e solta ondas de som
   const desperta = (x, y = CHAO, o) => ente(Object.assign({ x, y, w: 22, h: 30, hp: 2, st: 'dorme', st0: 0, raio: 0, perigo: false, solta: 2, foto: () => A('desperta').tonto[0],
@@ -176,7 +180,7 @@
   function tickTroca() {
     const r = S.tr; r.t++;
     if (r.fase === 'sai') { if (r.t >= r.n) { r.fase = 'carga'; r.tar = KA.art.preload(F.arte[TRECHOS[r.i].nome] || []).concat(TRECHOS[r.i].tarefas ? TRECHOS[r.i].tarefas() : []); r.t = 0; } }
-    else if (r.fase === 'carga') { const f = r.tar.shift(); if (f) f(); else { entra(r.i, r.o); r.fase = 'entra'; r.t = 0; } }
+    else if (r.fase === 'carga') { const f = r.tar.shift(); if (f) f(); else { entra(r.i, r.o); G.checkpoint({ a: r.i, p: 0, calca: S.calca, cracha: S.cracha }, true); r.fase = 'entra'; r.t = 0; } }
     else if (r.t >= r.n) S.tr = null;
   }
   function pintaTroca(g) {
@@ -187,7 +191,7 @@
   }
   function entra(i, o = {}) {
     for (const n in loops) desliga(n);
-    Object.assign(S, { a: i, vales: [], itens: [], caixas: [], ents: [], ondas: [], movs: [], decor: [], fg: [], co: null, cur: null, combo: 0, luz: null }); T = 0; bt = {}; fx.clear(); hero.shots = []; hero.lock = false; hero.auto = null; hero.pose = null; hero.visible = true; hero.vx = hero.vy = 0; hero.climb = false; hero.tint = null; rng = U.rng(100 + i);
+    Object.assign(S, { a: i, vales: [], itens: [], caixas: [], ents: [], ondas: [], movs: [], decor: [], fg: [], co: null, cur: null, voo: null, dog: null, combo: 0, luz: null, mar: null }); T = 0; bt = {}; fx.clear(); hero.shots = []; hero.lock = false; hero.auto = null; hero.pose = null; hero.visible = true; hero.vx = hero.vy = 0; hero.climb = false; hero.tint = null; rng = U.rng(100 + i);
     const t = TRECHOS[i]; t.monta(o); if (t.vales) poeVales(t.vales); if (cam) cam.snap(hero, t.cam);
   }
   const roteiro = fn => { S.co = KA.co(fn); return S.co; };
@@ -212,6 +216,29 @@
     if (pula && h.ground && bt.p <= 0 && !(h._pv && h._pv.a)) bt.p = pula; if (bt.p > 0) k.a = true;
     return k;
   }
+
+  // anda até x (freando); devolve true quando chegou
+  function vaiX(k, x, tol = 5) { const d = x - hero.x, v = d - hero.vx * 3; if (Math.abs(d) <= tol && Math.abs(hero.vx) < 0.9) return true; if (v > 2) k.right = true; else if (v < -2) k.left = true; return false; }
+  const rumo = (cx, x, vx) => { const d = cx - x - vx * 4; return Math.abs(d) > 4 ? U.sign(d) : 0; };
+  // prevê o pulo dado agora na direção da plataforma r (mesma física do KA.Hero); devolve em quantos ticks pousa, ou 0
+  function preve(r, corre, g = 1) {
+    const h = hero, top = corre ? h.runV : h.walkV; let x = h.x, y = h.y, vx = h.vx, vy = 0;
+    for (let n = 1; n < 80; n++) {
+      const p = r.pos ? r.pos(T + n) : [r.x, r.y], dir = rumo(p[0] + r.w / 2, x, vx), ac = n === 1 ? 0.15 : 0.12; if (dir) vx += dir * ac; else vx *= n === 1 ? 0.8 : 0.965; if (Math.abs(vx) > top) vx = U.sign(vx) * Math.max(top, Math.abs(vx) - 0.12);
+      if (n === 1) vy = -(h.jumpV + Math.abs(vx) * 0.28); vy = Math.min(7.6, vy + (vy < 0 ? 0.32 : 0.62) * g); const oy = y; x += vx; y += vy;
+      if (vy > 0 && oy <= p[1] + 3 && y >= p[1] - 0.01) { if (Math.abs(x - p[0] - r.w / 2) < r.w / 2 - 1) return n; if (y > p[1] + 40) return 0; }
+    }
+    return 0;
+  }
+  // robô: vai até "de" e pula em cima de r quando a conta fecha
+  function pulaEm(k, r, de, corre) {
+    const h = hero, p = r.pos ? r.pos(T + 2) : [r.x, r.y]; if (corre) k.b = true;
+    if (!h.ground) { const d = rumo(p[0] + r.w / 2, h.x, h.vx); if (d > 0) k.right = true; else if (d < 0) k.left = true; k.a = h.vy < 0; return; }
+    if (h.ride === r) return; if (de !== undefined && !vaiX(k, de, 7)) return;
+    if (!(h._pv && h._pv.a) && preve(r, corre)) { k.a = true; const d = rumo(p[0] + r.w / 2, h.x, h.vx); k.left = d < 0; k.right = d > 0; }
+  }
+  // robô: chinelada em quem está na reta
+  function atira(k, dist = 100) { const h = hero; if (h.shots.length || (h._pv && h._pv.b)) return; const e = S.ents.find(q => q.vivo && !q.fantasma && (q.perigo || q.alvo) && (q.x - h.x) * h.face > 0 && Math.abs(q.x - h.x) < dist && Math.abs(q.y - q.h / 2 - (h.y - 22)) < q.h / 2 + 6); if (e) k.b = true; }
 
   /* =========================================================
      TRECHOS
@@ -271,6 +298,136 @@
   // sulcos da lona da esteira correndo para trás
   function pintaLona(g, x, y) { const d = (T * 1.1) % 14; for (let i = 0; i < 10; i++) { const X = x - 66 + i * 14 + (14 - d) - 14; if (X > x - 68 && X < x + 60) g.line(X, y - 14, X - 2, y - 11, '#5a6080'); } g.text('0 KM', x + 58, y - 82, (T >> 5) & 1 ? '#083018' : '#0c4824', { shadow: null }); }
 
+  /* ---------- meias-cobra ---------- */
+  // corpo em corrente: gomos de (x0, y0) até a cabeça, com barriga em S
+  function corrente(g, cor, x0, y0, x1, y1, n, fase, face, boca, amp = 6) {
+    const m = A('meia'), G2 = m.gomo[cor % 3]; for (let i = 0; i < n; i++) { const t = i / n, a = Math.sin(t * Math.PI) * amp, s = Math.sin(fase + t * 5) * a; g.spr(G2[i & 1], x0 + (x1 - x0) * t + s, y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 6); }
+    g.spr(m.cabeca[cor % 3][boca ? 1 : 0], x1, y1, face < 0);
+  }
+  // cobra de cesto: espia, sobe, balança, ABRE A BOCA (aviso) e dá o bote
+  const cobra = (x, y = CHAO, cor = 0, o) => { S.movs.push({ b: 'cesto', x, y, i: 0, larg: 0, sombra: 24, r: [] }); return ente(Object.assign({ cx: x, cy: y - 34, x, y: y - 26, hx: x, hy: y - 30, w: 22, h: 20, hp: 2, raio: 0, cor, st: 'dentro', st0: 0, perigo: false, fantasma: true, sombra: false, solta: 2, boca: 0, foto: () => A('meia').cabeca[cor % 3][1],
+    muda(s) { this.st = s; this.st0 = this.t; },
+    tick(e) {
+      const q = e.t - e.st0, d = hero.x - e.cx, F2 = Math.sign(d) || 1; let ax = e.hx, ay = e.hy, k = 0.14; e.boca = 0;
+      if (e.st === 'dentro') { ax = e.cx; ay = e.cy + 8; if (Math.abs(d) < 150 && q > 40) { e.muda('sobe'); sfx('zip', { vol: 0.6 }); } }
+      else if (e.st === 'sobe') { e.fantasma = false; ax = e.cx + F2 * 6; ay = e.cy - 34; e.face = F2; if (q > 34) { e.perigo = true; e.muda('danca'); } }
+      else if (e.st === 'danca') { e.face = F2; ax = e.cx + Math.sin(e.t * 0.075) * 13; ay = e.cy - 38 + Math.cos(e.t * 0.1) * 5; if (q > G.by(100, 72, 46) && Math.abs(d) < 118) e.muda('mira'); else if (Math.abs(d) > 210) { e.muda('dentro'); e.perigo = false; e.fantasma = true; } }
+      else if (e.st === 'mira') { e.face = F2; e.boca = 1; ax = e.cx - F2 * 20; ay = e.cy - 44 + (q & 2 ? 1 : 0); if (q === 1) { fx.text(e.hx, e.hy - 16, '!', '#ffe070', { big: 2 }); sfx('zip', { rate: 0.7 }); } if (q > AV()) { e.tx = U.clamp(hero.x, e.cx - 84, e.cx + 84); e.ty = U.clamp(hero.y - 14, e.cy - 50, e.cy + 24); e.muda('bote'); sfx('whoosh', { vol: 0.6 }); } }
+      else if (e.st === 'bote') { e.boca = 1; ax = e.tx; ay = e.ty; k = 0.24; if (q > 26) e.muda('volta'); }
+      else if (e.st === 'volta') { ax = e.cx + e.face * 10; ay = e.cy - 20; k = 0.1; if (q > 44) e.muda('danca'); }
+      e.hx += (ax - e.hx) * k; e.hy += (ay - e.hy) * k; e.x = e.hx; e.y = e.hy + 9;
+    },
+    aoLevar() { if (this.hp > 0) { this.muda('volta'); fx.burst(this.hx, this.hy, { n: 6, cols: ['#fffaec', '#f2685a'], kind: 'dot', spd: 2 }); } },
+    fim(vx) { fx.toss(A('meia').cabeca[cor % 3][1], this.hx, this.hy, { vx: vx || 1 }); for (let i = 0; i < 6; i++) fx.toss(A('meia').gomo[cor % 3][i & 1], this.cx + (this.hx - this.cx) * (i / 6), this.cy + (this.hy - this.cy) * (i / 6), { vx: (i - 2.5) * 0.7, vy: -3 - i * 0.3, life: 60 }); },
+    pinta(g) { const X = this.cx - cam.ix, Y = this.cy - cam.iy, hx = this.hx - cam.ix, hy = this.hy - cam.iy; g.clip(0, 0, W, Math.round(Y + 9)); if (this.st === 'dentro') { if ((this.t + 30) % 160 > 90) g.spr(A('meia').cabeca[cor % 3][0], X, Y + 7 - U.clamp(((this.t + 30) % 160) - 90, 0, 8), hero.x < this.cx); } else corrente(g, cor, X, Y + 12, hx, hy, 8, this.t * 0.09, this.face, this.boca, this.st === 'bote' ? 1 : 6); g.clip(); g.spr(A('cestoF'), X, Y + 34); } }, o)); };
+  // meia rasteira: ondula pelo chão e volta na beirada
+  const rasteja = (x, y = CHAO, cor = 1, o) => ente(Object.assign({ x, y, w: 22, h: 16, cor, solta: 1, foto: () => A('meia').cabeca[cor % 3][1],
+    tick(e) { if (e.t === 1) e.face = hero.x < e.x ? -1 : 1; e.vx = e.face * G.by(0.8, 1.05, 1.35) * (0.3 + 0.7 * Math.max(0, Math.sin(e.t * 0.09))); if (e.ground && beira(e)) e.face = -e.face; anda(e); },
+    pinta(g, X, Y) { const m = A('meia'), f = this.face; for (let i = 6; i >= 1; i--) { const q = Math.sin(this.t * 0.09 - i * 0.85); g.spr(m.gomo[cor % 3][i & 1], X - f * (4 + i * 6.4), Y - 6 - Math.max(0, q) * 7); } g.spr(m.cabeca[cor % 3][(this.t >> 4) & 1], X, Y - 9 - Math.max(0, Math.sin(this.t * 0.09)) * 3, f < 0); } }, o));
+  // MEIA-TUBARÃO: só a ponta da meia aparece cortando o mar de roupa
+  const tubarao = (x) => ente({ x, y: MAR.y + 16, w: 26, h: 24, hp: 2, raio: 0, pisa: true, solta: 3, sombra: false, foto: () => A('barbatana'),
+    tick(e) { const d = hero.x - e.x, noMar = S.mar && hero.y > MAR.y && Math.abs(d) < 210; if (noMar) e.face = d < 0 ? -1 : 1; e.vx = U.approach(e.vx, e.face * (noMar ? G.by(1.1, 1.5, 1.9) : 0.8), 0.04); e.x += e.vx; if (e.x < MAR.x0 + 30) e.face = 1; if (e.x > MAR.x1 - 30) e.face = -1; e.y = MAR.y + 15 + Math.sin(e.t * 0.06) * 3; if (noMar && e.t % 26 === 0) sfx('zip', { vol: 0.3, rate: 0.6 }); if (e.t % 6 === 0) fx.add({ x: e.x - e.face * 14, y: MAR.y - 2, vx: -e.face * 0.6, vy: -1.2, g: 0.12, life: 18, size: 3, c: rng.pick(['#f2685a', '#6496e6', '#fffaec', '#7cd4b0']) }); },
+    pinta(g, X, Y) { g.sprEx(A('barbatana'), X, Y - 2, { flip: this.face < 0, rot: Math.sin(this.t * 0.12) * 0.1 }); } });
+
+  /* ---------- 1. CLOSET ---------- */
+  const MAR = { x0: 608, x1: 1008, y: CHAO - 10 }, GAVX = 500, CALX = 1290, LAVX = 1668;
+  // gaveta que abre e fecha: ciclo = [aberta, fechada, defasagem] (sem ciclo = sempre aberta)
+  function gaveta(c, l, ciclo) { const x = GAVX + F.GAV.col[c], y = CHAO - F.GAV.lin[l], m = { x, y, k: ciclo ? 0 : 1, q: 0, r: plat(x - 33, y - 18, 66, { off: !!ciclo }) }; m.r.gav = m; m.aberta = n => { if (!ciclo) return true; const p = U.mod(T + n + ciclo[2], ciclo[0] + ciclo[1]); return p > 16 && p < ciclo[0] - 4; };
+    m.tick = () => { if (!ciclo) return; const p = U.mod(T + ciclo[2], ciclo[0] + ciclo[1]), av = Math.min(38, AV()); m.treme = (p > ciclo[0] - av && p < ciclo[0]) || p > ciclo[0] + ciclo[1] - 22; const a = p < ciclo[0] ? 1 : 0, k0 = m.k; m.k = U.approach(m.k, a, a ? 0.08 : 0.07); m.r.off = m.k < 0.6; if (a && k0 < 0.1 && m.k >= 0.08 && cam.sees(x, y, 0)) sfx('zip', { vol: 0.4 }); if (!a && k0 > 0.1 && m.k <= 0.1 && cam.sees(x, y, 0)) sfx('tac', { vol: 0.4 }); };
+    S.gav.push(m); return m; }
+  // cabide-plataforma: corre no varão e balança atrasado
+  function cabide(x0, amp, w, ph) { const an = t => -Math.cos(t * w + ph) * Math.min(0.16, amp * 0.005), r = movel7(70, t => { const a = an(t); return [x0 + amp * Math.sin(t * w + ph) + Math.sin(a) * 57 - 35, 50 + Math.cos(a) * 57]; }); r.cab = { an }; S.cabs.push(r); return r; }
+  TRECHOS.push({
+    nome: 'closet', extra: 24,
+    vales: [...linha(112, 262, 4), ...linha(312, 226, 4, 20), [463, 232], [537, 194], [463, 156], [537, 118], ...linha(446, 98, 6, 18), ...arco(640, 78, 5, 330, 14), ...linha(1000, 114, 3, 20), ...linha(690, 262, 4, 70), ...linha(1126, 262, 5, 20), ...linha(1350, 262, 3, 16), ...linha(1534, 262, 4, 18)],
+    tarefas: () => { const a = KA.heroActor('kinhu'); return [0, 45, 90, 135, 180, 225, 270, 315].map(y => () => a.get('cheer', 0.25, y)).concat([() => a.get('win', 0, 28), () => a.get('win', 0, 0)]); },
+    monta(o) {
+      const p = (o.cp && o.cp.p) || 0; novoMapa(112, [[38, 63]]); S.gav = []; S.cabs = []; S.mar = MAR; hero.x = [66, 1066, 1340][p]; hero.y = CHAO; hero.face = 1; S.afunda = 0;
+      // parede: roupas penduradas em varões, espelho e luminárias
+      for (const [a, n] of [[60, 6], [640, 8], [1010, 3], [1380, 4]]) for (let i = 0; i < n; i++) decor('roupa', a + i * 50, 146 + (i % 2) * 2, { i: (a / 10 + i * 5) % 9 | 0, bal: 0.035 });
+      decor('espelho', 1172, CHAO - 8, { antes: reflexo }); for (const x of LAMPS) decor('lampada', x, 104, { p: 0.86, antes: (g, X, Y) => g.line(X, Y, X, -2 - cam.iy, '#1a1428') });
+      movel('porta', 40, CHAO, [], { i: 1 });
+      cobra(226, CHAO, 0); movel('mala', 336, CHAO, [[-31, -30, 62, 30]], { sombra: 34 }); movel('mala', 388, CHAO, [[-23, -40, 46, 40]], { i: 1, sombra: 26 }); movel('sapato', 334, CHAO - 30, [[-16, -18, 32, 18]]);
+      movel('gaveteiro', GAVX, CHAO, [[-84, -170, 168, 0]], { sombra: 86 });
+      gaveta(0, 0); gaveta(1, 1, G.by([210, 70, 0], [150, 84, 0], [120, 96, 0])); gaveta(0, 2, G.by([210, 70, 150], [150, 84, 150], [120, 96, 140])); gaveta(1, 3);
+      cabide(676, 10, 0.03, 0); cabide(790, 38, G.by(0.022, 0.028, 0.034), 1); cabide(905, 40, G.by(0.022, 0.028, 0.034), 3.6);
+      for (const x of [1024, 1064]) movel('maleiro', x, CHAO - 154, []); plat(980, CHAO - 158, 148); movel('coluna', 1132, CHAO - 0, []);
+      if (p < 1) { tubarao(800); }
+      item('ponto', 1066, CHAO, { p: 1, ok: p >= 1 });
+      if (p < 2) { rasteja(1148, CHAO, 1); cobra(1216, CHAO, 2); }
+      movel('altar', CALX, CHAO, [[-23, -27, 46, 27]], { sombra: 30 }); if (!S.calca) item('calca', CALX, CHAO - 66, { pinta: pintaCalcaItem, pega: () => roteiro(vesteCalca) });
+      bilhete(CALX + 150, 186, ['segure {b}', 'E ATROPELE!'], { cor: 1 });
+      [[1424, 3], [1452, 3], [1480, 2]].forEach(([x, n], i) => { for (let j = 0; j < n; j++) caixa(x, CHAO - j * 28, (i + j) % 3 === 2 ? 'v3' : 'v1'); });
+      movel('lavadora', LAVX, CHAO, [], { sombra: 70 });
+      frente('fg:roupa', 330, -96, { fixo: true, balanca: 0.05, i: 1 }); frente('fg:roupa', 760, -100, { fixo: true, balanca: 0.05, i: 0 }); frente('fg:roupa', 1240, -98, { fixo: true, balanca: 0.05, i: 2 }); frente('fg:roupa', 1700, -96, { fixo: true, balanca: 0.05, i: 3 });
+      if (!p) { ui.radio('bia', 'Cuidado com as *meias sem par*. Elas estão... *carentes*.', { id: 'f1-r2' }); }
+    },
+    antes() { S.noMar = hero.x > MAR.x0 && hero.x < MAR.x1 && hero.y > MAR.y && !hero.dead; if (S.noMar) hero.coyote = 7; },
+    tick() {
+      for (const m of S.gav) m.tick();
+      // mar de roupa: afunda devagar (dá para pular quantas vezes quiser); no fundo, cospe o Kinhu de volta
+      if (S.noMar) {
+        if (hero.vy > 0) hero.vy = Math.min(hero.vy, 0.62); hero.vx *= 0.9; if (T % 10 === 0) fx.add({ x: hero.x + rng.range(-10, 10), y: MAR.y, vx: rng.range(-1, 1), vy: -1.6, g: 0.12, life: 24, size: 4, c: rng.pick(['#f2685a', '#6496e6', '#fffaec', '#ffcb40']) });
+        if (!S.eca) { S.eca = true; sfx('splash', { vol: 0.5, rate: 0.7 }); ui.radio('bia', 'Isso é roupa suja desde quando?! *Pula pra sair!*', { id: 'f1-mar' }); }
+        if (hero.y > MAR.y + 62) { if (hero.hurt(hero.x - hero.face, 1)) fx.text(hero.x, MAR.y - 20, 'ECA!', '#ffe49a'); hero.vy = -9.2; hero.y = MAR.y + 30; sfx('spring'); }
+      }
+      if (!S.calca && hero.x > CALX - 14 && !S.co) { S.itens = S.itens.filter(i => i.tipo !== 'calca'); roteiro(vesteCalca); }
+      if (S.calca && !S.lav && hero.x > 1532) { S.lav = true; roteiro(cenaLavadora); }
+      if (S.calca && T % 7 === 0 && hero.x > 1330 && hero.x < 1500 && Math.abs(hero.vx) > 2.7) fx.add({ x: hero.x - 8, y: hero.y - rng.range(6, 30), vx: -1.4, life: 12, size: 1, c: '#ffffff', kind: 'streak' });
+    },
+    fundo(g) {
+      pintaParede(g, 'parede:closet'); for (const [a, n] of [[60, 6], [640, 8], [1010, 3], [1380, 4]]) { const x0 = px(a - 40, PAR), x1 = px(a + n * 50 - 8, PAR), y = 143 - cam.iy; if (x1 > 0 && x0 < W) { g.clip(x0, y - 2, x1 - x0, 10); g.layer(A('varao'), Math.round((cam.ix + W / 2) * PAR), y); g.clip(); } }
+      pintaDecor(g, S.decor); pintaPiso(g, 'piso:closet');
+      const Y = CHAO - cam.iy, L = px(MAR.x0, 1), R = px(MAR.x1, 1); if (R > -60 && L < W + 60) { const q = [chao(MAR.x0, 330), chao(MAR.x1, 330), chao(MAR.x1, 120), chao(MAR.x0, 120)]; if (q.every(Boolean)) g.poly(q.map(v => [v.x, v.y]), '#0e0618'); pintaMar(g, 0, 0.84, -26); pintaMar(g, 1, 0.94, -14); }
+      // varão dos cabides
+      const x0 = px(596, 1), x1 = px(1012, 1); if (x1 > 0 && x0 < W) { g.clip(x0, 0, x1 - x0, H); g.layer(A('varao'), cam.ix, 46 - cam.iy); g.clip(); }
+    },
+    meio(g) {
+      const b = A('gaveta'); for (const m of S.gav) { const x = m.x - cam.ix, y = m.y - cam.iy; if (x < -60 || x > W + 60) continue; g.spr(b[Math.round(m.k * 3)], x + (m.treme ? ((T >> 1) & 1 ? 1 : -1) : 0), y); }
+      for (const r of S.cabs) { const x = r.x + 35 - cam.ix, y = r.y + 6 - cam.iy; if (x > -60 && x < W + 60) g.sprEx(A('cabide'), x, y, { rot: -r.cab.an(T) }); }
+    },
+    sobre(g) { pintaMar(g, 2, 1.06, 2); },
+    frente(g) { const L = []; for (const x of LAMPS) { const X = px(x, 0.86); if (X > -150 && X < W + 150) L.push({ x: X, y: 172 - cam.iy + 30, r: 158, i: 1.05, c: '#ff9a40' }); } if (!S.calca) { const X = CALX - cam.ix; if (X > -90 && X < W + 90) L.push({ x: X, y: CHAO - 64 - cam.iy, r: 100, i: 1.2, c: '#ffd050' }); } L.push({ x: hero.x - cam.ix, y: hero.y - 18 - cam.iy, r: 74, i: 0.8 }); g.darkness(0.52, L); for (const x of LAMPS) { const X = px(x, 0.86); if (X > -40 && X < W + 40) { g.disc(X, 168 - cam.iy, 17, '#ffb040', { blend: 'add', alpha: 0.28 }); g.disc(X, 168 - cam.iy, 9, '#ffe090', { blend: 'add', alpha: 0.4 }); } } },
+    bot() {
+      const k = {}, h = hero; if (h.lock) return k; if (S.noMar) { if (h.x < 780) k.left = h.x > 640; else k.right = true; if (h.x < 660) k.right = true, k.left = false; k.a = !(h._pv && h._pv.a) && h.vy > -1; return k; }
+      if (h.x > 404 && h.x < 600 && h.y > 124) { // sobe pelas gavetas
+        if (!h.ground) { if (bt.g) pulaEm(k, bt.g.r); else k.right = true; return k; } const i = h.ride && h.ride.gav ? S.gav.indexOf(h.ride.gav) + 1 : 0, g = S.gav[i]; if (!g) { const t = S.movs.find(m => m.b === 'gaveteiro').r[0]; bt.g = { r: t }; pulaEm(k, t); return k; }
+        bt.g = g; const de = i ? g.x + (g.x < GAVX ? 38 : -38) : g.x - 12; const n = preve(g.r); if (n && g.aberta(n) && g.aberta(n + 30) && g.k > 0) pulaEm(k, g.r, i ? undefined : de); else vaiX(k, i ? S.gav[i - 1].x : de, 8); return k;
+      }
+      if (h.x > 480 && h.x < 1010 && h.y <= 150) { const L = [...S.cabs, map.dyn.find(r => r.x === 980)], i = h.ride && h.ride.cab ? S.cabs.indexOf(h.ride) + 1 : h.ground ? 0 : bt.c || 0; if (h.ground && h.ride === L[3]) return robo(); bt.c = i; pulaEm(k, L[i], h.ground ? (i ? L[i - 1].x + 58 : 576) : undefined, true); return k; }
+      return robo([{ x0: 100, x1: 226, para: S.ents.some(e => e.cx === 226) && h.x > 150, faz: q => { if (h.x > 150) { q.a = false; bt.p = 0; const e = S.ents.find(z => z.cx === 226); if (e && e.st !== 'dentro' && Math.abs(e.y - 8 - (h.y - 22)) < 14 && !h.shots.length) q.b = !(h._pv && h._pv.b); else q.b = false; if (e && e.st === 'bote') q.a = true; } } }]);
+    },
+  });
+  const LAMPS = [120, 392, 640, 900, 1130, 1420, 1640];
+  // faixa k do mar de roupa (0 fundo, 1 meio, 2 na frente do Kinhu), recortada nas margens
+  function pintaMar(g, k, p, dy) { const x0 = px(MAR.x0 - 4, p), x1 = px(MAR.x1 + 4, p); if (x1 < 0 || x0 > W) return; const b = A('mar')[k], y = MAR.y + dy + Math.sin(T * 0.035 + k * 2) * 2 - cam.iy; g.clip(x0, 0, x1 - x0, H); g.layer(b, Math.round((cam.ix + W / 2) * p - W / 2 + Math.sin(T * 0.017 + k) * 7), y, { line: null }); g.rect(0, y + b.h - 2, W, 90, '#12071e'); g.clip(); }
+  // espelho: o reflexo já está de calça
+  function reflexo(g, x, y) {
+    g.clip(x - 41, y - 125, 82, 118); g.rect(x - 41, y - 125, 82, 118, '#38508c'); g.poly([[x - 41, y - 60], [x + 10, y - 125], [x + 34, y - 125], [x - 41, y - 26]], '#5a78b8'); g.poly([[x - 20, y - 7], [x + 41, y - 88], [x + 41, y - 74], [x - 8, y - 7]], '#5a78b8');
+    const a = KA.heroActor('kinhu'), hx = hero.x - cam.ix, para = hero.ground && Math.abs(hero.vx) < 0.2 && Math.abs(hx - x) < 40; S.pose = para ? (S.pose || 0) + 1 : 0; const b = S.pose > 40 ? a.get('win', 0, 0) : hero.anim === 'throw' || hero.anim === 'airthrow' ? a.get('idle', 0, 28) : a.at(hero.anim, hero.at, hero.face > 0 ? 62 : -62); g.sprEx(b, x + (hx - x) * 0.9, y - 6 - (CHAO - hero.y), { tint: ['#88b8ff', 0.22] }); g.clip();
+    if (S.pose === 40 && !S.piada) { S.piada = true; fx.text(hero.x, hero.y - 56, 'ELE JÁ TÁ DE CALÇA?!', '#ffe49a', { life: 90 }); }
+  }
+  // a CALÇA no altar: raios de luz girando atrás
+  function raios(g, x, y, r, n, giro, c, k) { for (let i = 0; i < n; i++) { const a = giro + (i / n) * TAU, w = TAU / n / 3.4; g.poly([[x, y], [x + Math.cos(a - w) * r, y + Math.sin(a - w) * r], [x + Math.cos(a + w) * r, y + Math.sin(a + w) * r]], c, { blend: 'add', alpha: k }); } }
+  function pintaCalcaItem(g, x, y, i) { const by = Math.sin(i.t * 0.06) * 3; raios(g, x, y + by, 58, 10, T * 0.012, '#ffc040', 0.2); g.disc(x, y + by, 24 + Math.sin(T * 0.08) * 2, '#ffe070', { blend: 'add', alpha: 0.25 }); g.spr(A('calca')[(T >> 3) & 7], x, y + by); if (T % 12 === 0) fx.spark(i.x + rng.range(-20, 20), i.y + rng.range(-24, 24), { size: 5 }); }
+  // transformação: a calça gira, cresce até encher a tela, desce no Kinhu e libera a corrida de verdade
+  function* vesteCalca() {
+    hero.lock = true; hero.auto = {}; hero.vx = 0; const c = { k: 0, x: CALX - cam.ix, y: CHAO - 66 - cam.iy, s: 1 }, x0 = c.x, y0 = c.y; S.cur = g => { g.fade(c.k * 0.62, '#160a30'); if (c.k > 0) { raios(g, c.x, c.y, 330, 14, T * 0.014, '#ffb830', 0.2 * c.k); raios(g, c.x, c.y, 240, 9, -T * 0.01, '#ffe8a0', 0.13 * c.k); g.disc(c.x, c.y, 34 * c.s * 0.7, '#ffd860', { blend: 'add', alpha: 0.35 * c.k }); } if (c.giro) { const n = Math.floor(c.giro) & 7; g.spr(KA.heroActor('kinhu').get('cheer', 0.25, n * 45), hero.x - cam.ix, hero.y - cam.iy + 1 - c.pulo); } if (c.s > 0) g.sprEx(A('calca')[(T >> 2) & 7], c.x, c.y, { s: c.s }); };
+    sfx('charge'); yield* KA.tween(50, k => { c.k = U.clamp01(k); c.x = U.lerp(x0, W / 2, k); c.y = U.lerp(y0, 84, k); c.s = 1 + k * 2.1; }, 'outBack'); sfx('power'); ui.banner('CALÇA JEANS!', { kind: 'slam', y: 152, t: 104, sub: 'COM BOTÃO, BOLSO E DIGNIDADE!' }); yield 92;
+    sfx('whoosh'); const x1 = c.x, y1 = c.y; yield* KA.tween(24, k => { c.x = U.lerp(x1, hero.x - cam.ix, k); c.y = U.lerp(y1, hero.y - 20 - cam.iy, k); c.s = U.lerp(3.1, 0.7, k); }, 'inCubic');
+    c.s = 0; S.calca = true; hero.look = 'kinhu'; hero.runV = 3.0; hero.visible = false; c.giro = 0.01; c.pulo = 0; fx.flash('#fff4d8', 22, 0.9); fx.shake(4, 16); sfx('tada'); for (let i = 0; i < 3; i++) fx.ring(hero.x, hero.y - 18, 90, '#ffe49a', 24, { wait: i * 6 }); fx.burst(hero.x, hero.y - 18, { n: 26, cols: ['#ffffff', '#6496e6', '#ffcb40'], spd: 4 });
+    yield* KA.tween(44, k => { c.giro = 0.01 + k * 24; c.pulo = Math.sin(k * Math.PI) * 34; c.k = 1 - k; }, 'outQuad'); hero.visible = true; hero.face = 1; hero.pose = 'win'; S.cur = null; S.hudN = 60; fx.dust(hero.x, hero.y, 6); yield 26;
+    ui.say([['kinhu', 'feliz', 'Ainda *serve*! ...É só eu não respirar.'], ['bia', 'feliz', 'Calça: *OK*! Agora sim dá para *correr de verdade*. Segura ' + I.label('b') + ' e atropela essas caixas!']], { id: 'f1-calca' }); yield 1; hero.pose = null; hero.lock = false; hero.auto = null; G.checkpoint({ a: 1, p: 2, calca: true, cracha: false }, true);
+  }
+  // a Farofa se esconde na máquina de lavar... e o Kinhu vai atrás
+  function* cenaLavadora() {
+    hero.lock = true; hero.auto = {}; const d = (S.dog = { x: 1612, y: CHAO, anim: 'idle', yaw: -62, badge: true }); sfx('bark'); fx.text(d.x, d.y - 40, 'AU!', '#ffe49a'); yield 24;
+    ui.say([['kinhu', 'bravo', 'Farofa! O *crachá*! Aí não tem saída, mocinha.'], ['farofa', 'cracha', 'Au. (tradução: *tem sim*)']], { id: 'f1-lava1' }); yield 1;
+    d.anim = 'run'; d.yaw = 62; sfx('jump'); const X = LAVX - 4, Y = CHAO - 58; yield* KA.tween(30, k => { d.x = U.lerp(1612, X, k); d.y = U.lerp(CHAO, Y, k) - Math.sin(k * Math.PI) * 40; d.s = 1 - 0.3 * k; d.rot = k * 5; }, 'lin'); S.dog = null; sfx('splash'); fx.burst(X, Y - 8, { n: 22, cols: ['#ffffff', '#a8d0ff', '#e0f8ff'], kind: 'dot', spd: 3, up: 1.6, size: 5 }); fx.shake(2, 10); yield 26;
+    ui.say([['kinhu', 'grito', 'FAROFA, NÃO! Aí é *ROUPA DELICADA*!'], ['kinhu', 'serio', '...Eu lavo mais do que falo com gente. Vou entrar.']], { id: 'f1-lava2' }); yield 1;
+    hero.auto = { right: true, b: true }; yield () => hero.x > 1606; hero.auto = {}; hero.visible = false; sfx('jump'); const x0 = hero.x, a = KA.heroActor('kinhu'); S.voo = { b: a.get('jump', 0, 62), x: x0, y: CHAO, s: 1 }; yield* KA.tween(30, k => { S.voo.x = U.lerp(x0, X, k); S.voo.y = U.lerp(CHAO, Y + 14, k) - Math.sin(k * Math.PI) * 46; S.voo.s = 1 - 0.35 * k; S.voo.rot = k * TAU; }, 'lin'); S.voo = null; sfx('splash'); fx.burst(X, Y - 8, { n: 30, cols: ['#ffffff', '#a8d0ff', '#e0f8ff'], kind: 'dot', spd: 3.6, up: 2, size: 6 }); fx.shake(4, 16); hero.x = X; yield 16; proximo('giro');
+  }
+
   const TOTAL = () => TRECHOS.reduce((s, t) => s + (t.vales ? t.vales.length : 0) + (t.extra || 0), 0);
 
   /* =========================================================
@@ -294,12 +451,16 @@
     },
     draw(g) {
       const t = TRECHOS[S.a]; g.clear('#0a0814');
-      if (t.pinta) t.pinta(g); else { t.fundo(g); pintaMoveis(g); pintaCaixas(g); if (t.meio) t.meio(g); pintaItens(g); pintaEntes(g); if (S.dog) pintaDog(g, S.dog); pintaHeroi(g); pintaOndas(g); if (t.sobre) t.sobre(g); fx.draw(g, cam.ix, cam.iy); t.frente(g); pintaFrente(g); }
+      if (t.pinta) t.pinta(g); else { t.fundo(g); pintaMoveis(g); pintaCaixas(g); if (t.meio) t.meio(g); pintaItens(g); pintaEntes(g); if (S.dog) pintaDog(g, S.dog); pintaHeroi(g); pintaVoo(g); pintaOndas(g); if (t.sobre) t.sobre(g); fx.draw(g, cam.ix, cam.iy); t.frente(g); pintaFrente(g); }
+      if (S.cur) S.cur(g);
       if (S.tr) pintaTroca(g); hud(g);
     },
     bot() { return S.tr ? {} : TRECHOS[S.a].bot(); },
+    dbg: () => S.a + '(' + Math.round(hero.x) + ',' + Math.round(hero.y) + ')' + (hero.lock ? 'L' : '') + G.hp + (S.dbg ? S.dbg() : ''),   // só para os testes
   });
-  function tickMoveis() { for (const m of S.movs) if (m.tick) m.tick(m); }
+  function tickMoveis() { tickPlats(); for (const m of S.movs) if (m.tick) m.tick(m); for (const d of S.decor) if (d.bal) d.rot = Math.sin(T * 0.022 + d.x) * d.bal; }
+  // sprite avulso de cena (mergulho na máquina, cambalhota...): S.voo = { b, x, y, s, rot }
+  function pintaVoo(g) { const v = S.voo; if (v) g.sprEx(typeof v.b === 'function' ? v.b() : v.b, v.x - cam.ix, v.y - cam.iy, { s: v.s === undefined ? 1 : v.s, rot: v.rot || 0, flip: v.flip }); }
   function pintaDog(g, d) { sombra(g, d.x, d.y, 14); const b = KA.dog.at(d.anim, T, d.yaw, { badge: d.badge }); if (d.some) g.sprEx(b, d.x - cam.ix, d.y - cam.iy, { s: d.s || 1, tint: ['#1c1028', 0.6] }); else g.sprEx(b, d.x - cam.ix, d.y - cam.iy + 1, { s: d.s || 1, rot: d.rot || 0 }); }
   // GRITO: derrota (ou atordoa) tudo que está na tela
   function grito() { if (!G.scream(hero.x - cam.ix, hero.y - cam.iy - 26)) return; hero.pose = 'scream'; hero.auto = {}; const h = hero; S.gr = 34; for (const e of S.ents.slice()) if (cam.sees(e.x, e.y, 10) && !e.fantasma) { if (e.gritado) e.gritado(); else { e.pisca = 0; e.hp = 0; derrota(e, e.x < h.x ? -3 : 3); } } }

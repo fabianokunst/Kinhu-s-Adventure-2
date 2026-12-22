@@ -21,7 +21,7 @@
     const x = t * 1.6; g.gradV(0, 118, ['#5a7ae0', '#8ab4ff', '#c0d8ff', '#ffe0b8', '#ffb070']); g.disc(292, 104, 60, '#ffd080', { blend: 'add', alpha: 0.14 }); g.disc(292, 104, 42, '#ffe0a0', { blend: 'add', alpha: 0.2 }); g.disc(292, 104, 26, '#fff4c8');
     for (let i = 0; i < 9; i++) { const a = -Math.PI + (i + 0.5) * (Math.PI / 9) + Math.sin(t * 0.004) * 0.1; g.poly([[292, 104], [292 + Math.cos(a - 0.05) * 330, 104 + Math.sin(a - 0.05) * 330], [292 + Math.cos(a + 0.05) * 330, 104 + Math.sin(a + 0.05) * 330]], '#fff0c0', { blend: 'add', alpha: 0.07 }); }
     g.layer(A.get('cine:nuvensDia'), x * 0.06 + 90, 6, { line: j => (j - 6) * x * 0.0006 }); g.layer(A.get('cine:nuvens'), x * 0.1, 48, { alpha: 0.85 });
-    g.layer(A.get('cine:predios'), x * 0.12, 60); const tx = 343; g.spr(A.get('tit:torre'), tx, 158); g.spr(A.get('tit:catraca')[(t >> 4) & 3], tx, 20); g.layer(A.get('cine:morros'), x * 0.3, 98, { h: 50 });
+    g.layer(A.get('cine:predios'), x * 0.12, 60); const tx = 343; g.spr(A.get('tit:torre'), tx, 158); g.spr(A.get('tit:catraca')[(t >> 4) & 3], tx, 20); g.layer(A.get('cine:morrosDia'), x * 0.3, 98, { h: 50 });
     cam.x = x * 1.0; g.mode7(A.get('tit:chao'), cam, { y0: 130, fog: { c: '#9ab878', near: 260, far: 900, max: 0.85 } });
     for (let i = 0; i < 6; i++) { const px = U.mod(i * 150 - x * 1.52, 900) - 200; g.spr(A.get(i % 2 ? 'tit:poste' : 'tit:palmeira'), px, 152); if (i % 2) for (let k = 0; k < 2; k++) { const nx = px + 300; for (let q = 0; q < 24; q++) { const a = q / 24, b = (q + 1) / 24, s = v => 152 - 84 + k * 8 + Math.sin(v * Math.PI) * 14; g.line(px + 300 * a, s(a), px + 300 * b, s(b), '#2a2030'); } } }
   }
@@ -48,7 +48,7 @@
   const dif = () => { sub = new KA.ui.Menu([{ label: 'ESTAGIÁRIO  (fácil)', ok: () => novo(0) }, { label: 'PLENO  (normal)', ok: () => novo(1) }, { label: 'SÊNIOR  (difícil)', ok: () => novo(2) }], { w: 170, sel: KA.save.data.opt.diff, back: () => { sub = null; } }); };
   const novo = d => { KA.save.data.opt.diff = d; G.practice = false; G.newRun(d); KA.audio.stop(0.5); G.startPhase(0, { trans: 'kinhu' }); };
   KA.scene('title', {
-    preload: () => [...A.preload(['logo:kinhus', 'logo:adventure', 'logo:2', 'logo:sub', 'tit:chao', 'tit:torre', 'tit:catraca', 'tit:palmeira', 'tit:poste', 'tit:start', 'cine:nuvens', 'cine:nuvensDia', 'cine:predios', 'cine:morros', 'sil:kinhu']), ...ator().tasks(['run'], [58], mochila), ...[0, 1, 2, 3, 4, 5].map(i => () => KA.dog.get('run', i / 6, 66, { badge: true, s: 2.1 })), () => KA.icon('chinelo'), () => KA.icon('vida')],
+    preload: () => [...A.preload(['logo:kinhus', 'logo:adventure', 'logo:2', 'logo:sub', 'tit:chao', 'tit:torre', 'tit:catraca', 'tit:palmeira', 'tit:poste', 'tit:start', 'cine:nuvens', 'cine:nuvensDia', 'cine:predios', 'cine:morrosDia', 'sil:kinhu']), ...ator().tasks(['run'], [58], mochila), ...[0, 1, 2, 3, 4, 5].map(i => () => KA.dog.get('run', i / 6, 66, { badge: true, s: 2.1 })), () => KA.icon('chinelo'), () => KA.icon('vida')],
     focus: () => [292, 160],
     init(o) { t = 0; lt = o.intro ? -10 : 200; menu = sub = null; idle = 0; cam = KA.gfx.cam7({ x: 0, y: 250, z: 40, ang: 0, hor: 128, f: 200 }); G.practice = false; G.run = null; KA.audio.play('titulo'); },
     update() {

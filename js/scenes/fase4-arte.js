@@ -431,4 +431,119 @@
     for (const [n, x, y, op] of s.dec || []) { const d = get('d:' + n); if (op !== 'liso') for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) if (d.get(i, j)) { const p = (y + j + 2) * bw + x + i + 2; if (px[p]) px[p] = C.mix(px[p], '#1c1030', 0.3); } b.paste(d, x, y); }
     b.opaque = true; return b;
   };
+
+  /* ---------------------------------------------------------
+     11. GENTE vista de cima (pitch 30). São 8 direções: 5 ângulos
+         fotografados (0, 45, 90, 135, 180) e o resto espelhado.
+         F.at[nome] = ator;  F.pose(ator, anim, tick, ang) => Bmp (e F.vira = espelhar?)
+     --------------------------------------------------------- */
+  const LK = KA.look, col = KA.human.col, AN = KA.anim;
+  const novo = (base, o) => { const L = Object.assign({}, base, o); delete L._full; return L; };
+  const touca = LK.neide.headFn, botao = mat(['#2a2038'], { flat: true, prio: 2.4, noLine: true });
+  // dólmã: lenço colorido no pescoço e duas fileiras de botões
+  const dolma = c => (m, L) => { const q = col(C.ramp(c, 5)), z = L.belly[2] + L.bellyZ; m.part(); const id = m.pid; m.limb(-3, L.shY + 1.7, 1.2, 3, L.shY + 1.7, 1.2, 3, 3, q, { id }); m.limb(0, L.shY + 1, L.torso[2] * 0.8, 1.8, L.shY - 2.8, L.torso[2] + 0.7, 1.7, 0.9, q, { id }); m.part(); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) m.ball(s * 2, L.bellyY + 3.2 - i * 2.7, z - 0.1 - Math.abs(i - 1) * 0.5, 0.62, botao); };
+  const CALCA = ['#1a1c2c', '#2e3248', '#4a5070', '#6e769a'], BR = ['#7e88ac', '#b4bed8', '#e2e8f4', '#ffffff'];
+  // coisas na mão (o eixo z local aponta para cima quando o braço está para a frente)
+  const frigi = m => { m.part(); m.limb(0, -0.5, -1, 0, -0.5, 7, 0.9, 1, M.mad); m.part(); m.cyl(0, -0.5, 12.6, 5.4, 2.2, 'y', M.ferro, M.ferro, { seg: 18 }); };
+  const rolo = m => { m.part(); m.limb(0, -0.8, -6.6, 0, -0.8, 6.6, 2.4, 2.4, M.mad); m.part(); for (const s of [-1, 1]) m.limb(0, -0.8, s * 8.4, 0, -0.8, s * 11, 1, 1.3, mat(X.madEsc, { dither: 0.4 }), { id: m.pid }); };
+  const pranch = m => { m.part(); m.box(0, -1.4, 3.4, 8, 1, 10.5, M.mad); m.part(); m.box(0, -0.7, 3, 6.6, 0.5, 8.4, M.branco); m.part(); m.box(0, -0.6, 7.8, 3, 1, 1.4, M.inox); };
+  const coxi = m => { m.part(); m.limb(0, -1.4, -0.6, 0, -1, 5, 3, 0.6, M.casca); };
+  // capacete e colete do fiscal de estoque
+  const capacete = (m, L) => { const Xk = L.head[0] / 8.6, a = col(X.ouro, { gloss: 0.4 }); m.part(); m.ball(0, 2.6 * Xk, -0.2, [9.4 * Xk, 7.8 * Xk, 9.4 * Xk], a, { paint: (x, y) => (y < 0.04 ? false : null) }); m.ball(0, 3 * Xk, 3.6 * Xk, [8.8 * Xk, 0.9, 8.6 * Xk], a, { id: m.pid }); m.part(); m.limb(0, 10.2 * Xk, -5 * Xk, 0, 10.2 * Xk, 5 * Xk, 1.3, 1.3, col(['#a85a08', '#e08a10', '#ffb030'], {})); };
+  const colete = (m, L) => { const a = col(['#a83c08', '#e8660c', '#ff9a28', '#ffd070']), p = col(['#c8d0a0', '#f4ffb0', '#ffffff'], { amb: 0.2, prio: 1.4 }); m.part(); m.ball(0, L.bellyY + 0.2, L.bellyZ, [L.belly[0] * 1.05, L.belly[1] * 1.06, L.belly[2] * 1.05], a, { paint: (x, y, z) => (Math.abs(x) < 0.12 && z > 0 ? false : y > 0.1 && y < 0.34 ? p : null) }); m.ball(0, L.torsoY, 0, [L.torso[0] * 1.05, L.torso[1] * 1.02, L.torso[2] * 1.05], a, { id: m.pid, paint: (x, y, z) => (Math.abs(x) < 0.12 && z > 0 ? false : Math.abs(Math.abs(x) - 0.6) < 0.12 ? p : null) }); };
+  // casacão com capuz de pelo (câmara fria: tem 1 só)
+  const capuz = (m, L) => { const Xk = L.head[0] / 8.6, a = col(X.azul), p = col(X.creme, { dither: 1 }); m.part(); m.ball(0, 0.8 * Xk, -1.6 * Xk, [10 * Xk, 10 * Xk, 9.4 * Xk], a, { paint: (x, y, z) => (z > 0.34 ? false : null) }); m.part(); for (let i = 0; i < 14; i++) { const t = (i / 14) * U.TAU; m.ball(Math.cos(t) * 8.8 * Xk, 0.8 + Math.sin(t) * 8.8 * Xk, 2.2 * Xk, 2.1 * Xk, p, { id: m.pid }); } };
+  const zp = col(['#c8d0e0', '#ffffff'], { prio: 1.6, noLine: true });
+  const casacao = (m, L) => { m.part(); m.limb(0, L.shY, L.torso[2] + 0.2, 0, 0.6, L.belly[2] + L.bellyZ, 0.7, 0.7, zp); };
+  const GENTE = {
+    arlindo: novo(LK.colega(2), { skin: null, hair: 'side', hairFn: null, hairCol: '#2a1a14', brow: '#2a1a14', mustache: '#2a1a14', glasses: false, earring: null, skirt: 0, shirt: BR, sleeve: 2, pants: CALCA, torso: [7.6, 6.4, 6.4], belly: [8.8, 6.4, 8], shW: 7.2, armR: 2.7, headFn: touca, torsoFn: dolma('#e23040') }),
+    juca: novo(LK.colega(2), { skin: ['#4a261a', '#74432c', '#a0663e', '#c88e5c', '#e8ba88'], hair: 'short', hairFn: null, hairCol: '#1c1c24', brow: null, mustache: null, glasses: false, earring: null, skirt: 0, shirt: BR, sleeve: 2, pants: ['#3a2a20', '#5e4632', '#86684a', '#ac8c68'], hipY: 12, thigh: 5.6, shin: 5.2, torso: [5.4, 6.8, 4.5], belly: [5.1, 5.4, 4.5], shW: 5.8, headFn: touca, torsoFn: dolma('#3464e0') }),
+    dita: novo(LK.cida, { skin: LK.vera.skin, hairCol: '#c0602a', glasses: false, earring: '#f0c020', shirt: BR, sleeve: 2, pants: ['#0e3a30', '#1c5e4a', '#2f8a66', '#5cb88a'], skirt: 4, headFn: touca, torsoFn: dolma('#30b068') }),
+    nivaldo: novo(LK.ademir, { shirt: ['#24304c', '#3a4e78', '#5a76a8', '#86a4d0', '#b8d0ec'], sleeve: 2, pants: ['#3a3020', '#5e5034', '#86744c', '#ae9a6c'], headFn: capacete, torsoFn: colete, glasses: '#2a2a34' }),
+    osmar: novo(LK.colega(5), { skin: null, hair: 'short', hairFn: null, hairCol: '#5a3418', brow: '#5a3418', beard: true, beardCol: '#5a3418', glasses: false, earring: null, mustache: null, skirt: 0, shirt: X.azul, sleeve: 2, glove: '#e23040', pants: CALCA, torso: [7.6, 6.8, 6.6], belly: [8, 6.4, 7.4], shW: 7.4, armR: 3, foreR: 2.6, headFn: capuz, torsoFn: casacao }),
+    neide: novo(LK.neide, {}),
+    kinhu: LK.kinhu,
+    // disfarce: dólmã, touca e um bigode que não convence ninguém
+    disf: novo(LK.kinhu, { shirt: BR, sleeve: 2, torsoFn: dolma('#ffbf30'), headFn: (m, L, f, q) => { touca(m, L, f, q); const Xk = L.head[0] / 8.6, b = col(['#0c0c14', '#24202c', '#403a4a']); m.part(); for (const s of [-1, 1]) m.limb(0, -2 * Xk, 9.8 * Xk, s * 5.8 * Xk, -1 * Xk, 8 * Xk, 1.7 * Xk, 0.6 * Xk, b, { id: m.pid }); } }),
+  };
+  const sn = Math.sin, TAU = U.TAU, bravo = { mouth: 'grit', eyes: 'angry', brow: -1 };
+  // animações próprias da fase
+  const AC = {
+    para: { n: 2, fps: 2.2, fn: t => ({ y: t ? -0.4 : 0, aR: [4, 13 + t * 4, 16], aL: [4, 13 + t * 4, 16], lR: [2, 5, 4], lL: [2, 5, 4], head: [0, t * 3, 0] }) },
+    anda: { n: 6, fps: 8, fn: t => AN.walk.fn(t) },
+    olha: { n: 1, fn: () => ({ lean: 9, aR: [120, 8, 116], aL: [-14, 34, 92], lR: [10, 6, 8], lL: [-8, 6, 8], head: [0, 3, 0], face: { eyes: 'wide', mouth: 'o', brow: 0.5 } }) },
+    susto: { n: 1, fn: () => ({ y: 2, lean: -8, aR: [50, 104, 26], aL: [50, 104, 26], lR: [22, 14, 34], lL: [8, 14, 34], face: { mouth: 'scream', eyes: 'wide', brow: 0.8 } }) },
+    corre: { n: 6, fps: 14, fn: t => { const p = AN.run.fn(t); p.aR = [146 + 8 * sn(t * TAU), 12, 26]; p.face = bravo; p.arma = 1; return p; } },
+    golpe: { n: 3, fps: 9, fn: t => (t < 0.3 ? { lean: -12, twist: 24, aR: [176, 14, 30], aL: [30, 40, 60], lR: [-14, 6, 10], lL: [26, 6, 20], face: bravo, arma: 1 } : t < 0.6 ? { lean: 16, twist: -8, aR: [96, 6, 10], aL: [-10, 40, 60], lR: [20, 6, 20], lL: [-10, 6, 10], face: { mouth: 'scream', eyes: 'angry', brow: -1 }, arma: 1 } : { lean: 26, twist: -18, aR: [48, 2, 6], aL: [-20, 40, 60], lR: [26, 6, 26], lL: [-14, 6, 10], face: bravo, arma: 1 }) },
+    tonto: { n: 2, fps: 4, fn: t => ({ y: -0.6, side: t ? 9 : -9, aR: [20, 30, 20], aL: [20, 30, 20], lR: [4, 9, 12], lL: [4, 9, 12], head: [0, 6, t ? -14 : 14], face: { mouth: 'o', eyes: 'x' } }) },
+    come: { n: 2, fps: 4, fn: t => ({ y: 0, lean: 6, aR: [66 + t * 26, 0, 112], aL: [10, 12, 80], lR: [2, 5, 4], lL: [2, 5, 4], head: [0, 6 - t * 8, 0], face: { eyes: 'happy', mouth: t ? 'open' : 'smile' }, propR: coxi }) },
+    ri: { n: 2, fps: 6, fn: t => ({ y: t * 0.9, lean: -8, aR: [26, 26, 104], aL: [26, 26, 104], lR: [2, 8, 6], lL: [2, 8, 6], head: [0, -10, t ? 6 : -4], face: { mouth: 'open', eyes: 'happy' } }) },
+    joga: { n: 3, fps: 10, fn: t => (t < 0.3 ? { lean: -14, twist: 36, aR: [184, 20, 30], aL: [60, 20, 20], lR: [-18, 6, 14], lL: [30, 6, 26], face: bravo, arma: 1 } : { lean: 24, twist: -30, aR: [t < 0.6 ? 110 : 40, 4, 8], aL: [-20, 30, 50], lR: [24, 6, 24], lL: [-16, 6, 10], face: { mouth: 'scream', eyes: 'angry', brow: -1 } }) },
+    // do Kinhu
+    assobio: { n: 1, fn: () => ({ lean: -4, aR: [70, -6, 128], aL: [10, 22, 40], lR: [2, 6, 4], lL: [2, 6, 4], head: [0, -8, 0], face: { mouth: 'o', eyes: 'happy' } }) },
+    frio: { n: 2, fps: 14, fn: t => ({ y: -0.8, lean: 14, side: t ? 2 : -2, aR: [62, -16, 118], aL: [62, -16, 118], lR: [10, 1, 22], lL: [10, 1, 22], head: [0, 4, t ? 3 : -3], face: { mouth: 'grit', eyes: 'closed', brow: 0.8 } }) },
+    pega: { n: 1, fn: () => ({ lean: 14, aR: [108, 2, 8], aL: [108, 2, 8], lR: [10, 5, 14], lL: [-8, 5, 8], head: [0, -6, 0], face: { mouth: 'grin', eyes: 'wide' } }) },
+    levanta: { n: 2, fps: 3, fn: t => ({ y: t * 0.4, aR: [172, 10, 4], aL: [172, 10, 4], armK: 1.35, lR: [2, 7, 4], lL: [2, 7, 4], head: [0, -12, 0], face: { mouth: 'grin', eyes: 'happy' } }) },
+    empurra: { n: 4, fps: 8, fn: t => AN.push.fn(t) },
+    torre: { n: 6, fps: 15, fn: t => { const p = AN.run.fn(t); p.aR = [168, 16, 12]; p.aL = [168, 16, 12]; p.armK = 1.3; p.lean = 6; p.twist = 0; p.face = { mouth: 'grit', eyes: 'wide', brow: 0.5 }; return p; } },
+    medo: { n: 2, fps: 12, fn: t => ({ y: -1.4, lean: -10, side: t ? 2 : -2, aR: [86, 14, 96], aL: [86, 14, 96], lR: [18, 2, 34], lL: [18, 2, 34], head: [0, -2, t ? 4 : -4], face: { mouth: 'scream', eyes: 'wide', brow: 0.9 } }) },
+  };
+  const ARMA = { neide: rolo }, mkAt = (n, o) => KA.actor(GENTE[n], Object.assign({ s: 0.9, w: 46, h: 60, pitch: 30, ss: 2, oy: 48, anims: AC, mod(p) { if (p.arma) { p.propR = ARMA[n] || frigi; delete p.arma; } else if (n === 'neide' && !p.propR) p.propR = rolo; else if (n === 'nivaldo' && !p.propR) { p.propL = pranch; p.aL = [24, 4, 74]; } } }, o));
+  F.at = { arlindo: mkAt('arlindo', { w: 52 }), juca: mkAt('juca', { h: 66, oy: 54 }), dita: mkAt('dita'), nivaldo: mkAt('nivaldo', { w: 48 }), osmar: mkAt('osmar', { w: 52 }), neide: mkAt('neide', { s: 1.0, w: 62, h: 72, oy: 56 }), kinhu: mkAt('kinhu', { w: 44, h: 52, oy: 44 }), disf: mkAt('disf', { w: 44, h: 60, oy: 48 }) };
+  // ângulo do mundo (0 = direita, 90 = para baixo, em radianos) → ângulo da foto + espelho
+  F.vira = false;
+  F.foto5 = ang => { let y = U.mod(90 - Math.round(ang / (Math.PI / 4)) * 45, 360); F.vira = y > 180; return F.vira ? 360 - y : y; };
+  F.pose = (at, an, tick, ang) => { const y = F.foto5(ang), a = AC[an] || AN[an]; return at.get(an, a.n > 1 ? ((tick * (a.fps || 8)) / 60 / a.n) % 1 : 0, y); };
+  // quadro escolhido na mão (t de 0 a 1)
+  F.poseT = (at, an, t, ang) => at.get(an, t, F.foto5(ang));
+  const Y5 = [0, 45, 90, 135, 180];
+  F.gente = () => { const L = [], p = (n, as, ys = Y5) => L.push(...F.at[n].tasks(as, ys)); p('kinhu', ['sneak', 'run', 'para', 'frio']); p('kinhu', ['empurra', 'assobio', 'pega'], Y5); p('kinhu', ['hurt', 'tonto', 'levanta', 'medo'], [0]); p('kinhu', ['torre'], [45, 90, 135]); p('disf', ['sneak', 'para']); p('disf', ['run', 'assobio'], Y5); for (const n of ['arlindo', 'juca', 'dita', 'nivaldo', 'osmar']) { p(n, ['anda', 'para', 'corre', 'golpe', 'olha']); p(n, ['susto', 'tonto'], [0]); } p('dita', ['come']); p('neide', ['anda', 'para', 'corre', 'golpe', 'olha']); p('neide', ['susto', 'tonto', 'ri'], [0]); p('neide', ['joga', 'ri'], [45, 90, 135]); return L; };
+
+  /* ---------------------------------------------------------
+     12. MIUDEZAS: olhos no escuro, garrafa térmica, vapor, neblina, estrelas
+     --------------------------------------------------------- */
+  def('olhos', () => { const f = q => { const b = new Bmp(17, 8, 8, 4); b.roundRect(0, 0, 17, 8, 3, X.preto[0]); if (q === 2) { b.rect(3, 4, 4, 1, '#ffffff'); b.rect(10, 4, 4, 1, '#ffffff'); } else for (const x of [3, 10]) { b.rect(x, 2, 4, 4, '#ffffff'); b.rect(x + (q ? 2 : 1), 3, 2, 2, PAL.out); } return b; }; return [f(0), f(1), f(2)]; });
+  const termica = s => () => KA.photo(m => { const v = mat(X.verm, { gloss: 0.5, shine: 12 }); m.cyl(0, 8, 0, 5, 16, 'y', v, v, { seg: 22, paint: (x, y) => (Math.abs(y - 8) < 2.6 ? M.branco : null) }); m.part(); m.cyl(0, 0.8, 0, 5.4, 1.8, 'y', M.ferro, M.ferro, { seg: 22 }); m.part(); m.cyl(0, 17, 0, 4.4, 3, 'y', M.inox, M.inox, { seg: 20 }); m.part(); m.cyl(0, 20.4, 0, 3.8, 4.4, 'y', v, v, { seg: 20 }); m.part(); for (let i = 0; i < 6; i++) { const a = -1.2 + i * 0.4, c = a + 0.4; m.limb(5 + Math.cos(a) * 3.6, 9 + Math.sin(a) * 6, 0, 5 + Math.cos(c) * 3.6, 9 + Math.sin(c) * 6, 0, 1, 1, M.ferro, { id: m.pid }); } m.part(); m.ball(0, 8, 5, [2, 1.6, 0.6], M.feijao); }, { w: Math.round(26 * s), h: Math.round(34 * s), s, pitch: 18, yaw: -18, oy: Math.round(30 * s) });
+  def('termica', termica(1)); def('termicaG', termica(2.4)); def('termicaI', () => termica(0.5)().trim());
+  // bolas de vapor (3 tamanhos) já pontilhadas; a cena desenha com alpha
+  def('vapor', () => [18, 26, 36].map((r, k) => { const b = new Bmp(r * 2, r * 2, r, r), c = R('#a8b8d4', '#ccd8ea', '#e8f0fa', '#ffffff'); return b.rect(0, 0, r * 2, r * 2, (x, y) => { const dx = (x + 0.5 - r) / r, dy = (y + 0.5 - r) / r, d = Math.hypot(dx, dy), n = U.fbm(x / 7 + k * 9, y / 7, 3, 5) - 0.5, e = 1 - d + n * 0.7; return e > 0.12 && (e > 0.42 || D.on(x, y, (e - 0.12) * 3.2)) ? D.pick(c, 0.7 - dy * 0.35 + n * 0.8 - dx * 0.2, x, y, 0.8) : null; }); }));
+  // neblina rasteira: faixa que emenda (256 x 96)
+  def('nevoa', () => { const b = new Bmp(256, 96); return b.rect(0, 0, 256, 96, (x, y) => { const n = U.fbm(x / 32, y / 14, 4, 31, 8) - 0.5 + (1 - Math.abs(y - 48) / 48) * 0.35 - 0.2; return n > 0 && D.on(x, y, n * 4.2) ? (n > 0.16 ? '#ffffff' : '#e4f4ff') : null; }); });
+  def('estrela', () => { const b = new Bmp(9, 9, 4, 4); b.poly([[4.5, 0], [5.8, 3.2], [9, 3.4], [6.6, 5.6], [7.4, 9], [4.5, 7.1], [1.6, 9], [2.4, 5.6], [0, 3.4], [3.2, 3.2]], X.ouro[4]); return b.outline ? b : b; });
+  // boneco de gelo: o cozinheiro que esqueceu o casaco (congelado desde 2019)
+  def('gelado', () => geada(KA.human.sprite(GENTE.juca, AC.susto.fn(0), { w: 50, h: 66, s: 0.9, ss: 2, pitch: 30, yaw: 20, oy: 54 }).tint('#8cd0ff', 0.55), 0.6, 3));
+
+  /* ---------------------------------------------------------
+     13. PLANTA DA EMPRESA (512 x 512) para a abertura em Mode 7
+     --------------------------------------------------------- */
+  def('planta', () => {
+    const b = new Bmp(512, 512), az = R('#0a1c4c', '#10286a', '#183688', '#2448a4'), L1 = C.of('#bfe0ff'), L2 = C.of('#5a86d8');
+    b.rect(0, 0, 512, 512, (x, y) => (x % 32 === 0 || y % 32 === 0 ? az[3] : x % 8 === 0 || y % 8 === 0 ? az[2] : az[1]));
+    const sala = (x, y, w, h, nome, o = {}) => { b.rect(x, y, w, h, (i, j) => (o.cor && ((i + j) & 3) < 2 ? o.cor : o.fundo || (i % 8 === 0 || j % 8 === 0 ? az[2] : az[1]))); b.frame(x, y, w, h, L1); b.frame(x + 1, y + 1, w - 2, h - 2, L1); b.frame(x + 2, y + 2, w - 4, h - 4, L2); if (nome) KA.font.wrap(nome, w - 8).forEach((s, i, a) => b.text(s, x + (w >> 1), y + (h >> 1) - a.length * 5 + i * 10 + (o.dy || 0), o.txt || '#ffffff', { align: 'center' })); };
+    const porta = (x, y, v) => (v ? b.rect(x, y, 4, 18, az[1]) : b.rect(x, y, 18, 4, az[1]));
+    b.frame(20, 20, 472, 472, L1); b.frame(22, 22, 468, 468, L1); b.frame(17, 17, 478, 478, L2);
+    sala(24, 24, 128, 92, 'DIRETORIA (NÃO ENTRE)', { cor: '#1c3a94' }); sala(152, 24, 96, 92, 'SALA DE REUNIÃO 1'); sala(248, 24, 96, 92, 'SALA DE REUNIÃO 2'); sala(344, 24, 144, 92, 'SALA DE REUNIÃO SOBRE REUNIÕES');
+    sala(24, 148, 100, 96, 'RH (SORRIA)'); sala(124, 148, 84, 96, 'TI (REINICIE)'); sala(24, 244, 100, 84, 'BANHEIRO (FILA)'); sala(124, 244, 84, 84, 'ELEVADOR: QUEBRADO', { cor: '#4a1a5a' });
+    sala(24, 360, 184, 128, 'GARAGEM', { dy: -18 }); for (let i = 0; i < 6; i++) { b.rect(40 + i * 28, 436, 2, 44, L1); if (i < 5) b.roundRect(46 + i * 28, 442, 18, 34, 5, i === 3 ? '#ffbf30' : L2); }
+    const co = '#5a2c1c', cz = '#8a3a1a';
+    sala(240, 148, 248, 76, 'REFEITÓRIO', { cor: co, dy: -14 }); for (let i = 0; i < 5; i++) { b.roundRect(262 + i * 44, 192, 24, 14, 3, L2); for (const x of [258, 288]) b.rect(x + i * 44, 196, 3, 6, L1); }
+    sala(240, 256, 96, 84, 'DEPÓSITO', { cor: '#4a3a24' }); sala(240, 340, 96, 72, 'CÂMARA FRIA', { cor: '#1c62a4' }); sala(336, 256, 152, 156, '', { cor: cz }); b.text('COZINHA', 412, 318, '#ffe49a', { align: 'center', scale: 2 }); sala(336, 412, 152, 76, 'DESPENSA VIP', { cor: '#5a4a10', txt: '#ffe070' }); sala(240, 412, 96, 76, 'LIXO (PROJETOS)');
+    for (const [x, y] of [[352, 268], [392, 268], [432, 268], [360, 372], [404, 372], [448, 372]]) { b.roundRect(x, y, 26, 16, 2, L2); b.frame(x + 2, y + 2, 22, 12, L1); }
+    for (const [x, y, v] of [[80, 114], [190, 114], [290, 114], [410, 114], [80, 146], [160, 146], [122, 270, 1], [350, 146], [480, 380, 1], [280, 254], [334, 300, 1], [280, 338], [334, 372, 1], [410, 410], [90, 358]]) porta(x, y, v);
+    // tapete vermelho pontilhado: a rota do plano
+    const ro = [[226, 132], [226, 240], [288, 240], [288, 300], [288, 376], [336, 376], [412, 346], [412, 446]]; for (let i = 0; i + 1 < ro.length; i++) { const [x0, y0] = ro[i], [x1, y1] = ro[i + 1], n = Math.hypot(x1 - x0, y1 - y0) / 9; for (let q = 0; q < n; q++) { const t = q / n; b.rect(x0 + (x1 - x0) * t - 2, y0 + (y1 - y0) * t - 2, 5, 5, '#20141c'); b.rect(x0 + (x1 - x0) * t - 1, y0 + (y1 - y0) * t - 1, 4, 4, '#ff5a48'); } }
+    b.text('TRAMPO S.A. - PLANTA BAIXA', 116, 340, L1, { align: 'center' }); b.text('ESCALA: 1 PARA MUITO', 412, 494, L2, { align: 'center' });
+    // manchas de café e fita adesiva: a Bia não achou papel melhor
+    b.paint((x, y, c) => { const d = Math.hypot(x - 178, y - 196), e = Math.hypot(x - 452, y - 90); return Math.abs(d - 30 - Math.sin(x * 0.1)) < 1.6 || Math.abs(e - 22) < 1.3 ? C.mix(c, '#7a4a20', 0.55) : undefined; });
+    b.opaque = true; return b;
+  });
+
+  /* ---------------------------------------------------------
+     14. FIGURINHAS DO ÁLBUM
+     --------------------------------------------------------- */
+  KA.phases[3].figs = [{ nome: 'CAIXA QUE ANDA', desc: 'Frete grátis: ela mesma se entrega.' }, { nome: 'PINGUIM CLANDESTINO', desc: 'Setor: geladeira. Cargo: ninguém sabe.' }, { nome: 'PUDIM VIP', desc: 'Treme mais que estagiário em reunião.' }];
+  const fig = (i, cores, fn) => KA.art.def('fig:3:' + i, () => { const b = new Bmp(56, 64); b.gradV(0, 0, 56, 64, cores, { steps: 10 }); const c = C.light(cores[1], 0.35); for (let q = 0; q < 12; q++) { const a = (q / 12) * U.TAU, e = a + 0.26; b.poly([[28, 36], [28 + Math.cos(a) * 60, 36 + Math.sin(a) * 60], [28 + Math.cos(e) * 60, 36 + Math.sin(e) * 60]], (x, y) => (D.on(x, y, 0.45) ? c : 0)); } fn(b); return b; });
+  fig(0, ['#ffe49a', '#e89a3a', '#8a3a1a'], b => { b.ellipse(28, 55, 20, 5, '#7a3014'); const q = get('caixaK')[2].scale(1.5); b.paste(q, 28 - q.ox, 57 - q.oy); });
+  fig(1, ['#e8fbff', '#6ab8f0', '#1c4a9a'], b => { b.ellipse(28, 54, 19, 5, '#3a78c0'); const q = KA.photo(pinguim({ asa: 40 }), { w: 52, h: 58, s: 1.75, pitch: 14, yaw: -16, oy: 50 }); b.paste(q, 28 - q.ox, 55 - q.oy); });
+  fig(2, ['#ffd0f0', '#a04ab8', '#3a1058'], b => { b.ellipse(28, 54, 22, 5, '#2a0c44'); const q = pudim(1.85)(); b.paste(q, 28 - q.ox, 50 - q.oy); for (const [x, y] of [[8, 14], [47, 10], [44, 26], [12, 30]]) { b.line(x - 3, y, x + 3, y, '#fff6c0'); b.line(x, y - 3, x, y + 3, '#fff6c0'); } });
 })(typeof window !== 'undefined' ? window : globalThis);

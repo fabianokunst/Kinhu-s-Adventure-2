@@ -6,6 +6,7 @@
      node tools/play.js fase1 --shots 60,300,900 --up 3
    Opções: --diff 0|1|2   --t ticksMáximos (padrão 36000 = 10 min)   --from a --to b (fotos só nesse trecho)
            --out pasta    --god (não perde vida)  --infinite (não gasta vidas)  --cp '{"json":1}' (começa nesse checkpoint)
+           --macaco 7 (aperta botões ao acaso, semente 7: acha travamento e exceção)  --atraso 10 (o robô reage 10 ticks atrasado, como gente)
            --idle (sem robô)  --keys "0:right;60:right,a;90:right" (roteiro de botões)  --nodraw (só lógica, rápido)  --quiet   --all (carrega todas as cenas) */
 const E = require('./env.js'), path = require('path');
 
@@ -16,9 +17,11 @@ function run(o = {}) {
   G.diff = o.diff === undefined ? 1 : +o.diff; G.god = !!o.god; G.infinite = !!o.infinite; G.run = null; I.virtual = {};
   const idx = KA.phases.findIndex(p => p.scene === o.scene), keys = o.keys ? o.keys.split(';').map(s => { const [t, a] = s.split(':'); return [+t, Object.fromEntries((a || '').split(',').filter(Boolean).map(k => [k, true]))]; }) : null;
   const t0 = performance.now(); if (idx >= 0) { G.newRun(G.diff, idx); G.cp = o.cp || null; G.resetStats(); G.enter(idx, { trans: 'none' }); } else G.go(o.scene, o.opts || {}, 'none'); const load = performance.now() - t0;
+  const mk = o.macaco ? { r: KA.U.rng(+o.macaco || 1), t: 0, v: {} } : null, fila = [], atraso = +(o.atraso || 0);
   const max = +(o.t || 36000), shots = new Set(o.shots || []), pics = [], ms = [], um = []; let k = 0, res = 'tempo esgotado';
   for (; k < max; k++) {
-    const sc = G.scene; let v = {}; if (keys) { for (const [t, a] of keys) if (k >= t) v = a; } else if (!o.idle && sc.bot && !KA.ui.busy) v = sc.bot() || {}; I.virtual = v;
+    const sc = G.scene; let v = {}; if (keys) { for (const [t, a] of keys) if (k >= t) v = a; } else if (mk) { if (k >= mk.t) { mk.t = k + 3 + mk.r.int(42); mk.v = {}; for (const [a, p] of [['left', 0.3], ['right', 0.42], ['up', 0.2], ['down', 0.2], ['a', 0.4], ['b', 0.35], ['c', 0.06], ['l', 0.08], ['r', 0.08], ['sl', 0.06], ['sr', 0.06], ['tl', 0.06], ['tr', 0.06]]) if (mk.r() < p) mk.v[a] = true; } v = mk.v; }
+    else if (!o.idle && sc.bot && !KA.ui.busy) v = sc.bot() || {}; if (atraso) { fila.push(v); v = fila.length > atraso ? fila.shift() : {}; } I.virtual = v;
     const a = performance.now(); G.update(); const b = performance.now(); if (!o.nodraw) G.draw(); const c = performance.now(); if (k > 30 && G.scene === sc) { ms.push(c - b); um.push(b - a); }
     if (o.onTick) o.onTick(KA, k);
     if (shots.has(k) || (o.every && k % o.every === 0 && k >= (o.from || 0) && k <= (o.to || 1e9))) { if (o.nodraw) G.draw(); pics.push([k, KA.gfx.snapshot()]); }

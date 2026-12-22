@@ -151,27 +151,31 @@
   const MAXB = 200, bl = new Float64Array(MAXB), bd = new Float64Array(MAXB), bdl = new Float64Array(MAXB), bdd = new Float64Array(MAXB), by = new Float64Array(MAXB), jan = [];
   for (let i = 0; i < MAXB; i++) jan.push([0, 0, W, H]);
   /* desenha os anéis visíveis de trás para a frente.
-     o = { iK: anel do Kinhu, frente, atras: quantos anéis olhar para cada lado, antes(i), sprites(i), nev(tema) } */
+     o = { ic: anel da câmera, frente, atras: quantos anéis olhar para cada lado, meio(i): coisas atrás das divisórias, sprites(i) } */
+  let cbMeio = null; F3.tick = 0;
+  // fecha o fundo do corredor com a cor da neblina (quando ele não termina numa curva)
+  const tampa = (g, P, i, k) => { const t = P.anel[U.clamp(i, 0, P.n - 1)].t; if (!t.fechado) return; const hw = t.hw, c = T3.cam, q = (x, a) => { const d = bd[k] + bdd[k] * x; return d < PERTO ? null : [c.cx + ((bl[k] + bdl[k] * x) * c.f) / d, c.hor + ((by[k] - a) * c.f) / d]; }, p = [q(-hw, t.alt), q(hw, t.alt), q(hw, 0), q(-hw, 0)]; if (p.every(Boolean)) g.poly(p, t.nev.c); };
   F3.corredor = (g, P, o) => {
     const cam = T3.cam; cam.s = Math.sin(cam.yaw); cam.c = Math.cos(cam.yaw);
     const ic = U.clamp(o.ic, 0, P.n - 1), i0 = Math.max(0, ic - (o.atras || 0)), i1 = Math.min(P.n, ic + (o.frente || 40) + 1);
     for (let i = i0; i <= i1; i++) { const k = i - i0, dx = P.X[i] - cam.x, dz = P.Z[i] - cam.z; bl[k] = dx * cam.c - dz * cam.s; bd[k] = dx * cam.s + dz * cam.c; bdl[k] = P.K[i] * cam.c + P.S[i] * cam.s; bdd[k] = P.K[i] * cam.s - P.S[i] * cam.c; by[k] = cam.y - P.Y[i]; }
     // janela visível de cada anel (paredes fechadas escondem o que vem depois da curva)
     let fim = i1 - 1; const reto = Math.abs(U.angDiff(P.A[ic], cam.yaw)) < 0.6;
-    { let w = [0, 0, W, H]; for (let i = ic; i < i1; i++) { const J = jan[i - i0], t = P.anel[i].t; J[0] = w[0]; J[1] = w[1]; J[2] = w[2]; J[3] = w[3]; if (!reto || !t.fechado) continue; const k = i + 1 - i0, hw = t.hw, d0 = bd[k] - bdd[k] * hw, d1 = bd[k] + bdd[k] * hw; if (d0 < 40 || d1 < 40) continue; const xa = cam.cx + ((bl[k] - bdl[k] * hw) * cam.f) / d0, xb = cam.cx + ((bl[k] + bdl[k] * hw) * cam.f) / d1, dm = Math.min(d0, d1), dM = Math.max(d0, d1); w = [Math.max(w[0], xa - 1), Math.max(w[1], cam.hor + ((by[k] - t.alt) * cam.f) / ((by[k] - t.alt) < 0 ? dm : dM) - 1), Math.min(w[2], xb + 1), Math.min(w[3], cam.hor + (by[k] * cam.f) / (by[k] > 0 ? dm : dM) + 1)]; if (w[2] - w[0] < 1 || w[3] - w[1] < 1) { fim = i; break; } } }
+    cbMeio = o.meio || null; tampa(g, P, i0, 0); { let w = [0, 0, W, H]; for (let i = ic; i < i1; i++) { const J = jan[i - i0], t = P.anel[i].t; J[0] = w[0]; J[1] = w[1]; J[2] = w[2]; J[3] = w[3]; if (!reto || !t.fechado) continue; const k = i + 1 - i0, hw = t.hw, d0 = bd[k] - bdd[k] * hw, d1 = bd[k] + bdd[k] * hw; if (d0 < 40 || d1 < 40) continue; const xa = cam.cx + ((bl[k] - bdl[k] * hw) * cam.f) / d0, xb = cam.cx + ((bl[k] + bdl[k] * hw) * cam.f) / d1, dm = Math.min(d0, d1), dM = Math.max(d0, d1); w = [Math.max(w[0], xa - 1), Math.max(w[1], cam.hor + ((by[k] - t.alt) * cam.f) / ((by[k] - t.alt) < 0 ? dm : dM) - 1), Math.min(w[2], xb + 1), Math.min(w[3], cam.hor + (by[k] * cam.f) / (by[k] > 0 ? dm : dM) + 1)]; if (w[2] - w[0] < 1 || w[3] - w[1] < 1) { fim = i; break; } } } if (fim === i1 - 1 && i1 > ic + 1) tampa(g, P, i1 - 1, i1 - i0);
     for (let i = i0; i < ic; i++) { const J = jan[i - i0]; J[0] = 0; J[1] = 0; J[2] = W; J[3] = H; }
-    const um = i => { const k = i - i0; if (bd[k] < PERTO - 90 && bd[k + 1] < PERTO - 90) return; const J = jan[k]; T3.recorta(J[0], J[1], J[2], J[3]); anel(P, i, k, i < ic); if (o.sprites) { T3.recorta(0, 0, W, H); o.sprites(i); } };
+    const um = (i, inv) => { const k = i - i0; if (bd[k] < PERTO - 90 && bd[k + 1] < PERTO - 90) return; const J = jan[k]; T3.recorta(J[0], J[1], J[2], J[3]); anel(P, i, k, inv); if (inv && P.anel[i].portal) portal(P, i, k, true); if (o.sprites) { T3.recorta(0, 0, W, H); o.sprites(i); } };
     for (let i = fim; i > ic; i--) { um(i); portal(P, i, i - i0, false); }
-    for (let i = i0; i < ic; i++) um(i);
+    for (let i = i0; i < ic; i++) um(i, true);
     um(ic); T3.recorta(0, 0, W, H); if (P.anel[ic].portal) portal(P, ic, ic - i0, false);
   };
   const v4 = (k, xa, xb, ha0, hb0, ha1, hb1, u0, u1, v0, v1) => { T3.v(0, bl[k] + bdl[k] * xa, ha0, bd[k] + bdd[k] * xa, u0, v0); T3.v(1, bl[k] + bdl[k] * xb, hb0, bd[k] + bdd[k] * xb, u1, v0); T3.v(2, bl[k + 1] + bdl[k + 1] * xb, hb1, bd[k + 1] + bdd[k + 1] * xb, u1, v1); T3.v(3, bl[k + 1] + bdl[k + 1] * xa, ha1, bd[k + 1] + bdd[k + 1] * xa, u0, v1); };
   const lado4 = (k, x, y0, y1, u0, u1, v0, v1) => { T3.v(0, bl[k] + bdl[k] * x, by[k] - y1, bd[k] + bdd[k] * x, u0, v0); T3.v(1, bl[k + 1] + bdl[k + 1] * x, by[k + 1] - y1, bd[k + 1] + bdd[k + 1] * x, u1, v0); T3.v(2, bl[k + 1] + bdl[k + 1] * x, by[k + 1] - y0, bd[k + 1] + bdd[k + 1] * x, u1, v1); T3.v(3, bl[k] + bdl[k] * x, by[k] - y0, bd[k] + bdd[k] * x, u0, v1); };
-  function anel(P, i, k) {
+  function anel(P, i, k, inv) {
     const A = P.anel[i], t = A.t, nev = t.nev, luz = A.luz;
     for (const f of t.faces) {
+      if (f.meio) { if (cbMeio) cbMeio(i); continue; }
       if (f.v) { // parede: módulos de 128 unidades (2 anéis)
-        const ms = f.tex, id = f.x < 0 ? A.e : A.d, T = ms[id < 0 ? 0 : id % ms.length]; if (id < 0 && f.some) continue; const n = f.anda === 1 ? (i & 3) * 64 : (i & 1) * 64, inv = f.x > 0, u0 = inv ? 128 - n : n, u1 = inv ? 64 - n : n + 64;
+        const ms = f.pisca && ((F3.tick >> 3) + (i >> 1) * 5) % 7 < 2 ? f.pisca : f.tex, id = f.x < 0 ? A.e : A.d, T = ms[id < 0 ? 0 : id % ms.length]; if (id < 0 && f.some) continue; const n = f.anda === 1 ? (i & 3) * 64 : (i & 1) * 64, inv = f.x > 0, u0 = inv ? 128 - n : n, u1 = inv ? 64 - n : n + 64;
         lado4(k, f.x, f.y0, f.y1, u0, u1, 0, T.h); T3.face(T, 4, true, nev, luz);
       } else {
         const T = f.tex, TL = T.h, e = f.esc || 1, v1 = TL - ((i * SEG * e) % TL), v0 = v1, vv = v0 - SEG * e, y = f.y;
@@ -179,20 +183,40 @@
         else { const c = [f.a, -36, 36, f.b], ku = (f.u1 - f.u0) / (f.b - f.a); for (let q = 0; q < 3; q++) if (!(A.buraco & (1 << q))) { v4(k, c[q], c[q + 1], by[k] - y, by[k] - y, by[k + 1] - y, by[k + 1] - y, f.u0 + (c[q] - f.a) * ku, f.u0 + (c[q + 1] - f.a) * ku, v0, vv); T3.face(T, 4, false, nev, luz); } }
       }
     }
+    // espessura do piso no fim de um buraco
+    const an = i > 0 && !inv ? P.anel[i - 1].buraco & ~A.buraco : 0; if (an && t.borda) { const c = [-t.piso, -36, 36, t.piso], T = t.borda, l = x => bl[k] + bdl[k] * x, d = x => bd[k] + bdd[k] * x; for (let q = 0; q < 3; q++) if (an & (1 << q)) { const a = c[q], b = c[q + 1]; T3.v(0, l(a), by[k], d(a), 0, 0); T3.v(1, l(b), by[k], d(b), T.w, 0); T3.v(2, l(b), by[k] + 16, d(b), T.w, T.h); T3.v(3, l(a), by[k] + 16, d(a), 0, T.h); T3.face(T, 4, true, nev, luz); } }
   }
   // arco/pilares na borda do anel i, com espessura
-  function portal(P, i, k) {
+  function portal(P, i, k, inv) {
     const A = P.anel[i]; if (!A.portal) return; const p = A.t.portais && A.t.portais[A.portal - 1]; if (!p) return; const nev = A.t.nev, J = jan[k]; T3.recorta(J[0], J[1], J[2], J[3]);
     const hw = p.hw || A.t.hw, al = p.alt || A.t.alt, w = p.w, e = p.esp / SEG, lx = (j, x) => bl[j] + bdl[j] * x, dx = (j, x) => bd[j] + bdd[j] * x, mx = (a, b) => a + (b - a) * e;
     for (const s of [-1, 1]) {
       const xe = s * hw, xi = s * (hw - w), T = p.pilar, y = by[k], y2 = mx(by[k], by[k + 1]);
       // lado de dentro (espessura)
       T3.v(0, lx(k, xi), y - al, dx(k, xi), 0, 0); T3.v(1, mx(lx(k, xi), lx(k + 1, xi)), y2 - al, mx(dx(k, xi), dx(k + 1, xi)), p.lado.w, 0); T3.v(2, mx(lx(k, xi), lx(k + 1, xi)), y2, mx(dx(k, xi), dx(k + 1, xi)), p.lado.w, p.lado.h); T3.v(3, lx(k, xi), y, dx(k, xi), 0, p.lado.h); T3.face(p.lado, 4, true, nev);
+      if (inv) { const X = q => mx(lx(k, q), lx(k + 1, q)), Q = q => mx(dx(k, q), dx(k + 1, q)); T3.v(0, X(xe), y2 - al, Q(xe), 0, 0); T3.v(1, X(xi), y2 - al, Q(xi), T.w, 0); T3.v(2, X(xi), y2, Q(xi), T.w, T.h); T3.v(3, X(xe), y2, Q(xe), 0, T.h); T3.face(T, 4, true, nev); continue; }
       T3.v(0, lx(k, xe), y - al, dx(k, xe), 0, 0); T3.v(1, lx(k, xi), y - al, dx(k, xi), T.w, 0); T3.v(2, lx(k, xi), y, dx(k, xi), T.w, T.h); T3.v(3, lx(k, xe), y, dx(k, xe), 0, T.h); T3.face(T, 4, true, nev);
     }
-    if (p.viga) { const T = p.viga, h = p.vh, xi = hw, y = by[k] - al; T3.v(0, lx(k, -xi), y + h, dx(k, -xi), 0, 0); T3.v(1, lx(k, xi), y + h, dx(k, xi), T.w, 0); const y2 = mx(by[k], by[k + 1]) - al + h; T3.v(2, mx(lx(k, xi), lx(k + 1, xi)), y2, mx(dx(k, xi), dx(k + 1, xi)), T.w, 8); T3.v(3, mx(lx(k, -xi), lx(k + 1, -xi)), y2, mx(dx(k, -xi), dx(k + 1, -xi)), 0, 8); T3.face(p.baixo || T, 4, false, nev); T3.v(0, lx(k, -xi), y, dx(k, -xi), 0, 0); T3.v(1, lx(k, xi), y, dx(k, xi), T.w, 0); T3.v(2, lx(k, xi), y + h, dx(k, xi), T.w, T.h); T3.v(3, lx(k, -xi), y + h, dx(k, -xi), 0, T.h); T3.face(T, 4, false, nev); }
+    if (p.viga) { const T = p.viga, h = p.vh, xi = hw, y = by[k] - al; T3.v(0, lx(k, -xi), y + h, dx(k, -xi), 0, 0); T3.v(1, lx(k, xi), y + h, dx(k, xi), T.w, 0); const y2 = mx(by[k], by[k + 1]) - al + h; T3.v(2, mx(lx(k, xi), lx(k + 1, xi)), y2, mx(dx(k, xi), dx(k + 1, xi)), T.w, 8); T3.v(3, mx(lx(k, -xi), lx(k + 1, -xi)), y2, mx(dx(k, -xi), dx(k + 1, -xi)), 0, 8); T3.face(p.baixo || T, 4, false, nev); if (inv) { const X = q => mx(lx(k, q), lx(k + 1, q)), Q = q => mx(dx(k, q), dx(k + 1, q)); T3.v(0, X(-xi), y2 - h, Q(-xi), 0, 0); T3.v(1, X(xi), y2 - h, Q(xi), T.w, 0); T3.v(2, X(xi), y2, Q(xi), T.w, T.h); T3.v(3, X(-xi), y2, Q(-xi), 0, T.h); T3.face(T, 4, false, nev); T3.recorta(0, 0, W, H); return; } T3.v(0, lx(k, -xi), y, dx(k, -xi), 0, 0); T3.v(1, lx(k, xi), y, dx(k, xi), T.w, 0); T3.v(2, lx(k, xi), y + h, dx(k, xi), T.w, T.h); T3.v(3, lx(k, -xi), y + h, dx(k, -xi), 0, T.h); T3.face(T, 4, false, nev); }
     T3.recorta(0, 0, W, H);
   }
+
+  const tp = {}, camV = (k, x, y, z, u, v) => { const c = T3.cam, dx = x - c.x, dz = z - c.z; T3.v(k, dx * c.c - dz * c.s, c.y - y, dx * c.s + dz * c.c, u, v); };
+  /* adesivo no chão: cola T no piso entre z0 e z1, de xa a xb, acompanhando curvas e rampas.
+     o = { h: altura, desl: rolagem da textura, rep: repetições no comprimento, luz } */
+  F3.decal = (P, T, z0, z1, xa, xb, o = {}) => {
+    const tot = z1 - z0, h = o.h === undefined ? 0.5 : o.h, L = T.h * (o.rep || 1), ds = o.desl || 0; let z = z0, n = 0;
+    while (z < z1 - 0.01 && n++ < 40) {
+      const zf = Math.min(z1, (Math.floor(z / SEG + 1e-6) + 1) * SEG), va = (1 - (z - z0) / tot) * L + ds, vb = (1 - (zf - z0) / tot) * L + ds, nev = o.nev || P.anel[U.clamp(Math.floor(z / SEG), 0, P.n - 1)].t.nev;
+      P.pos(z + 0.01, xa, h, tp); camV(0, tp.x, tp.y, tp.z, 0, va); P.pos(z + 0.01, xb, h, tp); camV(1, tp.x, tp.y, tp.z, T.w, va); P.pos(zf - 0.01, xb, h, tp); camV(2, tp.x, tp.y, tp.z, T.w, vb); P.pos(zf - 0.01, xa, h, tp); camV(3, tp.x, tp.y, tp.z, 0, vb); T3.face(T, 4, false, nev, o.luz || 256); z = zf;
+    }
+  };
+  /* parede de frente para o caminho (portão, porta corta-fogo, telão, raio): de xa a xb e de y0 a y1 na distância z.
+     o = { u0, u1, v0, v1: pedaço da textura, luz } */
+  F3.paredao = (P, T, z, xa, xb, y0, y1, o = {}) => {
+    const nev = o.nev || P.anel[U.clamp(Math.floor(z / SEG), 0, P.n - 1)].t.nev, u0 = o.u0 || 0, u1 = o.u1 === undefined ? T.w : o.u1, v0 = o.v0 || 0, v1 = o.v1 === undefined ? T.h : o.v1;
+    P.pos(z, xa, y1, tp); camV(0, tp.x, tp.y, tp.z, u0, v0); P.pos(z, xb, y1, tp); camV(1, tp.x, tp.y, tp.z, u1, v0); P.pos(z, xb, y0, tp); camV(2, tp.x, tp.y, tp.z, u1, v1); P.pos(z, xa, y0, tp); camV(3, tp.x, tp.y, tp.z, u0, v1); T3.face(T, 4, true, nev, o.luz || 256);
+  };
 
   /* =======================================================
      3. TEXTURAS DE CADA TRECHO

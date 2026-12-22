@@ -15,7 +15,7 @@
       cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px'; $('stage').style.setProperty('--px', s + 'px');
     },
     applyOptions() { const o = KA.save.data.opt; document.body.classList.toggle('crt', !!o.crt); },
-    toggleFull() { const el = document.documentElement; try { if (!document.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen).call(el); else (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* sem tela cheia */ } },
+    toggleFull() { const el = document.documentElement; try { const r = document.fullscreenElement ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* sem tela cheia */ } },
     openFile() { $('loadFile').click(); },
     readFile(f) { const r = new FileReader(); r.onload = () => { const q = KA.save.importText(String(r.result)); KA.ui.toast(q.msg); KA.audio.sfx(q.ok ? 'save' : 'erro'); if (q.ok) { M.applyOptions(); G.go('title', {}, 'mosaic'); } }; r.readAsText(f); },
     save() { if (G.run && G.scene && G.scene.pausable) G.saveRun(); KA.ui.toast(KA.save.exportFile() ? 'ARQUIVO DE SAVE BAIXADO!' : 'NÃO FOI POSSÍVEL SALVAR'); },

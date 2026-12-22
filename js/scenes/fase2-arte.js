@@ -383,4 +383,115 @@
     for (let i = 0; i < 26; i++) { const v = r.chance(0.5), k = r.int(4) * 128 + (r.chance(0.5) ? 5 : 14), q = r.int(512), c = r.pick(['#e04848', '#f4f4f8', '#4a80d0', '#f0c040', '#60606c']); if (v) { b.rect(k, q, 6, 11, c); b.rect(k + 1, q + 3, 4, 3, '#28344c'); } else { b.rect(q, k, 11, 6, c); b.rect(q + 3, k + 1, 3, 4, '#28344c'); } }
     return F.quadrada(b);
   });
+
+  /* =======================================================
+     5. O POSSANTE (o mesmo carro das cenas entre as fases) visto de trás,
+     com inclinação nas curvas, rodas que viram e giram, suspensão que
+     quica e as orelhas da Farofa ao vento.
+     ======================================================= */
+  const T = F.T = { creme: mat(['#8a6a5a', '#c8a47a', '#f0dcae', '#fff4d4', '#ffffff'], { gloss: 0.35, shine: 16, dither: 0.5 }), azul: mat(['#1c3a6a', '#2f64a0', '#4e96cc', '#86c8ec', '#d4f2ff'], { gloss: 0.35, shine: 16, dither: 0.5 }), porta: mat(['#7a2a18', '#b84a20', '#e8743a', '#ffa864', '#ffe0b0'], { gloss: 0.3, shine: 16 }), ferr: mat(['#5a2412', '#8a4018', '#b86428', '#d88c48'], { dither: 1 }), pneu: mat(['#14141c', '#24242e', '#3a3a48', '#5a5a6a'], { dither: 0.3 }), risca: mat(['#1c1c26', '#3a3a48', '#5c5c6e', '#7c7c90'], { dither: 0.2, prio: 1.3 }), cromo: mat(PAL.metal, { gloss: 0.6, shine: 16 }), luz: mat(['#8a0c18', '#d82030', '#ff5040', '#ffb090'], { gloss: 0.4, shine: 10, prio: 1.6 }), farol: mat(['#c8b070', '#fff0b0', '#ffffff'], { amb: 0.3, prio: 1.4 }), banco: mat(['#4a2018', '#7a3a24', '#a85a34', '#cc8450'], { dither: 0.4 }), inter: mat(['#1a1420', '#2a2230', '#3c3244'], { dither: 0.4 }), placa: mat(['#a8b0c0', '#e8ecf4', '#ffffff'], { amb: 0.2, prio: 1.5 }), preto: mat(['#0c0c14', '#1a1a26', '#2c2c3a', '#464658'], { gloss: 0.1 }) };
+  // roda: gira (quadro do giro), dir (graus que ela vira)
+  const roda = (m, x, y, z, R, larg, o = {}) => { m.part(); m.push().tr(x, y, z).ry(o.dir || 0); m.cyl(0, 0, 0, R, larg, 'x', T.pneu, T.pneu, { seg: o.seg || 16, paint: (a, b, c) => (U.mod(Math.floor((Math.atan2(b, c) / TAU) * 14 + (o.gira || 0)), 2) ? T.risca : null) }); m.part(); m.cyl(Math.sign(x) * 0.6, 0, 0, R * 0.6, larg * 0.92, 'x', o.calota || T.cromo, o.calota || T.cromo, { seg: 12 }); m.pop(); };
+  /* o = { vazio, back, dir (rodas), hy (cabeça), face, rol (inclina a lataria), sobe (suspensão), gira, orelha (graus) } */
+  F.possante = function (m, o = {}) {
+    const X = 19, fe = (x, y, z) => U.noise(z * 0.35 + x * 0.2 + 9, y * 0.4, 5) > 0.77 && y < 14, inset = (z, y) => (y > 15 ? (y - 15) * 0.55 : 0) + (y < 8 ? (8 - y) * 0.5 : 0) + Math.max(0, Math.abs(z) - 24) * 0.55;
+    for (const s of [-1, 1]) for (const z of [20, -20]) roda(m, s * 16.6, 6.6, z, 6.6, 4.6, { dir: z > 0 ? o.dir || 0 : 0, gira: o.gira || 0, seg: 18 });
+    m.push().tr(0, 6 + (o.sobe || 0), 0).rz(o.rol || 0).tr(0, -6, 0);
+    m.part(); m.prism([[31, 6], [32.5, 9], [31.5, 13], [27, 17], [18, 19.6], [8, 20.4], [-14, 20.4], [-24, 18.6], [-30, 14.5], [-32, 10], [-31, 6], [-20, 4.6], [20, 4.6]], -X, X, T.azul, { smooth: true, inset, paint: (x, y, z) => (fe(x, y, z) ? T.ferr : null), sidePaint: (x, y, z) => (fe(x, y, z) ? T.ferr : z < 9 && z > -7 && y > 6.5 && x < 0 ? T.porta : null) });
+    for (const s of [-1, 1]) for (const z of [20, -20]) { m.part(); m.ball(s * 17.2, 9.5, z, [4.6, 8.4, 10.4], T.azul, { paint: (a, b) => (b < -0.35 ? false : null) }); }
+    m.part(); m.prism([[12, 20], [7, 30], [3, 33], [-6, 34.2], [-14, 33], [-19, 29], [-22, 20]], -14.5, 14.5, T.creme, { smooth: true, inset: (z, y) => (y - 20) * 0.24, paint: (x, y, z) => (y < 30.6 && y > 21 && Math.abs(x) < 10.8 - (y - 20) * 0.12 && (z < -18 || z > 2) ? false : null), sidePaint: (x, y, z) => (y > 21.4 && y < 30.2 && ((z < 6.4 - (y - 21) * 0.55 && z > -5.6) || (z < -7.6 && z > -16.5 + (y - 21) * 0.3)) ? false : null) });
+    m.part(); m.box(0, 14, -4, 28, 6, 26, T.inter); m.part(); for (const s of [-1, 1]) m.ball(s * 8.4, 19, -8, [6, 9, 2.6], T.banco);
+    const PL = 'V4GA-1'; m.part(); m.push().tr(0, 12.6, -31.6).rx(12); m.box(0, -1.2, 0, 12.4, 5, 1, T.placa, { paint: (x, y, z) => (z < -0.3 && letra(PL, (6.2 - x) / 12.4, (2.5 - y) / 5) ? T.preto : null) }); m.pop();
+    for (const s of [-1, 1]) { m.part(); m.ball(s * 14.2, 12.4, -28.6, [3.1, 3.9, 2.4], T.luz); }
+    m.part(); m.push().tr(0, 6.4, -33).rz(-3); m.limb(-17, 0, 1.6, 17, 0, 1.6, 1.6, 1.6, T.cromo); m.pop();
+    m.part(); m.limb(9.5, 4.4, -29, 9.5, 4.2, -35.4, 1.3, 1.5, T.cromo, { paint: (h, a, b, c) => (h > 0.96 ? T.preto : null) });
+    for (const s of [-1, 1]) { m.part(); m.ball(s * 13.4, 13.4, 27.4, [3.8, 3.8, 3], T.farol); } m.part(); m.limb(-17, 6.6, 32.6, 17, 6.6, 32.6, 1.6, 1.6, T.cromo); m.part(); m.box(0, 10, 32.4, 14, 3, 1, T.preto);
+    if (!o.vazio) {
+      const col = KA.human.col, HM = KA.human.M, sh = col(PAL.shirt); m.push().tr(-8.6, 15.5, 1.5).sc(0.92); m.part(); m.ball(0, 4, 0, [7.4, 6.6, 5.6], sh); for (const s of [-1, 1]) { m.part(); m.limb(s * 6.4, 7, 0, s * 6.6, 3.6, 5, 2.6, 2.2, sh); m.limb(s * 6.6, 3.6, 5, s * 3.2, 4.6, 10, 2, 1.8, HM.skin); } m.push().tr(0, 14.6, 0.6).ry(o.hy || 0).rz(o.hz || 0); KA.human.buildHead(m, Object.assign({}, KA.human.BASE, KA.look.kinhu), Object.assign({ mouth: 'smile', back: o.back, noLens: true }, o.face)); m.pop(); m.pop();
+      farofa(m, o);
+    }
+    m.pop(); return m;
+  };
+  // cabeça da Farofa para fora da janela
+  function farofa(m, o) {
+    const DG = mat(PAL.dog, { dither: 0.6 }), DW = mat(['#b89878', '#e0c8a8', '#f8ecd8', '#ffffff'], { dither: 0.5 }), EAR = mat(['#4e2a14', '#7c481e', '#a86a30', '#cc9050']), or = o.orelha === undefined ? -60 : o.orelha;
+    m.push().tr(17, 17.5, 0).ry(14).rz(-14 + (o.fz || 0)).sc(0.98); m.part(); m.limb(0, -5, -2, 0, 0, 0, 3.4, 3, DG); m.limb(0, -1.4, -0.3, 0, -1, 0.2, 3.6, 3.6, mat(['#1c3a8a', '#2e62d8', '#6a9cff'], { prio: 1.3 })); m.tr(0, 4.2, 1.4); m.part(); m.ball(0, 0, 0, [5.2, 4.9, 5], DG); m.limb(0, -1.4, 2.9, 0, -1.7, 6.6, 2.8, 2.1, DW, { paint: (q, nx, ny) => (ny > 0.55 ? DG : null) }); m.ball(0, -0.4, 8.3, [1.5, 1.2, 1.1], mat(['#120c10', '#2a2024', '#5a4a50'], { prio: 2, noLine: true, gloss: 0.4 })); m.part(); m.limb(0, -4, 6, 1.6, -5.8 - (o.lingua || 0), 3.2 - (o.lingua || 0), 1.2, 0.9, mat(['#a83050', '#e8607a', '#ff9ab0'], { prio: 1.6, noLine: true })); for (const s of [-1, 1]) { m.part(); m.ball(s * 2.3, 1.2, 4.1, [1.25, 1.45, 1], KA.human.M.pupil); }
+    for (const s of [-1, 1]) { m.part(); m.push().tr(s * 3.8, 3.2, -0.6).ry(s * -30).rx(or - s * 9); m.limb(0, 0, 0, s, -3.4, 0.3, 2, 1.7, EAR, { id: m.pid }); m.limb(s, -3.4, 0.3, s * 1.2, -6.6, -0.6, 1.7, 1, EAR, { id: m.pid }); m.pop(); } m.pop();
+  }
+  // true se o ponto (u, v de 0 a 1) cai numa letra do texto (para pintar letreiros nos modelos)
+  const lt = new Map(); function letra(s, u, v) { let b = lt.get(s); if (!b) { b = new Bmp(KA.font.width(s) + 4, 11); b.text(s, 2, 2, '#ffffff', { shadow: null }); lt.set(s, b); } const x = (u * b.w) | 0, y = (v * b.h) | 0; return x >= 0 && y >= 0 && x < b.w && y < b.h && b.px[y * b.w + x] !== 0; }
+  F.letra = letra;
+
+  /* giro do carro em relação à câmera: F.GIROS em graus (0 = de costas para a tela; + = virado para a direita).
+     Cada um tem 3 quadros (suspensão, orelhas e rodas). F.carro(giro, quadro) escolhe o mais próximo. */
+  F.EC = 1.8; F.GIROS = [-74, -52, -38, -27, -18, -10, -4, 0, 4, 10, 18, 27, 38, 52, 74];
+  const GN = F.GIROS.length, cq = new Array(GN * 3).fill(null), Q3 = [[0.5, -46, 0], [-0.5, -70, 0.5], [0.1, -84, 1]];
+  const ponto = (P, n) => (P[n] || (P[n] = {}));
+  F.carroQ = (i, q) => {
+    const k = i * 3 + q; if (cq[k]) return cq[k]; const a = F.GIROS[i], [sobe, orelha, gira] = Q3[q], v = U.clamp(a / 27, -1, 1);
+    const b = KA.photo(m => F.possante(m, { back: Math.abs(a) < 60, rol: -v * 3.4, sobe, orelha, gira, dir: v * 26, hy: 180 * 0 - v * 26, lingua: q === 1 ? 0.8 : 0 }), { w: 136, h: 100, ox: 68, oy: 84, s: F.EC, yaw: 180 - a, pitch: 19, ss: 2, post: (out, P) => { out.lan = [-1, 1].map(s => P.project(s * 14.2, 12.4, -30.4)); out.esc = P.project(9.5, 4.2, -37); out.rod = [-1, 1].map(s => P.project(s * 16.6, 0.4, -20)); out.far = [-1, 1].map(s => P.project(s * 13.4, 13.4, 30)); } });
+    return (cq[k] = b);
+  };
+  F.giroI = graus => { let b = 0; for (let i = 1; i < GN; i++) if (Math.abs(F.GIROS[i] - graus) < Math.abs(F.GIROS[b] - graus)) b = i; return b; };
+  F.carroTarefas = () => { const L = []; for (let i = 0; i < GN; i++) for (let q = 0; q < 3; q++) L.push(() => F.carroQ(i, q)); return L; };
+
+  /* =======================================================
+     6. TRÁFEGO: cada tipo é modelado uma vez e fotografado de poucos ângulos
+     (o outro lado é a imagem espelhada). As cores trocam só a paleta.
+     ======================================================= */
+  const VD = mat(['#121a2e', '#22324c', '#3a5878', '#6c98b4', '#d0ecf4'], { gloss: 0.5, shine: 18, dither: 0.5 }), LV = mat(['#8a0c18', '#d82030', '#ff5040', '#ffb090'], { gloss: 0.4, shine: 10, prio: 1.8 }), LA = mat(['#a85a08', '#f0a020', '#ffd860'], { prio: 1.6 }), BR = mat(PAL.white, { dither: 0.4, gloss: 0.15 }), PT = T.preto, CR = T.cromo, FR = T.farol, PLC = T.placa, OURO = mat(['#8a4a08', '#d88a10', '#ffbf30', '#ffe890'], { gloss: 0.4 });
+  F.BASE = C.list(['#6a1420', '#a82430', '#dc4840', '#f88a68', '#ffd8b8']); // rampa trocável da lataria
+  const LT = mat(F.BASE, { gloss: 0.32, shine: 16, dither: 0.5 });
+  F.CORES = { verm: F.BASE, azul: C.list(['#1a2a6a', '#2c4aa8', '#4a78dc', '#86b0f8', '#d4e8ff']), pra: C.list(['#4a5064', '#767e94', '#a4aec0', '#ccd4e0', '#ffffff']), bran: C.list(['#7c80a0', '#b4b8cc', '#dcdfe8', '#f4f5f8', '#ffffff']), pret: C.list(['#14141e', '#26263a', '#3c3c56', '#62627e', '#a8a8c4']), verd: C.list(['#0c3c34', '#1a6a50', '#34a06c', '#78d090', '#d0f8c8']), amar: C.list(['#7a4408', '#c07a10', '#f0b428', '#ffdc68', '#fff8c8']), roxo: C.list(['#34145c', '#5c2a94', '#8c50c8', '#bc8cec', '#ecd8ff']), lara: C.list(['#7a2c08', '#b84c10', '#f07c24', '#ffb060', '#ffe4b8']) };
+  // carro genérico: perfil da lataria (base) e da cabine, com vidros pintados
+  function auto(m, o) {
+    const X = o.X, yb = o.yb, cab = o.cab, y1 = Math.max(...cab.map(p => p[1])), cx = X - (o.dx || 2.4), k = o.fecha || 0.2, jz = o.jz || [];
+    for (const s of [-1, 1]) for (const z of o.rodas) roda(m, s * (X - 2), o.R || 6, z, o.R || 6, 4.4, { gira: o.gira || 0, seg: 14, calota: o.calota });
+    m.part(); m.prism(o.base, -X, X, LT, { smooth: true, inset: (z, y) => (y > yb - 5 ? (y - yb + 5) * 0.3 : 0) + (y < 8 ? (8 - y) * 0.4 : 0) + Math.max(0, Math.abs(z) - o.L + 7) * 0.35, paint: (x, y, z) => (y < 6.6 ? PT : o.faixa && o.faixa(x, y, z)) || null, sidePaint: (x, y, z) => { if (y < 6.4) return PT; for (const r of o.rodas) if (Math.hypot(z - r, y - (o.R || 6)) < (o.R || 6) + 1.7) return PT; if (o.faixa) { const q = o.faixa(x, y, z); if (q) return q; } return Math.abs(y - yb + 4.6) < 0.4 ? CR : null; } });
+    m.part(); m.prism(cab, -cx, cx, o.teto || LT, { smooth: true, inset: (z, y) => (y - yb) * k, paint: (x, y, z) => (y > yb + 1 && y < y1 - 2.4 && Math.abs(x) < cx - (y - yb) * k - 2.2 ? VD : null), sidePaint: (x, y, z) => { if (y < yb + 1.2 || y > y1 - 2.8) return null; for (const j of jz) if (Math.abs(z - j) < 1.1) return null; let a = -1e9, b = 1e9; for (let i = 0; i < cab.length; i++) { const p = cab[i], q = cab[(i + 1) % cab.length]; if (p[1] <= y !== q[1] <= y) { const zz = p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0]); if (zz < 0) a = Math.max(a, zz); else b = Math.min(b, zz); } } return z > a + 2.2 && z < b - 2.2 ? VD : null; } });
+    const zt = o.zt, zf = o.zf; for (const s of [-1, 1]) { m.part(); m.box(s * (X - 4.4), o.yl || yb - 4.6, zt, 5, o.hl || 4.4, 1.6, LV); m.box(s * (X - 4.4), (o.yl || yb - 4.6) - 3, zt, 5, 1.6, 1.6, LA); m.part(); m.ball(s * (X - 4.6), yb - 4.8, zf, [3.4, 2.6, 1.8], FR); m.part(); m.ball(s * (X + 1.4), yb + 2, cab[0][0] - 3, [1.8, 1.6, 1.2], o.teto || LT); }
+    m.part(); m.limb(-X + 2, 7.4, zt - 0.6, X - 2, 7.4, zt - 0.6, 1.7, 1.7, o.pc || PT); m.part(); m.limb(-X + 2, 7.4, zf + 1, X - 2, 7.4, zf + 1, 1.7, 1.7, o.pc || PT); m.part(); m.box(0, 11.4, zt - 0.8, 9, 3.6, 0.8, PLC, { paint: (x, y) => (Math.abs(y) < 1 && Math.floor((x + 9) * 0.9) % 2 === 0 ? PT : null) }); m.part(); m.box(0, yb - 5, zf + 0.6, 15, 3, 0.8, PT);
+    // motorista (uma cabeça atrás do vidro) e enfeites do tipo
+    if (o.extra) o.extra(m); return m;
+  }
+  const TIPOS = F.TIPOS = {
+    // hatch popular
+    hatch: { L: 27, W: 17, H: 34, m: (m, g) => auto(m, { gira: g, X: 16.5, L: 27, yb: 19, rodas: [17, -17], zt: -27, zf: 27, jz: [-3], base: [[27, 6], [28, 12], [26, 16.4], [12, 19], [-25, 19.6], [-27.6, 16], [-27.4, 6]], cab: [[13, 19], [5, 31.6], [0, 33], [-18, 33], [-23, 30], [-26, 19]], yl: 15 }) },
+    // sedã comportado
+    seda: { L: 32, W: 17.5, H: 33, m: (m, g) => auto(m, { gira: g, X: 17, L: 32, yb: 18.4, rodas: [20, -20], zt: -32, zf: 32, jz: [0], pc: CR, base: [[32, 6], [33, 12], [31, 15.8], [16, 18.4], [-20, 18.8], [-31, 18], [-32.6, 13], [-32, 6]], cab: [[16, 18.4], [7, 30.4], [2, 32], [-10, 32], [-14, 30.6], [-21, 18.6]] }) },
+    taxi: { L: 32, W: 17.5, H: 40, cor: 'amar', m: (m, g) => auto(m, { gira: g, X: 17, L: 32, yb: 18.4, rodas: [20, -20], zt: -32, zf: 32, jz: [0], pc: CR, faixa: (x, y, z) => (Math.abs(y - 13.4) < 1.8 && Math.floor(z / 3.4 + (y > 13.4 ? 1 : 0)) % 2 === 0 && Math.abs(x) > 14 ? PT : null), base: [[32, 6], [33, 12], [31, 15.8], [16, 18.4], [-20, 18.8], [-31, 18], [-32.6, 13], [-32, 6]], cab: [[16, 18.4], [7, 30.4], [2, 32], [-10, 32], [-14, 30.6], [-21, 18.6]], extra: q => { q.part(); q.box(0, 34.4, -2, 13, 5, 4.6, BR, { paint: (x, y, z) => (Math.abs(z) > 2 && letra('TÁXI', 0.5 - (x / 13) * Math.sign(-z) * -1 * -1, 0.5 - y / 5) ? PT : null) }); } }) },
+    // perua redondinha, dois tons
+    perua: { L: 30, W: 18, H: 43, m: (m, g) => auto(m, { gira: g, X: 17.5, L: 30, yb: 21, dx: 1.2, fecha: 0.12, rodas: [19, -18], zt: -30.4, zf: 30, jz: [10, -1, -12], teto: BR, yl: 14, hl: 5, base: [[29.4, 6], [31, 12], [30, 21], [-29.6, 21], [-30.8, 12], [-30, 6]], cab: [[30, 21], [26, 33], [21, 40], [12, 42], [-22, 42], [-28, 39], [-30, 21]] }) },
+    // caminhãozinho de feira carregado de melancia
+    melanc: { L: 38, W: 20, H: 48, cor: 'verd', m: (m, g) => { auto(m, { gira: g, X: 18.5, L: 38, yb: 20, rodas: [25, -16, -26], zt: -37, zf: 38, yl: 9, hl: 3, R: 7, base: [[37, 7], [39, 13], [37.4, 20], [16, 20.4], [-36, 13.6], [-37, 7]], cab: [[37, 20], [32, 38], [28, 40], [18, 40], [16, 20]] }); const md = mat(PAL.wood, { dither: 0.6 }), r = U.rng(5); m.part(); m.box(0, 15, -10, 40, 3, 54, md); for (const s of [-1, 1]) { m.part(); for (let i = 0; i < 3; i++) m.box(s * 19.6, 20 + i * 5, -10, 1.6, 3.4, 54, md); } m.part(); m.box(0, 25, 16.6, 38, 18, 1.6, md); const cs = mat(['#123c24', '#1f6a34', '#3c9a48', '#84d068'], { gloss: 0.35, dither: 0.4 }), cl = mat(['#4c9a50', '#84c868', '#c4ec98'], { dither: 0.4 }); for (let i = 0; i < 22; i++) { const n = i % 4, l = (i / 4) | 0, x = -13.4 + n * 9 + (l & 1) * 3.6 - 1.4, z = -32 + l * 8.4, y = 21 + (i > 7 && i < 20 ? 4 : 0) + r() * 3; m.part(); m.ball(x, y, z, 5.6, cs, { paint: (a, b, c) => (Math.abs(Math.sin(Math.atan2(c, a) * 4 + b)) < 0.36 ? cl : null) }); } m.part(); m.push().tr(0, 13.4, -37.6).rx(-68); m.box(0, 5, 0, 38, 11, 1.4, md, { paint: (x, y, z) => (letra('FRÁGIL', 0.5 - x / 30, 0.5 - y / 8) ? BR : null) }); m.pop(); } },
+    // carro da pamonha: perua com alto-falantes e uma espiga gigante no teto
+    pamonha: { L: 30, W: 18, H: 60, cor: 'amar', m: (m, g) => { TIPOS.perua.m(m, g); const esp = mat(['#b87008', '#f0b020', '#ffe060', '#fffbc0'], { gloss: 0.3, dither: 0.3 }), esc2 = mat(['#c88410', '#e8a818'], { dither: 0.2 }), pl = mat(PAL.leaf, { dither: 0.6 }); m.part(); m.limb(0, 49, -16, 0, 50, 15, 6.4, 3.6, esp, { paint: (h, nx, ny) => ((Math.floor(h * 13) + Math.floor(Math.atan2(ny, nx) * 3.4)) % 2 ? esc2 : null) }); for (const s of [-1, 1]) { m.part(); m.limb(s * 3, 46, -18, s * 8, 51, 0, 4.4, 1, pl); } m.part(); m.limb(0, 45, -18, 0, 44.4, 4, 5, 2.4, pl); for (const s of [-1, 1]) { m.part(); m.push().tr(s * 12.6, 45.6, -20); m.cyl(0, 0, 0, 1.8, 7, 'z', CR); for (let i = 0; i < 4; i++) m.cyl(0, 0, -3 - i * 1.3, 2.4 + i * 1.1, 1.6, 'z', BR, i === 3 ? PT : BR, { seg: 14 }); m.pop(); } m.part(); m.box(0, 29, -30.4, 27, 9, 1, BR, { paint: (x, y, z) => (letra('PAMONHA', 0.5 + x / 26 * -1, 0.5 - y / 8) ? LV : Math.abs(y) > 3.9 ? LV : null) }); } },
+    // ônibus da linha 404
+    onibus: { L: 62, W: 23, H: 66, cor: 'azul', m: (m, g) => {
+      const X = 21.5; for (const s of [-1, 1]) for (const z of [36, -34]) roda(m, s * (X - 2.4), 8.4, z, 8.4, 5, { gira: g, seg: 16 });
+      const lado = (x, y, z) => { if (y < 8) return PT; for (const r of [36, -34]) if (Math.hypot(z - r, y - 8.4) < 10.6) return PT; if (y > 35 && y < 53 && Math.abs(z) < 57 && U.mod(z + 6, 13) > 1.6) return VD; if (y > 17 && y < 24) return BR; if (x > 0 && y > 9 && y < 53 && (Math.abs(z - 50) < 5 || Math.abs(z + 8) < 5)) return Math.abs(U.mod(z, 5) - 2.5) < 0.5 ? PT : VD; return null; };
+      m.part(); m.prism([[60, 6], [62, 12], [61, 50], [58, 60], [52, 63], [-56, 63], [-61, 59], [-62, 12], [-61, 6]], -X, X, LT, { smooth: true, inset: (z, y) => (y > 56 ? (y - 56) * 0.5 : 0) + (Math.abs(z) > 58 ? (Math.abs(z) - 58) * 0.5 : 0), sidePaint: lado, paint: (x, y, z) => { if (y < 8) return PT; if (z > 40) return y > 28 && y < 53 && Math.abs(x) < 18.6 ? VD : y > 53.6 && y < 61 && Math.abs(x) < 16 ? (letra('404 VILA LONGE', 0.5 + x / 32, (61 - y) / 7.4) ? LA : PT) : null; if (z < -40) { if (y > 37 && y < 53 && Math.abs(x) < 17) return VD; if (y > 53.6 && y < 61 && Math.abs(x) < 15) return letra('404', 0.5 - x / 16, (61 - y) / 7.4) ? LA : PT; if (y > 17 && y < 24) return BR; if (y > 25.4 && y < 35 && Math.abs(x) < 16) return letra('SEMPRE CABE +1', 0.5 - x / 32, (34.4 - y) / 8.6) ? BR : null; if (y > 9 && y < 16.4 && Math.abs(x) < 11) return Math.abs(U.mod(y, 2.4) - 1.2) < 0.6 ? PT : null; } return null; } });
+      for (const s of [-1, 1]) { m.part(); m.box(s * 17, 13, -62, 5, 8, 1.6, LV); m.part(); m.box(s * 17, 13, 62, 6, 5, 1.6, FR); m.part(); m.limb(s * 21, 50, 60, s * 25, 46, 64, 0.8, 0.8, PT); m.box(s * 25.4, 42, 64, 3, 8, 1.6, PT); } m.part(); m.limb(-X + 1, 8.6, -62.6, X - 1, 8.6, -62.6, 1.8, 1.8, PT); m.limb(-X + 1, 8.6, 62.6, X - 1, 8.6, 62.6, 1.8, 1.8, PT); m.part(); m.box(0, 65, -20, 24, 4, 26, BR);
+    } },
+    // motoboy: nunca para, nunca freia
+    moto: { L: 18, W: 8, H: 42, m: (m, g) => {
+      const HM = KA.human.M, cap = LT, jq = mat(['#14182c', '#263050', '#40507c', '#6c80ac'], { dither: 0.4 }); for (const z of [14, -14]) { m.part(); m.cyl(0, 6.4, z, 6.4, 3.4, 'x', T.pneu, T.pneu, { seg: 16, paint: (a, b, c) => (U.mod(Math.floor((Math.atan2(b - 0, c) / TAU) * 12 + g), 2) ? T.risca : null) }); m.part(); m.cyl(0, 6.4, z, 3.2, 3.8, 'x', CR, CR, { seg: 10 }); }
+      m.part(); m.limb(0, 10, -10, 0, 13, 10, 3.4, 3.8, LT); m.ball(0, 16.4, 5, [4, 3.4, 6], LT); m.part(); m.limb(0, 16, -12, 0, 16, 0, 2.6, 2.8, PT); m.part(); m.limb(-8, 23, 10, 8, 23, 10, 0.9, 0.9, CR); m.limb(0, 7, 14, 0, 22, 10, 1.3, 1.1, CR); m.part(); m.ball(0, 18.4, 13.4, [3, 3, 2], FR); m.part(); m.box(0, 13.6, -17, 5, 2.4, 1.6, LV); m.part(); m.limb(5, 7, -4, 5, 9, -18, 1.4, 1.7, CR);
+      for (const s of [-1, 1]) { m.part(); m.limb(s * 3.4, 17, -5, s * 6.4, 14.4, 5, 3, 2.6, HM.jeans); m.limb(s * 6.4, 14.4, 5, s * 5, 7, 2, 2.6, 2, HM.jeans); m.part(); m.limb(s * 5.4, 28.4, -3, s * 8.4, 23, 1, 2.4, 2, jq); m.limb(s * 8.4, 23, 1, s * 7, 23.4, 9, 2, 1.7, jq); }
+      m.part(); m.limb(0, 17, -5, 0, 28, -3, 5, 5.6, jq); m.part(); m.ball(0, 37, -1, [6.2, 6.4, 6.6], cap, { paint: (x, y, z) => (z > 0.5 && y < 0.3 && y > -0.4 ? VD : Math.abs(x) < 0.16 && z < 0.4 ? BR : null) });
+      m.part(); m.box(0, 26, -14.4, 16, 16, 12, mat(['#7a1420', '#c02838', '#f05850', '#ffa088'], { dither: 0.4 }), { paint: (x, y, z) => (z < -5 && (letra('JÁ', 0.5 - x / 13, 0.5 - (y - 3) / 9) || letra('VAI', 0.5 - x / 15, 0.5 - (y + 4) / 8)) ? BR : Math.abs(y) > 7 || Math.abs(x) > 7.2 ? PT : null) });
+    } },
+  };
+  // ângulos fotografados (graus de giro em relação a quem olha; 0 = de costas) e escala
+  F.EV = 1.5; const GV = F.GV = [0, 11, 24, 42, 66, 115, 140, 158, 170, 180];
+  const vq = new Map();
+  F.veic = (tipo, i, cor, q = 0) => {
+    const k = tipo + i + cor + q; let b = vq.get(k); if (b) return b; const D2 = TIPOS[tipo], b0 = cor === 'verm' ? null : F.veic(tipo, i, 'verm', q);
+    if (b0) b = b0.swapRamp(F.CORES.verm, F.CORES[cor]), b.lan = b0.lan;
+    else { const L = Math.hypot(D2.L, D2.W), w = Math.ceil((2 * L + 8) * F.EV), h = Math.ceil((D2.H + L * 0.6 + 8) * F.EV), oy = Math.ceil((D2.H + 5) * F.EV); b = KA.photo(m => D2.m(m, q), { w, h, ox: w / 2, oy, s: F.EV, yaw: 180 - GV[i], pitch: 14, ss: 2, post: (o, P) => { o.lan = [-1, 1].map(s => (GV[i] < 90 ? P.project(s * (D2.W - 4), 13, -D2.L) : P.project(s * (D2.W - 4), 14, D2.L))); } }).trim(); }
+    vq.set(k, b); return b;
+  };
+  // escolhe a foto para o ângulo (radianos): devolve [i, espelha]
+  F.angV = a => { a = U.angDiff(0, a) / DEG; const f = a < 0, q = Math.abs(a); let b = 0; for (let i = 1; i < GV.length; i++) if (Math.abs(GV[i] - q) < Math.abs(GV[b] - q)) b = i; return [b, f]; };
+
 })(typeof window !== 'undefined' ? window : globalThis);

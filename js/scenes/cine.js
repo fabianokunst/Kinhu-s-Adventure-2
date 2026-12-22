@@ -7,7 +7,8 @@
   const KA = root.KA, U = KA.U, C = KA.C, D = KA.D, PAL = KA.PAL, Bmp = KA.Bmp, A = KA.art, W = KA.W, H = KA.H, E = U.ease;
 
   // morros e cidade no horizonte (emendam na horizontal)
-  A.def('cine:morros', () => { const b = new Bmp(1024, 60), l = [C.list(['#3a2a6a', '#5a3a80', '#7a4a90']), C.list(['#22304e', '#2e4a5e', '#3e6a6a', '#5a8a72'])]; b.rect(0, 0, 1024, 60, (x, y) => { const a = 26 - U.fbm(x / 128, 3, 3, 5, 8) * 34, h = 44 - U.fbm(x / 64, 7, 4, 9, 16) * 26; return y > h ? D.pick(l[1], 0.95 - (y - h) / 22, x, y) : y > a ? D.pick(l[0], 0.95 - (y - a) / 26, x, y) : null; }); return b; });
+  const morros = (longe, perto) => () => { const b = new Bmp(1024, 60), l = [C.list(longe), C.list(perto)]; b.rect(0, 0, 1024, 60, (x, y) => { const a = 26 - U.fbm(x / 128, 3, 3, 5, 8) * 34, h = 44 - U.fbm(x / 64, 7, 4, 9, 16) * 26; return y > h ? D.pick(l[1], 0.95 - (y - h) / 22, x, y) : y > a ? D.pick(l[0], 0.95 - (y - a) / 26, x, y) : null; }); return b; };
+  A.def('cine:morros', morros(['#3a2a6a', '#5a3a80', '#7a4a90'], ['#22304e', '#2e4a5e', '#3e6a6a', '#5a8a72'])); A.def('cine:morrosDia', morros(['#5a7ac0', '#7898dc', '#a0c0f0'], ['#2a6a4a', '#3e8a54', '#66b062', '#9ad478']));
   A.def('cine:predios', () => { const b = new Bmp(512, 90), r = U.rng(8); for (let k = 0; k < 2; k++) { let x = 0; while (x < 512) { const w = 12 + r.int(20), h = (k ? 14 : 26) + r.int(k ? 34 : 50), c = C.ramp(k ? '#4a5a92' : '#6a6aa8', 4, { dark: 0.2, light: 0.12 }), y = 90 - h; for (let j = y; j < 90; j++) for (let i = 0; i < w; i++) b.px[j * 512 + ((x + i) % 512)] = D.pick(c, 0.75 - i / w * 0.5, x + i, j); for (let j = y + 4; j < 86; j += 5) for (let i = 2; i < w - 3; i += 4) if (r() < 0.55) { const q = r() < 0.4 ? '#ffe49a' : C.mix(c[3], '#ffffff', 0.2), X = (x + i) % 511; b.px[j * 512 + X] = C.of(q); b.px[j * 512 + X + 1] = C.of(q); b.px[(j + 1) * 512 + X] = C.of(q); } if (r() < 0.3) for (let i = 1; i < 8; i++) b.px[(y - i) * 512 + ((x + (w >> 1)) % 512)] = c[1]; x += w + r.int(4); } } return b; });
   // nuvens (camada 512, emenda)
   const nuvem = (seed, cols, th, h) => () => { const b = new Bmp(512, h), c = C.list(cols); b.rect(0, 0, 512, h, (x, y) => { const n = U.fbm(x / 64, y / 18, 4, seed, 8) - Math.abs(y / h - 0.55) * 0.5, up = U.fbm(x / 64, (y - 5) / 18, 4, seed, 8) - Math.abs((y - 5) / h - 0.55) * 0.5; return n > th ? D.pick(c, 0.55 + (n - up) * 5, x, y) : n > th - 0.03 && D.chk(x, y) ? c[1] : null; }); return b; };
@@ -24,8 +25,8 @@
       g.gradV(0, Math.max(2, hor + 1), o.ceu || S.CEU.alba);
       if (o.estrelas) { const r = U.rng(9); for (let i = 0; i < 70; i++) { const x = U.mod(r() * 700 - tx, 700) - 100, y = r() * hor * 0.8, k = r(); g.px(x, y, k > 0.8 ? '#ffffff' : '#a8b0e8', o.estrelas * (0.4 + 0.6 * Math.abs(Math.sin(k * 40 + (o.t || 0) * 0.03)))); } }
       if (o.sol) { const x = W / 2 + o.sol[0] - tx, y = hor + o.sol[1]; g.disc(x, y, 46, '#ff9a48', { blend: 'add', alpha: 0.18 }); g.disc(x, y, 30, '#ffc060', { blend: 'add', alpha: 0.3 }); g.disc(x, y, 17, '#ffe890'); g.disc(x - 2, y - 2, 14, '#fff8c8'); }
-      if (o.nuvens) { const b = A.get(o.nuvens); g.layer(b, tx + (o.t || 0) * 0.12, hor - 58, { alpha: 0.9 }); }
-      const mo = A.get('cine:morros'); if (o.predios) g.layer(A.get('cine:predios'), tx * 1 + 60, hor - 66); g.layer(mo, tx, hor - 40, { h: 41 });
+      if (o.nuvens) for (const [n, k] of Array.isArray(o.nuvens) ? o.nuvens : [[o.nuvens, 1]]) if (k > 0.02) g.layer(A.get(n), tx + (o.t || 0) * 0.12, hor - 58, { alpha: 0.9 * k }); // nome, ou [[nome, força], ...] para fundir uma na outra
+      const mo = A.get('cine:morros'); if (o.predios) g.layer(A.get('cine:predios'), tx * 1 + 60, hor - 66); g.layer(mo, tx, hor - 40, { h: 41 }); if (o.dia > 0.02) g.layer(A.get('cine:morrosDia'), tx, hor - 40, { h: 41, alpha: Math.min(1, o.dia) });
       g.mode7(A.get('bairro:mapa'), cam, { y0: hor, fog: { c: fogC, near: far * 0.32, far: far * 1.05, max: 0.92 } });
       const L = [], deg = cam.ang / U.DEG, wr = (v, c) => v + 1024 * Math.round((c - v) / 1024);
       for (const l of KA.bairro.lots) {

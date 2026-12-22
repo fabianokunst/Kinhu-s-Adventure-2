@@ -30,7 +30,10 @@ body.touch #touch { display: block; position: fixed; inset: 0; pointer-events: n
 #pad.up .up, #pad.down .down, #pad.left .left, #pad.right .right { color: var(--gold); opacity: 1; }
 .abc { position: absolute; right: 14px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 178px; height: 178px; pointer-events: none; }
 .abc button { position: absolute; width: 74px; height: 74px; border-radius: 50%; font-size: 22px; }
-.abc .a { right: 0; top: 62px; background: rgba(226, 48, 64, 0.45); } .abc .b { left: 22px; bottom: 0; background: rgba(255, 191, 48, 0.32); } .abc .c { left: 30px; top: 0; width: 62px; height: 62px; background: rgba(58, 138, 238, 0.4); }
+#touch .a { right: 0; top: 62px; background: rgba(226, 48, 64, 0.5); } #touch .b { left: 22px; bottom: 0; background: rgba(255, 191, 48, 0.38); } #touch .c { left: 30px; top: 0; width: 62px; height: 62px; background: rgba(58, 138, 238, 0.45); }
 .mid { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; }
 .mid button { padding: 8px 12px; border-radius: 14px; font-size: 12px; }
-@media (orientation: landscape) { body.touch #wrap { justify-content: center; } body.touch #touch { opacity: 0.62; } }
+/* deitado: L e R nos cantos de cima, START no alto à direita, para não cobrir o jogo */
+@media (orientation: landscape) { body.touch #wrap { justify-content: center; } body.touch #touch { opacity: 0.66; } .mid { position: static; transform: none; } .mid button { position: absolute; min-width: 62px; min-height: 40px; } .mid [data-act=l] { left: 14px; top: 58px; } .mid [data-act=r] { right: 14px; top: 58px; } .mid [data-act=start] { right: 14px; top: 10px; } #pad, .abc { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } }
+/* em pé: tela no alto, botões do meio acima do direcional */
+@media (orientation: portrait) { body.touch #wrap { padding-top: calc(5vh + env(safe-area-inset-top, 0px)); } .mid { bottom: auto; top: 54%; gap: 14px; } .mid button { min-width: 62px; min-height: 42px; } #pad, .abc { bottom: calc(6vh + env(safe-area-inset-bottom, 0px)); } }
